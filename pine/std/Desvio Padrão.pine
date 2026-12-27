@@ -1,0 +1,5 @@
+//@version=6
+indicator("Desvio Padrão", "StdDev")
+len = input.int(20, "Comprimento", minval=1)
+src = input.source(close, "Fonte")
+plot(ta.stdev(src, len), "StdDev", color=#2962FF)

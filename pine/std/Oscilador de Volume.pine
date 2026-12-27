@@ -1,0 +1,8 @@
+//@version=6
+indicator("Oscilador de Volume", "Volume Osc", format=format.percent, precision=2)
+short = input.int(5, "Comprimento curto", minval=1)
+long = input.int(10, "Comprimento longo", minval=1)
+s = ta.ema(volume, short)
+l = ta.ema(volume, long)
+plot(100 * (s - l) / l, "Oscilador de volume", color=#2962FF)
+hline(0, "Zero", color=#787B86)

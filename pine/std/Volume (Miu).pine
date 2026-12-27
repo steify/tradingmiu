@@ -1,0 +1,26 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — reconstrução do indicador "Volume" do TradingView
+//@version=6
+indicator("Volume (Miu)", "Vol (Miu)", format = format.volume)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+maLen   = input.int(20, "Comprimento da MM", minval = 1, maxval = 2000)
+colPrev = input.bool(false, "Cor baseada no fechamento anterior",
+     tooltip = "Desligado: barra de alta (verde) quando fechamento ≥ abertura.\nLigado: barra de alta quando fechamento ≥ fechamento anterior.")
+
+grpS   = "Estilo"
+upCol  = input.color(color.new(#26A69A, 50), "Alta", inline = "c", group = grpS)
+dnCol  = input.color(color.new(#EF5350, 50), "Baixa", inline = "c", group = grpS)
+maCol  = input.color(#2962FF, "MM", inline = "m", group = grpS)
+maShow = input.bool(false, "Mostrar MM", inline = "m", group = grpS)
+
+// ============================================================================
+// CÁLCULO
+// ============================================================================
+bool isDown = colPrev ? close < nz(close[1], open) : close < open
+float vMa = ta.sma(volume, maLen)
+
+plot(volume, "Volume", isDown ? dnCol : upCol, style = plot.style_columns)
+plot(vMa, "Volume MA", maCol, display = maShow ? display.all : display.none)

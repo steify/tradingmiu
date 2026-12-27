@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="180" viewBox="0 0 480 96" role="img" aria-labelledby="title desc">
+<title id="title">TradingMiu</title>
+<desc id="desc">Nome TradingMiu: "Trading" em azul-marinho e "Miu" no degradê roxo-azul do logo (21/12/2026).</desc>
+<defs><linearGradient id="nm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8B54EF"/><stop offset=".55" stop-color="#5A85F2"/><stop offset="1" stop-color="#19C8F8"/></linearGradient></defs>
+<text x="2" y="68" font-family="Montserrat, Poppins, Inter, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.5" fill="#0B1320">Trading<tspan fill="url(#nm)">Miu</tspan></text>
+</svg>

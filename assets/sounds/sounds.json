@@ -1,0 +1,146 @@
+[
+ {
+  "key": "thin",
+  "cat": "classic",
+  "order": 1,
+  "en": "Thin",
+  "pt": "Fino",
+  "file": "classic-1-thin.mp3"
+ },
+ {
+  "key": "reverb3",
+  "cat": "classic",
+  "order": 2,
+  "en": "3 notes reverb",
+  "pt": "Reverb notas 3",
+  "file": "classic-2-reverb3.mp3"
+ },
+ {
+  "key": "alarm",
+  "cat": "classic",
+  "order": 3,
+  "en": "Alarm clock",
+  "pt": "Alarme",
+  "file": "classic-3-alarm.mp3"
+ },
+ {
+  "key": "beep",
+  "cat": "classic",
+  "order": 4,
+  "en": "Beep-beep",
+  "pt": "Bip-bip",
+  "file": "classic-4-beep.mp3"
+ },
+ {
+  "key": "calling",
+  "cat": "classic",
+  "order": 5,
+  "en": "Calling",
+  "pt": "Ligando",
+  "file": "classic-5-calling.mp3"
+ },
+ {
+  "key": "chirpy",
+  "cat": "classic",
+  "order": 6,
+  "en": "Chirpy",
+  "pt": "Animado",
+  "file": "classic-6-chirpy.mp3"
+ },
+ {
+  "key": "fault",
+  "cat": "classic",
+  "order": 7,
+  "en": "Fault",
+  "pt": "Falha",
+  "file": "classic-7-fault.mp3"
+ },
+ {
+  "key": "bell",
+  "cat": "classic",
+  "order": 8,
+  "en": "Hand bell",
+  "pt": "Sino de mão",
+  "file": "classic-8-bell.mp3"
+ },
+ {
+  "key": "gota",
+  "cat": "miu",
+  "order": 9,
+  "en": "Drop",
+  "pt": "Gota",
+  "file": "miu-01-gota.mp3"
+ },
+ {
+  "key": "cristal",
+  "cat": "miu",
+  "order": 10,
+  "en": "Crystal",
+  "pt": "Cristal",
+  "file": "miu-02-cristal.mp3"
+ },
+ {
+  "key": "marimba",
+  "cat": "miu",
+  "order": 11,
+  "en": "Marimba",
+  "pt": "Marimba",
+  "file": "miu-03-marimba.mp3"
+ },
+ {
+  "key": "kalimba",
+  "cat": "miu",
+  "order": 12,
+  "en": "Kalimba",
+  "pt": "Kalimba",
+  "file": "miu-04-kalimba.mp3"
+ },
+ {
+  "key": "faisca",
+  "cat": "miu",
+  "order": 13,
+  "en": "Spark",
+  "pt": "Faísca",
+  "file": "miu-05-faisca.mp3"
+ },
+ {
+  "key": "coruja",
+  "cat": "miu",
+  "order": 14,
+  "en": "Owl",
+  "pt": "Coruja",
+  "file": "miu-06-coruja.mp3"
+ },
+ {
+  "key": "radar",
+  "cat": "miu",
+  "order": 15,
+  "en": "Radar",
+  "pt": "Radar",
+  "file": "miu-07-radar.mp3"
+ },
+ {
+  "key": "aurora",
+  "cat": "miu",
+  "order": 16,
+  "en": "Aurora",
+  "pt": "Aurora",
+  "file": "miu-08-aurora.mp3"
+ },
+ {
+  "key": "gongo",
+  "cat": "miu",
+  "order": 17,
+  "en": "Gong",
+  "pt": "Gongo",
+  "file": "miu-09-gongo.mp3"
+ },
+ {
+  "key": "urgente",
+  "cat": "miu",
+  "order": 18,
+  "en": "Urgent",
+  "pt": "Urgente",
+  "file": "miu-10-urgente.mp3"
+ }
+]

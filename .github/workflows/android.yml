@@ -1,0 +1,366 @@
+# Gera o APK do TradingMiu para Android (celular + Android Auto) e os apps de computador em Rust: instalador do Windows
+# (job "win", que também é o pacote das atualizações pelo app) e o .dmg do macOS (job "mac").
+# Roda a cada tag "v*" e manualmente pela aba Actions; o APK fica nos "Artifacts" da execução.
+name: android
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      # Google Play: AAB da variante play, só gerado e guardado nos Artifacts quando marcado (não publica nada)
+      play_aab:
+        description: "Gerar também o AAB para o Google Play (variante play) e, com PLAY_SERVICE_ACCOUNT_JSON, publicar"
+        type: boolean
+        default: true
+      play_track:
+        description: "Faixa do Google Play (production, beta, alpha ou internal)"
+        type: string
+        default: "production"
+      # iOS: opcional (.ipa sem assinatura)
+      apple:
+        description: "Gerar também iOS (.ipa)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      # o compilador Pine é TypeScript (compiler/src/*.ts): o build gera o JS em compiler/dist
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsc -p tsconfig.app.json && node tools/ds-check.js && node tools/build.js && node tools/build-mobile.js
+      # push: o google-services.json vem do segredo GOOGLE_SERVICES_JSON (Settings › Secrets › Actions); sem ele, o APK sai sem push
+      - name: Firebase (push)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; echo "push ligado"; else echo "sem GOOGLE_SERVICES_JSON: APK sem push"; fi
+      # assinatura fixa do APK direto (a mesma de sempre, para atualizar por cima): vem dos secrets TM_*, o .jks nunca fica no repositório
+      - name: Assinar e gerar o APK direto
+        env:
+          TM_KEYSTORE_B64: ${{ secrets.TM_KEYSTORE_B64 }}
+          TM_KEYSTORE_PASSWORD: ${{ secrets.TM_KEYSTORE_PASSWORD }}
+          TM_KEY_ALIAS: ${{ secrets.TM_KEY_ALIAS }}
+          TM_KEY_PASSWORD: ${{ secrets.TM_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in TM_KEYSTORE_B64 TM_KEYSTORE_PASSWORD TM_KEY_ALIAS TM_KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then echo "Erro: secret obrigatorio ausente: $var" >&2; exit 1; fi
+          done
+          export TM_KEYSTORE_FILE="$RUNNER_TEMP/tradingmiu.jks"
+          printf '%s' "$TM_KEYSTORE_B64" | base64 -d > "$TM_KEYSTORE_FILE"
+          chmod 600 "$TM_KEYSTORE_FILE"
+          gradle -p android assembleDirectRelease --no-daemon
+          rm -f "$TM_KEYSTORE_FILE"
+      - run: |
+          V=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/direct/release/app-direct-release.apk "TradingMiu-$V-android.apk"
+          echo "APK=TradingMiu-$V-android.apk" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: TradingMiu-android, path: "${{ env.APK }}" }
+      # publica o APK numa "release" do próprio repositório
+      - name: Publicar na página de versões
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          # notas da versão = seção dela no CHANGELOG.md
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Versão $V" > notes.md
+          if gh release view "v$V" >/dev/null 2>&1; then gh release edit "v$V" --notes-file notes.md; else gh release create "v$V" --title "TradingMiu $V" --notes-file notes.md --target "$GITHUB_SHA"; fi
+          gh release upload "v$V" "$APK" --clobber
+      - name: Notas (servidor)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Versão $V" > notes.md
+          echo "TRADINGMIU_RELEASE_NOTES<<EOF" >> "$GITHUB_ENV"
+          cat notes.md >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+      - name: Publicar instaladores no servidor
+        env:
+          TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
+          TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
+          TRADINGMIU_ADMIN_PASSWORD: ${{ secrets.TRADINGMIU_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$TRADINGMIU_ADMIN_PASSWORD" ]; then
+            echo "Sem TRADINGMIU_ADMIN_*: pulei upload na API (só GitHub Release)."
+            exit 0
+          fi
+          bash tools/publish-server-downloads.sh .
+  # Desktop em Rust (Tauri 2, pasta desktop-rs). O instalador do Windows também é o pacote da atualização pelo app; o app
+  # antigo (Electron, até a 0.56.3) lê o mesmo servidor e se atualiza para este. Assinatura de código: ainda sem certificado
+  # (quando houver: bundle.windows.signCommand no tauri.conf.json; no macOS, conta de desenvolvedor da Apple).
+  win:
+    needs: apk
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop-rs/src-tauri }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      # confere que o login (auth) e a versão entraram no app antes de empacotar
+      - shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
+      - run: npm i -g @tauri-apps/cli@^2
+      - working-directory: desktop-rs
+        run: tauri build
+      - name: Anexar à release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F="TradingMiu-Setup-$V.exe"; echo "F=$F" >> $GITHUB_ENV
+          cp desktop-rs/src-tauri/target/release/bundle/nsis/*.exe "$F"; ls -la "$F"
+          gh release upload "v$V" "$F" --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: TradingMiu-windows, path: "${{ env.F }}", if-no-files-found: error }
+  # separado de propósito: a chave que assina as atualizações (TM_UPDATE_KEY) só existe aqui, onde não roda npm, cargo nem ação de terceiros
+  win-publicar:
+    needs: win
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: TradingMiu-windows, path: only }
+      - name: Publicar no servidor (download e atualização)
+        env:
+          TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
+          TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
+          TRADINGMIU_ADMIN_PASSWORD: ${{ secrets.TRADINGMIU_ADMIN_PASSWORD }}
+          TM_UPDATE_KEY: ${{ secrets.TM_UPDATE_KEY }}
+        run: |
+          if [ -z "$TRADINGMIU_ADMIN_PASSWORD" ]; then echo "Sem TRADINGMIU_ADMIN_*: pulei o servidor"; exit 0; fi
+          V=$(node -p "require('./package.json').version")
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Versão $V" > notes.md
+          export TRADINGMIU_RELEASE_NOTES="$(cat notes.md)"
+          TM_VERSION="$V" bash tools/publish-server-downloads.sh only
+  mac:
+    needs: apk
+    runs-on: macos-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop-rs/src-tauri }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      # confere que o login (auth) e a versão entraram no app antes de empacotar
+      - shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
+      - run: npm i -g @tauri-apps/cli@^2
+      - working-directory: desktop-rs
+        run: tauri build --target universal-apple-darwin --bundles dmg
+      - name: Anexar à release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F="TradingMiu-$V-mac.dmg"; echo "F=$F" >> $GITHUB_ENV
+          cp desktop-rs/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "$F"; ls -la "$F"
+          gh release upload "v$V" "$F" --clobber
+      - name: Publicar no servidor (download e atualização)
+        shell: bash
+        env:
+          TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
+          TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
+          TRADINGMIU_ADMIN_PASSWORD: ${{ secrets.TRADINGMIU_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$TRADINGMIU_ADMIN_PASSWORD" ]; then echo "Sem TRADINGMIU_ADMIN_*: pulei o servidor"; exit 0; fi
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Versão $V" > notes.md
+          export TRADINGMIU_RELEASE_NOTES="$(cat notes.md)"
+          mkdir -p only && cp "$F" only/
+          TM_VERSION="$V" bash tools/publish-server-downloads.sh only
+  # Linux (x86_64): AppImage (atualiza pelo próprio app) e .deb. Compilado no Ubuntu 24.04: roda nele e em sistemas mais novos.
+  linux:
+    needs: apk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop-rs/src-tauri }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev libxdo-dev patchelf xdg-utils gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      # confere que o login (auth) e a versão entraram no app antes de empacotar
+      - shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
+      - run: npm i -g @tauri-apps/cli@^2
+      - working-directory: desktop-rs
+        run: tauri build
+      - name: Anexar à release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          B=desktop-rs/src-tauri/target/release/bundle
+          cp "$B"/appimage/*.AppImage "TradingMiu-$V-linux.AppImage"; cp "$B"/deb/*.deb "TradingMiu-$V-linux.deb"; ls -la TradingMiu-*-linux.*
+          gh release upload "v$V" "TradingMiu-$V-linux.AppImage" "TradingMiu-$V-linux.deb" --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: TradingMiu-linux, path: "TradingMiu-*-linux.*", if-no-files-found: error }
+  # separado pelo mesmo motivo do win-publicar
+  linux-publicar:
+    needs: linux
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: TradingMiu-linux, path: only }
+      - name: Publicar no servidor (download e atualização)
+        env:
+          TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
+          TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
+          TRADINGMIU_ADMIN_PASSWORD: ${{ secrets.TRADINGMIU_ADMIN_PASSWORD }}
+          TM_UPDATE_KEY: ${{ secrets.TM_UPDATE_KEY }}
+        run: |
+          if [ -z "$TRADINGMIU_ADMIN_PASSWORD" ]; then echo "Sem TRADINGMIU_ADMIN_*: pulei o servidor"; exit 0; fi
+          V=$(node -p "require('./package.json').version")
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Versão $V" > notes.md
+          export TRADINGMIU_RELEASE_NOTES="$(cat notes.md)"
+          TM_VERSION="$V" bash tools/publish-server-downloads.sh only
+  # 0.53.7: iPhone e iPad — .ipa sem assinatura (instalar com Sideloadly/AltStore até ter conta Apple Developer)
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.apple
+    needs: apk
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsc -p tsconfig.app.json && node tools/ds-check.js && node tools/build.js && node tools/build-mobile.js
+      - run: brew install xcodegen
+      - name: Gerar e compilar
+        run: |
+          set -eo pipefail
+          V=$(node -p "require('./package.json').version")
+          rm -rf ios/www && cp -R android/app/src/main/assets/www ios/www
+          cd ios
+          sed -i '' "s/MARKETING_VERSION: \"0.0.0\"/MARKETING_VERSION: \"$V\"/; s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$GITHUB_RUN_NUMBER\"/" project.yml
+          xcodegen generate
+          xcodebuild -project TradingMiu.xcodeproj -scheme TradingMiu -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -20
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/TradingMiu.app Payload/
+          zip -qry "../TradingMiu-$V-ios.ipa" Payload
+      - name: Anexar à release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release upload "v$V" "TradingMiu-$V-ios.ipa" --clobber
+  # Google Play: AAB (bundlePlayRelease) da variante play, sem REQUEST_INSTALL_PACKAGES nem atualização própria.
+  # Só em execução manual com "play_aab" marcado; fica nos Artifacts, não vai para a release nem para o servidor.
+  # Assinado com a chave de upload exclusiva do Play App Signing (secrets do repositório).
+  play-aab:
+    if: github.event_name == 'workflow_dispatch' && inputs.play_aab
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsc -p tsconfig.app.json && node tools/ds-check.js && node tools/build.js && node tools/build-mobile.js
+      - name: Firebase (push)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; echo "push ligado"; else echo "sem GOOGLE_SERVICES_JSON: AAB sem push"; fi
+      - name: Preparar assinatura de upload do Google Play e gerar AAB
+        env:
+          PLAY_UPLOAD_KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in PLAY_UPLOAD_KEYSTORE_B64 PLAY_UPLOAD_STORE_PASSWORD PLAY_UPLOAD_KEY_ALIAS PLAY_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "Erro: secret obrigatorio ausente: $var" >&2
+              exit 1
+            fi
+          done
+          export PLAY_UPLOAD_STORE_FILE="$RUNNER_TEMP/play-upload.jks"
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE_B64" | base64 -d > "$PLAY_UPLOAD_STORE_FILE"
+          chmod 600 "$PLAY_UPLOAD_STORE_FILE"
+          gradle -p android bundlePlayRelease --no-daemon
+      - name: Limpar keystore temporaria
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play-upload.jks"
+      - name: Validar assinatura e empacotar artifact
+        run: |
+          set -euo pipefail
+          V=$(node -p "require('./package.json').version")
+          AAB="TradingMiu-$V-play.aab"
+          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab "$AAB"
+          jarsigner -verify "$AAB"
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner:|SHA256:" || true
+          echo "AAB=$AAB" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: TradingMiu-play-aab, path: "${{ env.AAB }}" }
+      # 0.54.5: publica no Google Play junto com o GitHub, quando a conta de serviço estiver nos segredos
+      - name: Notas da versão para o Google Play (do CHANGELOG)
+        id: notes
+        env:
+          PSA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PSA" ]; then echo "sem PLAY_SERVICE_ACCOUNT_JSON: AAB só nos Artifacts"; echo "go=0" >> $GITHUB_OUTPUT; exit 0; fi
+          mkdir -p whatsnew
+          node -e '
+            const fs=require("fs"); const c=fs.readFileSync("CHANGELOG.md","utf8"); const v=require("./package.json").version;
+            const i=c.indexOf("## "+v); let sec=i<0?"":c.slice(i).split(/\n## /)[0].split("\n").slice(1).join("\n");
+            sec=sec.replace(/\*\*/g,"").replace(/`/g,"").replace(/\n\s+/g," ").replace(/\n- /g,"\n• ").replace(/^- /,"• ").trim();
+            if (sec.length>480) sec=sec.slice(0,477).replace(/\s+\S*$/,"")+"…";
+            fs.writeFileSync("whatsnew/whatsnew-pt-BR", sec || ("Versão "+v));
+            fs.writeFileSync("whatsnew/whatsnew-en-US", "Version "+v+": improvements and fixes. Full notes: github.com/steify/tradingmiu/releases");'
+          cat whatsnew/whatsnew-pt-BR; echo "go=1" >> $GITHUB_OUTPUT
+      - name: Publicar no Google Play
+        if: steps.notes.outputs.go == '1'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.miu.tradingmiu
+          releaseFiles: ${{ env.AAB }}
+          track: ${{ inputs.play_track || 'production' }}
+          status: completed
+          whatsNewDirectory: whatsnew

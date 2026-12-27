@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- template: tela de cotações (CarAppService, só para instalação pela Play Store)
+     media: a mesma lista como app de mídia (aparece também em instalação direta do APK, com "Fontes desconhecidas") -->
+<automotiveApp><uses name="template" /><uses name="media" /></automotiveApp>

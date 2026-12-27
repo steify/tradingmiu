@@ -1,0 +1,193 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — reconstrução do indicador "VWAP auto-anchored" do TradingView
+//@version=6
+indicator("VWAP auto-anchored (Miu)", "VWAP AA (Miu)", overlay = true, max_bars_back = 5000, max_polylines_count = 20)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+anchorIn = input.string("Auto", "Período de ancoragem",
+     options = ["Auto", "Máxima mais alta", "Mínima mais baixa", "Maior volume", "Sessão", "Semana", "Mês", "Ano", "Trimestre", "Década", "Século", "Resultados", "Dividendos", "Desdobramentos"],
+     tooltip = "Auto: intradiário → Sessão; 1D → Mês; 2D a 10D → Trimestre; 11D a 60D → Ano; acima → Década.")
+src      = input.source(hlc3, "Fonte")
+lenIn    = input.int(14, "Comprimento", minval = 1, maxval = 5000,
+     tooltip = "Usado nas âncoras Máxima mais alta, Mínima mais baixa e Maior volume (busca nas últimas N barras).")
+bandMode = input.string("Desvio padrão", "Cálculo das bandas", options = ["Desvio padrão", "Porcentagem"],
+     tooltip = "Unidade da distância das bandas. Em 'Porcentagem', multiplicador 1 = 1%.")
+show1    = input.bool(true,  "", inline = "b1")
+mult1    = input.float(1.0, "Multiplicador das bandas #1", minval = 0, step = 0.5, inline = "b1")
+show2    = input.bool(false, "", inline = "b2")
+mult2    = input.float(2.0, "Multiplicador das bandas #2", minval = 0, step = 0.5, inline = "b2")
+show3    = input.bool(false, "", inline = "b3")
+mult3    = input.float(3.0, "Multiplicador das bandas #3", minval = 0, step = 0.5, inline = "b3")
+
+grpK = "Estilo"
+colV   = input.color(#2962FF, "VWAP", group = grpK)
+col1   = input.color(#4CAF50, "Bandas #1", group = grpK)
+col2   = input.color(#808000, "Bandas #2", group = grpK)
+col3   = input.color(#00897B, "Bandas #3", group = grpK)
+showBg = input.bool(false, "Fundo entre as bandas", inline = "bg", group = grpK)
+colBg  = input.color(color.new(#4CAF50, 95), "", inline = "bg", group = grpK)
+
+// ============================================================================
+// ÂNCORA
+// ============================================================================
+f_auto() =>
+    float days = timeframe.in_seconds() / 86400.0
+    timeframe.isintraday ? "Sessão" : days <= 1 ? "Mês" : days <= 10 ? "Trimestre" : days <= 60 ? "Ano" : "Década"
+
+string anchor = anchorIn == "Auto" ? f_auto() : anchorIn
+
+float evE = request.earnings(syminfo.tickerid, earnings.actual, barmerge.gaps_on, ignore_invalid_symbol = true)
+float evD = request.dividends(syminfo.tickerid, dividends.gross, barmerge.gaps_on, ignore_invalid_symbol = true)
+float evS = request.splits(syminfo.tickerid, splits.denominator, barmerge.gaps_on, ignore_invalid_symbol = true)
+
+bool isNew = switch anchor
+    "Sessão"         => session.isfirstbar
+    "Semana"         => timeframe.change("W")
+    "Mês"            => timeframe.change("M")
+    "Trimestre"      => timeframe.change("3M")
+    "Ano"            => timeframe.change("12M")
+    "Década"         => year != year[1] and year % 10 == 0
+    "Século"         => year != year[1] and year % 100 == 0
+    "Resultados"     => not na(evE)
+    "Dividendos"     => not na(evD)
+    "Desdobramentos" => not na(evS)
+    => false
+isNew := isNew or barstate.isfirst
+
+bool lookback = anchor == "Máxima mais alta" or anchor == "Mínima mais baixa" or anchor == "Maior volume"
+
+// ============================================================================
+// VWAP E DESVIO PADRÃO
+// ============================================================================
+[v0, u0, l0] = ta.vwap(src, isNew, 1)
+float vw = na
+float sd = na
+if lookback
+    // âncora móvel: barra de máxima/mínima/volume extremo dentro das últimas N barras
+    int len = math.min(lenIn, bar_index + 1)
+    int off = 0
+    for k = 1 to len - 1
+        if anchor == "Máxima mais alta" ? high[k] > high[off] : anchor == "Mínima mais baixa" ? low[k] < low[off] : volume[k] > volume[off]
+            off := k
+    float sv = 0.0
+    float spv = 0.0
+    float sp2v = 0.0
+    for k = 0 to off
+        float v = nz(volume[k])
+        sv += v
+        spv += src[k] * v
+        sp2v += src[k] * src[k] * v
+    if sv > 0
+        vw := spv / sv
+        sd := math.sqrt(math.max(sp2v / sv - vw * vw, 0))
+else
+    vw := v0
+    sd := u0 - v0
+
+f_band(float m) =>
+    bandMode == "Porcentagem" ? vw * m / 100 : sd * m
+
+if barstate.islast and na(vw) and volume == 0
+    runtime.error("Não há volume para este ativo.")
+
+// valores atuais na legenda e na janela de dados (o desenho é feito abaixo, só no período atual, como no original)
+dispV = display.status_line + display.data_window
+plot(vw, "VWAP", colV, display = dispV)
+plot(show1 ? vw + f_band(mult1) : na, "Banda superior #1", col1, display = dispV)
+plot(show1 ? vw - f_band(mult1) : na, "Banda inferior #1", col1, display = dispV)
+plot(show2 ? vw + f_band(mult2) : na, "Banda superior #2", col2, display = dispV)
+plot(show2 ? vw - f_band(mult2) : na, "Banda inferior #2", col2, display = dispV)
+plot(show3 ? vw + f_band(mult3) : na, "Banda superior #3", col3, display = dispV)
+plot(show3 ? vw - f_band(mult3) : na, "Banda inferior #3", col3, display = dispV)
+
+// ============================================================================
+// DESENHO: só a partir da âncora atual até a última barra
+// ============================================================================
+var array<int>   pX  = array.new<int>()
+var array<float> pV  = array.new<float>()
+var array<float> pS  = array.new<float>()
+if not lookback
+    if isNew
+        pX.clear()
+        pV.clear()
+        pS.clear()
+    if pX.size() > 0 and pX.last() == bar_index
+        pV.set(pV.size() - 1, vw)
+        pS.set(pS.size() - 1, sd)
+    else if not na(vw)
+        pX.push(bar_index)
+        pV.push(vw)
+        pS.push(sd)
+        if pX.size() > 4999
+            pX.shift()
+            pV.shift()
+            pS.shift()
+
+var array<polyline> dPolys = array.new<polyline>()
+
+f_poly(array<int> xs, array<float> ys, color c) =>
+    array<chart.point> pts = array.new<chart.point>()
+    for [k, x] in xs
+        pts.push(chart.point.from_index(x, ys.get(k)))
+    if pts.size() > 1
+        dPolys.push(polyline.new(pts, line_color = c, line_width = 1))
+
+if barstate.islast
+    for pl in dPolys
+        polyline.delete(pl)
+    dPolys.clear()
+    array<int>   xs = array.new<int>()
+    array<float> vs = array.new<float>()
+    array<float> ss = array.new<float>()
+    if lookback
+        // âncora fixa: barra extrema dentro das últimas N barras; VWAP acumulado a partir dela
+        int len = math.min(lenIn, bar_index + 1)
+        int off = 0
+        for k = 1 to len - 1
+            if anchor == "Máxima mais alta" ? high[k] > high[off] : anchor == "Mínima mais baixa" ? low[k] < low[off] : volume[k] > volume[off]
+                off := k
+        float sv = 0.0
+        float spv = 0.0
+        float sp2v = 0.0
+        for k = off to 0
+            float v = nz(volume[k])
+            sv += v
+            spv += src[k] * v
+            sp2v += src[k] * src[k] * v
+            if sv > 0
+                float m = spv / sv
+                xs.push(bar_index - k)
+                vs.push(m)
+                ss.push(math.sqrt(math.max(sp2v / sv - m * m, 0)))
+    else
+        xs := pX
+        vs := pV
+        ss := pS
+    int n = xs.size()
+    if n > 0
+        array<float> m1s = array.from(mult1, mult2, mult3)
+        array<bool>  on  = array.from(show1, show2, show3)
+        array<color> cs  = array.from(col1, col2, col3)
+        // fundo entre as bandas #1
+        if showBg and show1 and n > 1
+            array<chart.point> pts = array.new<chart.point>()
+            for k = 0 to n - 1
+                float b = bandMode == "Porcentagem" ? vs.get(k) * mult1 / 100 : ss.get(k) * mult1
+                pts.push(chart.point.from_index(xs.get(k), vs.get(k) + b))
+            for k = n - 1 to 0
+                float b = bandMode == "Porcentagem" ? vs.get(k) * mult1 / 100 : ss.get(k) * mult1
+                pts.push(chart.point.from_index(xs.get(k), vs.get(k) - b))
+            dPolys.push(polyline.new(pts, closed = true, line_color = color.new(colBg, 100), fill_color = colBg))
+        for j = 0 to 2
+            if on.get(j)
+                array<float> up = array.new<float>()
+                array<float> dn = array.new<float>()
+                for k = 0 to n - 1
+                    float b = bandMode == "Porcentagem" ? vs.get(k) * m1s.get(j) / 100 : ss.get(k) * m1s.get(j)
+                    up.push(vs.get(k) + b)
+                    dn.push(vs.get(k) - b)
+                f_poly(xs, up, cs.get(j))
+                f_poly(xs, dn, cs.get(j))
+        f_poly(xs, vs, colV)

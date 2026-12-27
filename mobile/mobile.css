@@ -1,0 +1,299 @@
+/* ====================== TradingMiu para celular ====================== */
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{font-size:14px}
+#titlebar,#toolbar,#bottombar,#siderail,#wlSplit,.cell-head .mx,.cell-head .grip,#profBtn,#layBtn,#cfgBtn,#err,header .sep{display:none!important}
+#app{height:100dvh}
+/* telas: lista (início) e gráfico */
+#main{position:relative}
+body.m-list #center{display:none} body.m-chart aside{display:none}
+aside{position:absolute;inset:0;border:0;z-index:5}
+aside .side-body{width:100%!important;border:0}
+aside.collapsed .side-body{display:flex}
+.tabpane{display:none!important} .tabpane.on{display:flex!important}
+#mNav{display:flex;border-top:1px solid var(--border);background:#000;flex-shrink:0;padding-bottom:env(safe-area-inset-bottom)}
+#mNav button{position:relative;flex:1;height:54px;background:none;border:0;color:#787b86;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:0}
+#mNav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+#mNav button.on{color:#fff}
+/* lista de observação compacta: uma linha por ativo */
+.pane-title{padding:6px 8px 4px;gap:6px}
+#listSel{font-size:16px;max-width:none;flex:1;text-align:left}
+#wlAdd{width:34px;height:32px} #wlAdd svg{width:20px;height:20px}
+#colBtn{width:34px;height:32px;font-size:18px}
+#wl li.row{min-height:38px;padding:2px 10px 2px 6px;font-size:14px;border-bottom:1px solid #12141a;user-select:none;-webkit-user-select:none}
+.wl-cols{padding:4px 10px 4px 6px;font-size:11px}
+#wl li.row .t .n{font-weight:600}
+#wl li.row .flag{height:22px}
+#wl li.row .x{display:none!important}
+#wl li.sec{padding:6px 10px 3px;font-size:11px}
+.foot{padding:4px 10px}
+/* tela do gráfico: tudo embaixo, ao alcance do polegar */
+header{display:none!important}
+#grid{gap:0}
+.legend .ib{display:inline-flex!important}
+.legend .ib button{width:30px;height:28px}
+#mBar{display:flex;align-items:center;gap:2px;height:58px;padding:0 6px;background:#000;border-top:1px solid var(--border);flex-shrink:0}
+#mBar button{height:44px;min-width:46px;padding:0 8px;background:none;border:0;color:#d1d4dc;display:flex;align-items:center;justify-content:center;border-radius:8px}
+#mBar button:active{background:#1e222d}
+#mBar svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mMore svg circle{fill:currentColor}
+#mBar .sp{flex:1}
+#mDraw.on,#mFx.on,#mMore.on{color:#9db4ff;background:#1a2440!important}
+.wheel.on .it.on{color:#9db4ff}
+.wheel{position:relative;height:58px;overflow:hidden;touch-action:none;display:flex;align-items:center;padding:0 8px;cursor:pointer;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wheel .col{display:flex;flex-direction:column;will-change:transform}
+.wheel .it{height:22px;line-height:22px;font-size:13px;color:#5d606b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wheel .it.on{height:30px;line-height:30px;font-size:19px;font-weight:600;color:#e0e3eb}
+#mSym{max-width:42vw;min-width:96px} #mIv{min-width:56px}
+.cell-head{display:none!important}
+#gridWrap{position:relative}
+#mHead{position:absolute;left:8px;top:6px;z-index:8;pointer-events:none}
+#mHead .s{pointer-events:auto;display:inline-flex;background:rgba(0,0,0,.55);border-radius:6px;padding:3px 8px 3px 4px;font-size:18px}
+#mHead .s .n{font-weight:500}
+#mHead .v{font-size:15px;margin-top:2px;padding-left:2px;text-shadow:0 0 4px #000}
+body.m-list #mHead{display:none}
+.legend{top:calc(var(--headH,56px) + 10px)!important}
+.mivg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.mivg button{height:42px;font-size:15px}
+.mivg button.active{background:#1a2440;color:#9db4ff;border-color:#2962ff}
+/* ferramentas de desenho: faixa flutuante */
+body.m-draw #toolbar{display:flex!important;position:absolute;left:6px;top:6px;z-index:30;flex-direction:column;width:auto;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.92);padding:4px;max-height:calc(100% - 12px);box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
+body.m-draw #toolbar::-webkit-scrollbar{display:none}
+body.m-draw #toolbar>*{flex:0 0 auto}
+body.m-draw #toolbar button{width:40px;height:40px}
+#center{position:relative}
+/* menus e janelas viram folhas de baixo, acima da barra do gráfico e da navegação */
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+.pop{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--sheetB,0px)!important;width:auto!important;max-width:none!important;min-width:0!important;
+  max-height:calc(100dvh - var(--sheetB,0px) - 70px);border-radius:14px 14px 0 0;padding:4px 12px 12px;z-index:130;box-shadow:0 -10px 30px rgba(0,0,0,.6);animation:sheetUp .2s ease-out}
+.modal:not(.top){align-items:flex-end;justify-content:stretch;bottom:var(--sheetB,0px);background:rgba(0,0,0,.45)}
+.modal:not(.top) .dlg{width:100vw!important;max-width:none;max-height:calc(100dvh - var(--sheetB,0px) - 50px);border-radius:14px 14px 0 0;border-bottom:0;animation:sheetUp .2s ease-out;overflow-x:hidden;padding-top:4px}
+.grab{width:44px;height:5px;border-radius:3px;background:#3a3e4a;margin:6px auto 10px}
+.dlg .f{grid-template-columns:1fr 1fr}
+.dlg .f input,.dlg .f select{min-width:0;width:100%}
+.ctabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
+.ctabs::-webkit-scrollbar{display:none}
+.ctabs button{flex-shrink:0}
+.cbody{max-height:none!important;overflow-x:hidden}
+.modal.top{align-items:flex-start;padding-top:10px}
+#mHead .v .lb{color:#9598a1;margin-right:3px}
+#mHead .v div{white-space:nowrap}
+#ctx{min-width:240px} #ctx button{padding:11px 12px;font-size:15px}
+.toast{left:10px;right:10px;width:auto}
+.chart,.chart *{touch-action:none}
+.cell.selected::after{display:none!important}
+#mNav button svg{width:26px!important;height:24px!important}
+#mNav button svg.ph,#mBar svg.ph,#mSearch svg.ph,.me-list svg.ph,.me-av svg.ph{fill:currentColor;stroke:none}
+#mNav button svg.ph{width:24px!important;height:24px!important}
+#mBar svg.ph,#mSearch svg.ph{width:24px;height:24px}
+.me-av svg.ph{width:28px;height:28px}.me-list svg.ph{width:22px;height:22px}
+.mit .st svg.ph{fill:currentColor;stroke:none}
+.mit.fav .st svg.ph{fill:#ff9800;stroke:none}
+/* as folhas sobem por trás da barra de botões (e descem de volta para ela) */
+#mBar,#mNav{position:relative;z-index:140}
+@keyframes sheetDown{from{transform:none}to{transform:translateY(100%)}}
+.pop.closing,.modal .dlg.closing{animation:sheetDown .17s ease-in forwards}
+.modal:has(.dlg.closing){background:transparent;transition:background .17s}
+/* folha do ⋯ (mesmo formato da dos indicadores) */
+.mlist{display:flex;flex-direction:column}
+.mlist button{height:48px;text-align:left;justify-content:flex-start;padding:0 8px;font-size:15px;background:none;border:0;border-bottom:1px solid #1c1f27;border-radius:0;color:#d1d4dc}
+.mlist button:last-child{border-bottom:0}
+.mlist button:active{background:#1e222d}
+/* tempos gráficos com favoritos */
+#mIvPop h5{margin:10px 2px 6px;font-size:12px;color:#9598a1;font-weight:600}
+.mivn{font-size:12px;color:#787b86;margin:-4px 2px 4px}
+.mit{position:relative;display:flex}
+.mit .k{flex:1;height:42px;font-size:15px;padding:0 22px 0 4px}
+.mit.active .k{background:#1a2440;color:#9db4ff;border-color:#2962ff}
+.mit .st{position:absolute;right:2px;top:2px;width:22px;height:22px;padding:0;background:none;border:0;display:flex;align-items:center;justify-content:center}
+.mit .st svg{width:14px;height:14px;fill:none;stroke:#5d606b;stroke-width:1.6}
+.mit.fav .st svg{fill:#f7c948;stroke:#f7c948}
+.mit .rm{position:absolute;left:1px;top:1px;width:18px;height:18px;padding:0;font-size:13px;line-height:16px;background:none;border:0;color:#787b86}
+.mivo{width:100%;height:42px;margin-top:10px;font-size:15px}
+/* roda de ativos: nome como na lista (com P/S) */
+.wheel .it .nm{display:inline-flex;align-items:center;gap:4px}
+.wheel .it .kind{font-size:9px;line-height:12px;font-weight:700}
+.wheel .it.on .kind{font-size:10px;line-height:14px}
+/* espaço entre o logo e o nome no topo */
+#mHead .s{align-items:center;gap:8px}
+/* "+" da escala maior para o dedo */
+
+/* roda com rolagem livre: lista no meio da tela */
+#mWheel{position:fixed;left:50%;width:min(64vw,300px);height:300px;margin-top:-150px;transform:translateX(-50%);z-index:160;display:none;overflow:hidden;
+  background:rgba(22,24,30,.88);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);pointer-events:none;
+  -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+#mWheel.open{display:block}
+#mWheel .col{position:absolute;left:0;right:0;top:50%;will-change:transform}
+#mWheel .it{height:46px;display:flex;align-items:center;gap:10px;padding:0 22px;font-size:19px;color:#b2b5be;white-space:nowrap;overflow:hidden}
+#mWheel .it.on{font-size:22px;font-weight:700;color:#fff}
+#mWheel .it .n{overflow:hidden;text-overflow:ellipsis}
+/* folha de tempos gráficos no formato do app do TradingView */
+#mIvPop{padding-bottom:0}
+.mivt{margin:2px 4px 6px;font-size:20px;font-weight:600}
+#mIvPop h5{margin:14px 4px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#868993;font-weight:600}
+.mivr{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 2px 12px;border-bottom:1px solid #2a2e39;touch-action:pan-x}
+.mivr::-webkit-scrollbar{display:none}
+.mit{flex:0 0 74px}
+.mit .k{height:52px;border-radius:12px;background:#2a2d35;border:0;font-size:17px;color:#e0e3eb;padding:0}
+.mit.active .k{background:#f0f3fa;color:#000;border:0}
+.mit .st{right:-2px;top:-3px}
+.mit .st svg{width:16px;height:16px}
+.mit:not(.fav) .st svg{stroke:#4a4e5a}
+.mit.fav .st svg{fill:#ff9800;stroke:#ff9800}
+.mivo{position:sticky;bottom:0;margin:12px 0 0;height:50px;border-radius:14px;background:#fff;color:#000;border:0;font-weight:600;font-size:16px;box-shadow:0 -8px 16px #131722}
+.wheel *{pointer-events:none}   /* o alvo do toque é sempre a roda (o conteúdo é trocado durante o giro) */
+/* ===== 0.9.7 ===== */
+/* menus (listas, "+" da mira, desenhos, indicadores) viram bandeja de baixo, rolável e acima da barra */
+#ctx{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--sheetB,0px)!important;width:auto!important;min-width:0!important;
+  max-height:calc(100dvh - var(--sheetB,0px) - 60px)!important;overflow-y:auto;border-radius:14px 14px 0 0;padding:4px 10px 12px;z-index:130;box-shadow:0 -10px 30px rgba(0,0,0,.6);animation:sheetUp .2s ease-out}
+#ctx .ctxh{padding:10px 12px 4px;font-size:12px}
+/* legenda: botões de cada indicador saem (tocar no nome abre a bandeja); valores só com a mira */
+.legend .ib{display:none!important}
+body.m-chart .legend .vals{display:none}
+body.m-chart .cell.xon .legend .vals{display:inline-flex}
+/* "+" da mira: pequeno, discreto e sem o azul do toque */
+
+
+/* roda: lista do meio mais compacta e com as pontas esmaecendo */
+#mWheel{height:260px;margin-top:-130px;-webkit-mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
+#mWheel .it{height:38px;font-size:18px}
+#mWheel .it.on{font-size:21px}
+/* botão da barra girando como tambor */
+.wheel{perspective:160px}
+.wheel .col.drum{position:relative;height:100%;width:100%}
+.wheel .col.drum .it{position:absolute;left:0;right:0;top:50%;height:26px;margin-top:-13px;line-height:26px;font-size:17px;font-weight:600;color:#9598a1;backface-visibility:hidden;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wheel .col.drum .it.on{color:#e0e3eb}
+.objbar{top:calc(var(--headH,56px) + 40px)}
+/* ===== 0.9.8 ===== */
+/* navegação mais baixa, colada à barra de gestos, com indicador deslizante */
+#mNav{position:relative;padding-bottom:var(--navB,0px)}
+#mNav button{height:48px;position:relative;z-index:1;transition:color .2s}
+#mNav button:active{background:radial-gradient(circle at center,rgba(157,180,255,.18) 0,rgba(157,180,255,.08) 45%,transparent 70%)}
+#mNav .mpill{position:absolute;left:0;top:3px;height:42px;border-radius:14px;background:#1a2440;z-index:0;transition:transform .25s cubic-bezier(.3,.7,.2,1),width .25s;pointer-events:none}
+#mNav button.on{color:#9db4ff}
+/* barra do gráfico um pouco mais baixa */
+#mBar{height:50px;gap:0;padding:0 2px 0 4px}
+#mBar button{height:40px;min-width:40px;padding:0 6px}
+#mBar svg{width:24px;height:24px}
+.wheel{height:50px}
+#mFull.on{color:#9db4ff}
+/* tela cheia: some a navegação de baixo */
+body.m-full #mNav{display:none!important}
+/* topo da lista numa linha: lista ▾ | logo (centro) | busca ⋯ */
+#wlPane .pane-title{position:relative;min-height:46px}
+#mSearch{width:38px;height:36px;padding:0;background:none;border:0;color:#d1d4dc;display:flex;align-items:center;justify-content:center;margin-left:auto}
+#mSearch svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#listSel{flex:0 1 auto!important;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mBrand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;pointer-events:none}
+#mBrand svg{width:28px;height:28px;position:relative;z-index:2;flex-shrink:0}
+/* nome "engolido" pelo logo (pac-man): o texto desliza da direita para a esquerda e some ao passar pelo centro do logo;
+   depois o espaço do nome fecha e o logo fica centralizado */
+#mBrand .nm{position:relative;z-index:1;overflow:hidden;max-width:126px;margin-left:-14px;padding-left:20px;
+  transition:max-width 1.05s cubic-bezier(.45,0,.8,.6),margin-left 1.05s cubic-bezier(.45,0,.8,.6),padding-left 1.05s cubic-bezier(.45,0,.8,.6)}   /* o logo vai para o centro junto com o nome sendo engolido */
+#mBrand .tx{display:inline-block;font-weight:700;font-size:17px;letter-spacing:-.5px;white-space:nowrap;transition:transform 1.05s cubic-bezier(.45,0,.8,.6)}
+#mBrand .tx .m{background:linear-gradient(90deg,#8B5CF6,#3FA6F5 60%,#19C8F8);-webkit-background-clip:text;background-clip:text;color:transparent}
+#mBrand.in .tx{transform:translateX(calc(-100% - 22px))}
+#mBrand.in .nm{max-width:0;margin-left:0;padding-left:0}
+/* coruja: "engole" o nome com um pulo, pisca e redesenha a linha do gráfico com a seta */
+#mBrand.in svg{animation:mGulp .5s cubic-bezier(.3,1.6,.6,1) .55s}
+@keyframes mGulp{0%,100%{transform:scale(1)}45%{transform:scale(1.18)}}
+#mBrand .tm-eyes{transform-box:fill-box;transform-origin:center}
+#mBrand.in .tm-eyes{animation:tmBlink .36s ease-in-out 1.15s 2}
+#mBrand.in .tm-chart{stroke-dasharray:1;animation:tmDraw .8s ease-out 1.05s both}
+#mBrand.in .tm-arrow{stroke-dasharray:1;animation:tmDraw .3s ease-out 1.75s both}
+#mBrand.snap .nm,#mBrand.snap .tx{transition:none!important}#mBrand.snap svg,#mBrand.snap svg *{animation:none!important}
+#wlAdd{display:none!important}
+/* rodapé numa linha só; não aparece nos alertas */
+.foot{flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden;font-size:10.5px;gap:6px;padding:3px 10px}
+.foot span[style*="flex-basis"]{display:none}
+.foot a{overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+body.m-alerts .foot{display:none!important}
+/* "+" da mira com as cores da escala de preço, pequeno */
+
+
+
+/* troca de tela: a nova entra deslizando */
+@keyframes mInR{from{transform:translateX(100%)}to{transform:none}}
+@keyframes mInL{from{transform:translateX(-100%)}to{transform:none}}
+.mIn-r{animation:mInR .28s cubic-bezier(.2,.8,.2,1)}
+.mIn-l{animation:mInL .28s cubic-bezier(.2,.8,.2,1)}
+#main{overflow:hidden}
+
+/* 0.10: deslize acompanhando o dedo e animação do logo a cada volta */
+body.m-drag #center, body.m-drag aside{display:flex!important;will-change:transform}
+#mEdge{position:fixed;top:0;bottom:0;width:64px;z-index:30;pointer-events:none;opacity:0;transform:scaleX(.4)}
+#mEdge.l{left:0;transform-origin:left center;background:radial-gradient(ellipse 100% 55% at 0 50%,rgba(41,98,255,.6),rgba(41,98,255,0) 100%)}
+#mEdge.r{right:0;transform-origin:right center;background:radial-gradient(ellipse 100% 55% at 100% 50%,rgba(41,98,255,.6),rgba(41,98,255,0) 100%)}
+aside .side-body{position:relative}
+aside .tabpane.mdr{display:flex!important;flex-direction:column;position:absolute;inset:0;background:#000;z-index:2}
+/* aba Perfil */
+#mePane{overflow:auto}
+.me-card{display:flex;align-items:center;gap:14px;padding:18px 16px;border-bottom:1px solid var(--border)}
+.me-av{width:52px;height:52px;border-radius:50%;background:#1c1f26;display:flex;align-items:center;justify-content:center;color:#787b86;font-size:22px;font-weight:700;flex-shrink:0}
+.me-av.on{background:linear-gradient(135deg,#25c7b7,#1687e8);color:#fff}.me-av svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.6}
+.me-nm{display:flex;flex-direction:column;gap:3px;min-width:0}.me-nm b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.me-nm small{color:#868c98;font-size:12.5px;line-height:1.35}
+.me-list{display:flex;flex-direction:column;padding:6px 0}
+.me-list button{display:flex;align-items:center;gap:14px;background:none;border:0;border-radius:0;color:#d1d4dc;font-size:15px;padding:0 18px;min-height:48px;text-align:left}
+.me-list button:focus-visible{outline:2px solid #9db4ff;outline-offset:-2px}
+.me-list button:active{background:#15171d}.me-list svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;color:#9598a1}
+.me-list .hl{color:#9db4ff}.me-list .hl svg{color:#9db4ff}.me-list .dn{color:#ef5350}.me-list .dn svg{color:#ef5350}
+.me-ver{color:#5d606b;font-size:12px;text-align:center;padding:18px}
+.cbody{overflow-x:hidden}
+/* barra de atalhos do desenho: cabe na largura do celular */
+.objbar{max-width:calc(100% - 16px)}
+.objbar button{width:36px}
+.objbar button.wide{display:none}
+body.m-draw .objbar{left:calc(50% + 24px)}
+/* teclado aberto: o teclado sobrepõe os menus de baixo */
+body.m-kb #mNav,body.m-kb #mBar{display:none!important}
+/* barra de ferramentas de desenho: alça para mover */
+#toolbar .tbgrip{display:none}
+body.m-draw #toolbar .tbgrip{display:flex;position:sticky;bottom:-4px;background:rgba(0,0,0,.95);align-items:center;justify-content:center;height:20px;margin:2px 0 -2px;color:#b2b5be;font-size:14px;font-weight:700;letter-spacing:-2px;touch-action:none;cursor:grab}
+body.m-draw .objbar .grip{display:flex}
+/* barra de desenho só no gráfico (nem durante o deslize para outra tela) */
+body.m-list #toolbar,body.m-drag #toolbar,body.m-list .objbar,body.m-drag .objbar{display:none!important}
+/* Android é por toque: sem indicação de atalhos de teclado (menus da escala, lista de ferramentas de desenho) */
+.ck .key.kb, .tfly small { display:none !important; }
+/* "…" da lista de observação e do gráfico: maiores e mais grossos */
+#colBtn svg.ph,#mMore svg.ph{width:28px!important;height:28px!important}
+#colBtn svg.ph path,#mMore svg.ph path{stroke:currentColor;stroke-width:10}
+#colBtn{color:#d1d4dc}
+
+/* configurações do desenho no celular: campos na mesma linha (rótulo estreito, campos dividem o espaço) */
+.dcfg .drow .dlab{width:74px;flex:0 0 74px}
+.dcfg .drow .dnum{flex:1 1 0;min-width:0;width:auto}
+.dcfg .drow .ckb{min-width:0}
+.dcfg .dsel{min-width:0;flex:1}
+
+/* janela de indicadores como folha de baixo */
+#fxPop.pop{transform:none!important;height:82vh!important;border-radius:14px 14px 0 0!important;box-shadow:0 -8px 30px rgba(0,0,0,.6)!important;padding:0!important}
+#fxPop .fxb{flex-direction:column}
+#fxPop .fxnav{width:auto;display:flex;gap:6px;overflow-x:auto;border-right:0;border-bottom:1px solid #2a2e39;padding:6px 10px;scrollbar-width:none}
+#fxPop .fxnav h5{display:none}
+#fxPop .fxnav button{width:auto;flex:0 0 auto;height:34px;white-space:nowrap}
+#fxPop .fxh{padding:12px 14px 8px}#fxPop .fxs2{margin:0 14px 8px}
+#siderail [data-tab="pinePane"]{display:none!important}
+#alCards{width:calc(100vw - 24px)!important}
+/* textos da interface não são selecionáveis com toque longo (só os campos de texto) */
+html, body, body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input, textarea, select, [contenteditable="true"], [contenteditable=""], input *, textarea *, [contenteditable="true"] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#mNav .ucnt{position:absolute;top:4px;left:calc(50% + 5px);margin:0}
+
+/* janela do alerta sem travar o resto: o gráfico (mira), as barras e os botões continuam funcionando com ela aberta */
+#alModal{background:transparent!important;pointer-events:none}#alModal .dlg{pointer-events:auto;box-shadow:0 -8px 24px rgba(0,0,0,.55)}
+
+/* 0.44.6: Novidades no Perfil */
+#mePane .me-list button{position:relative}
+#mePane .me-list .badge{position:static;margin-left:auto}
+#mePane .me-list .badge:not(.on){display:none}
+
+/* 0.45.0: painel de trade no celular (modelo do app da Binance) */
+#tradePane{width:100%!important;border-right:0!important}
+#trSplit{display:none}
+#tradePane .tr-btns{flex-direction:column}
+#tradePane .tr-scroll{padding-bottom:24px}
+.tr-main{grid-template-columns:minmax(0,1fr) 40%!important}.tr-book{order:0!important;font-size:11px}.tb-mid{font-size:14px}
+#tradePane .tr-fld label{min-width:0}
+
+/* 0.46.7: avisos no topo, por cima das janelas que sobem de baixo */
+#toasts{top:calc(env(safe-area-inset-top,0px) + 8px)!important;bottom:auto!important;left:8px!important;right:8px!important;z-index:2147483000!important}

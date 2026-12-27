@@ -1,0 +1,286 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — reconstrução do indicador "Auto trendlines" do TradingView (algoritmo descrito na ajuda do TradingView)
+//@version=6
+indicator("Auto trendlines (Miu)", shorttitle = "Trendlines (Miu)", overlay = true, max_lines_count = 500, max_labels_count = 500, max_bars_back = 5000, calc_bars_count = 5000)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+grpS = "Configurações"
+brkBars  = input.int(3, "Barras para rompimento", minval = 1, maxval = 100, group = grpS,
+     tooltip = "Quantidade de barras seguidas que precisam fechar acima da resistência ou abaixo do suporte para considerar a linha rompida.")
+sizeMode = input.string("Ambas", "Tamanho das linhas", options = ["Ambas", "Grandes", "Pequenas"], group = grpS,
+     tooltip = "Tamanhos relativos das linhas calculadas: grandes (pivôs de 25 barras) e/ou pequenas (pivôs de 5 barras).")
+
+grpK = "Estilo"
+supCol = input.color(#4CAF50, "Suporte", inline = "s", group = grpK)
+supSty = input.string("Sólida", "", options = ["Sólida", "Pontilhada", "Tracejada"], inline = "s", group = grpK)
+supW   = input.int(2, "", minval = 1, maxval = 10, inline = "s", group = grpK)
+resCol = input.color(#F23645, "Resistência", inline = "r", group = grpK)
+resSty = input.string("Sólida", "", options = ["Sólida", "Pontilhada", "Tracejada"], inline = "r", group = grpK)
+resW   = input.int(2, "", minval = 1, maxval = 10, inline = "r", group = grpK)
+showPv = input.bool(false, "Mostrar pivôs", inline = "p", group = grpK)
+pvUp   = input.color(color.new(#4CAF50, 60), "", inline = "p", group = grpK)
+pvDn   = input.color(color.new(#F23645, 60), "", inline = "p", group = grpK,
+     tooltip = "Desenha círculos nos pivôs usados pelas linhas.")
+
+grpA = "Avançado (lógica do original)"
+lenS   = input.int(5, "Pivô das linhas pequenas (barras)", minval = 2, group = grpA)
+mulS   = input.float(2.0, "Oscilação mínima das pequenas (× ATR)", minval = 0, step = 0.1, group = grpA)
+lenL   = input.int(25, "Pivô das linhas grandes (barras)", minval = 2, group = grpA)
+mulL   = input.float(5.0, "Oscilação mínima das grandes (× ATR)", minval = 0, step = 0.1, group = grpA)
+maxGap = input.int(6, "Máx. de pivôs do zigue-zague entre os pontos", minval = 1, group = grpA)
+ovlPct = input.float(30, "Sobreposição máxima entre linhas (%)", minval = 0, maxval = 100, group = grpA)
+extMul = input.float(2.0, "Extensão máxima (× base)", minval = 0, step = 0.1, group = grpA)
+nBars  = input.int(5000, "Barras analisadas", minval = 200, maxval = 5000, group = grpA)
+reqIn  = input.bool(true, "Exigir pivô interno entre os pontos", group = grpA)
+rankM  = input.string("Toques, base curta", "Prioridade", options = ["Toques, base curta", "Base curta", "Base curta, toques", "Mais recente", "Inclinação"], group = grpA)
+
+f_style(string s) =>
+    s == "Pontilhada" ? line.style_dotted : s == "Tracejada" ? line.style_dashed : line.style_solid
+
+// ============================================================================
+// DADOS
+// ============================================================================
+float atr = ta.atr(14)
+var array<float> aH = array.new<float>()
+var array<float> aL = array.new<float>()
+var array<float> aC = array.new<float>()
+var array<float> aA = array.new<float>()
+aH.push(high)
+aL.push(low)
+aC.push(close)
+aA.push(nz(atr, high - low))
+if aH.size() > nBars
+    aH.shift()
+    aL.shift()
+    aC.shift()
+    aA.shift()
+
+type Ln
+    int   sg       // 1 resistência (topos), -1 suporte (fundos)
+    int   big      // 1 grande, 0 pequena
+    int   i
+    int   j
+    float yi
+    float s        // inclinação por barra
+    float tol
+    int   endX
+    bool  broke
+    bool  ext      // segue para a direita (sem rompimento)
+    int   touches
+    int   p2size
+
+method at(Ln l, int x) =>
+    l.yi + l.s * (x - l.i)
+
+// tamanho do pivô (quantas barras de cada lado ele domina), limitado a cap
+f_strength(int i, bool hi, int n, int cap) =>
+    float v = hi ? aH.get(i) : aL.get(i)
+    int lft = 0
+    int rgt = 0
+    for k = 1 to cap
+        if i - k < 0
+            break
+        float w = hi ? aH.get(i - k) : aL.get(i - k)
+        if hi ? w > v : w < v
+            break
+        lft += 1
+    for k = 1 to cap
+        if i + k >= n
+            break
+        float w = hi ? aH.get(i + k) : aL.get(i + k)
+        if hi ? w >= v : w <= v
+            break
+        rgt += 1
+    math.min(lft, rgt)
+
+// zigue-zague: pivôs com tamanho >= len, alternando topo/fundo, oscilação > mult × ATR do 1º ponto
+f_zigzag(array<int> sHi, array<int> sLo, int len, float mult, int n) =>
+    array<int> zi = array.new<int>()
+    array<int> zd = array.new<int>()
+    for i = 0 to n - 1
+        for hiTurn = 0 to 1
+            bool hi = hiTurn == 0
+            int st = hi ? sHi.get(i) : sLo.get(i)
+            if st >= len
+                int d = hi ? 1 : -1
+                float v = hi ? aH.get(i) : aL.get(i)
+                if zi.size() == 0
+                    zi.push(i)
+                    zd.push(d)
+                else
+                    int li = zi.last()
+                    int ld = zd.last()
+                    float lv = ld == 1 ? aH.get(li) : aL.get(li)
+                    if ld == d
+                        if d == 1 ? v > lv : v < lv
+                            zi.set(zi.size() - 1, i)
+                    else if math.abs(v - lv) > mult * aA.get(li)
+                        zi.push(i)
+                        zd.push(d)
+    [zi, zd]
+
+// todas as linhas possíveis entre pontos do mesmo tipo de um zigue-zague
+f_cands(array<Ln> out, array<int> zi, array<int> zd, int big, int len, array<int> sHi, array<int> sLo, int n) =>
+    for sg in array.from(1, -1)
+        array<int> pts = array.new<int>()
+        for k = 0 to zi.size() - 1
+            if zd.get(k) == sg
+                pts.push(zi.get(k))
+        int m = pts.size()
+        if m >= 2
+            for a = 0 to m - 2
+                for b = a + 1 to math.min(m - 1, a + maxGap)
+                    int i = pts.get(a)
+                    int j = pts.get(b)
+                    bool hi = sg == 1
+                    float yi = hi ? aH.get(i) : aL.get(i)
+                    float yj = hi ? aH.get(j) : aL.get(j)
+                    float s = (yj - yi) / (j - i)
+                    float tol = 0.5 * (aA.get(i) + aA.get(j)) / 2
+                    bool ok = true
+                    bool inner = false
+                    for x = i + 1 to j - 1
+                        float ln = yi + s * (x - i)
+                        float p = hi ? aH.get(x) : aL.get(x)
+                        int st = hi ? sHi.get(x) : sLo.get(x)
+                        if sg * (aC.get(x) - ln) > tol or (st >= 1 and sg * (p - ln) > 0)
+                            ok := false
+                            break
+                        if st >= len
+                            inner := true
+                    if ok and (inner or not reqIn)
+                        // extensão até o rompimento (brkBars fechamentos seguidos além da linha)
+                        int run = 0
+                        int endX = n - 1
+                        bool broke = false
+                        if j + 1 <= n - 1
+                            for x = j + 1 to n - 1
+                                if sg * (aC.get(x) - (yi + s * (x - i))) > 0
+                                    run += 1
+                                    if run >= brkBars
+                                        endX := x - brkBars + 1
+                                        broke := true
+                                        break
+                                else
+                                    run := 0
+                        bool ext = not broke
+                        if endX - j > extMul * (j - i)
+                            endX := j
+                            ext := false
+                        int tc = 0
+                        for x = i to endX
+                            int st = hi ? sHi.get(x) : sLo.get(x)
+                            float p = hi ? aH.get(x) : aL.get(x)
+                            if st >= 3 and sg * (p - (yi + s * (x - i))) >= -tol
+                                tc += 1
+                        int p2 = hi ? sHi.get(j) : sLo.get(j)
+                        out.push(Ln.new(sg, big, i, j, yi, s, tol, endX, broke, ext, tc, p2))
+    true
+
+// ordem: mais toques; depois base mais curta; depois pivô do 2º ponto maior; depois mais inclinada
+f_better(Ln a, Ln b) =>
+    int ba = a.j - a.i
+    int bb = b.j - b.i
+    switch rankM
+        "Base curta" => ba != bb ? ba < bb : a.i > b.i
+        "Base curta, toques" => ba != bb ? ba < bb : a.touches > b.touches
+        "Mais recente" => a.j != b.j ? a.j > b.j : ba < bb
+        "Inclinação" => math.abs(a.s) / a.tol != math.abs(b.s) / b.tol ? math.abs(a.s) / a.tol > math.abs(b.s) / b.tol : ba < bb
+        => a.touches != b.touches ? a.touches > b.touches : ba != bb ? ba < bb : a.p2size != b.p2size ? a.p2size > b.p2size : math.abs(a.s) / a.tol > math.abs(b.s) / b.tol
+
+f_conflict(Ln a, Ln b) =>
+    bool c = false
+    if a.sg == b.sg and a.big == b.big
+        int ov = math.min(a.j, b.j) - math.max(a.i, b.i)
+        if ov > 0
+            c := ov > ovlPct / 100 * (a.j - a.i) or ov > ovlPct / 100 * (b.j - b.i)
+    c
+
+// base da linha pequena dentro da zona de toque de uma grande
+f_insideBig(Ln sm, Ln bg) =>
+    bool r = false
+    if sm.sg == bg.sg
+        int x0 = math.max(sm.i, bg.i)
+        int x1 = math.min(sm.j, bg.j)
+        if x1 > x0
+            r := true
+            for x = x0 to x1
+                if math.abs(sm.at(x) - bg.at(x)) > bg.tol
+                    r := false
+                    break
+    r
+
+f_select(array<Ln> c, array<Ln> keep, array<Ln> bigs) =>
+    // ordena por qualidade (seleção simples)
+    array<Ln> rest = c.copy()
+    while rest.size() > 0
+        int bi = 0
+        if rest.size() > 1
+            for k = 1 to rest.size() - 1
+                if f_better(rest.get(k), rest.get(bi))
+                    bi := k
+        Ln best = rest.remove(bi)
+        bool ok = true
+        for k in keep
+            if f_conflict(best, k)
+                ok := false
+                break
+        if ok and best.big == 0 and bigs.size() > 0
+            for g in bigs
+                if f_insideBig(best, g)
+                    ok := false
+                    break
+        if ok
+            keep.push(best)
+    true
+
+// ============================================================================
+// CÁLCULO E DESENHO (na última barra)
+// ============================================================================
+var array<line>  dLines  = array.new<line>()
+var array<label> dLabels = array.new<label>()
+
+if barstate.islast
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    dLines.clear()
+    dLabels.clear()
+    int n = aH.size()
+    int off = bar_index - (n - 1)
+    // tamanho dos pivôs
+    int cap = math.max(lenL, 30)
+    array<int> sHi = array.new<int>(n, 0)
+    array<int> sLo = array.new<int>(n, 0)
+    for i = 0 to n - 1
+        sHi.set(i, f_strength(i, true, n, cap))
+        sLo.set(i, f_strength(i, false, n, cap))
+    array<Ln> keepL = array.new<Ln>()
+    array<Ln> keepS = array.new<Ln>()
+    if sizeMode != "Pequenas"
+        [zi, zd] = f_zigzag(sHi, sLo, lenL, mulL, n)
+        array<Ln> cL = array.new<Ln>()
+        if zi.size() > 1
+            f_cands(cL, zi, zd, 1, lenL, sHi, sLo, n)
+        f_select(cL, keepL, array.new<Ln>())
+    if sizeMode != "Grandes"
+        [zi, zd] = f_zigzag(sHi, sLo, lenS, mulS, n)
+        array<Ln> cS = array.new<Ln>()
+        if zi.size() > 1
+            f_cands(cS, zi, zd, 0, lenS, sHi, sLo, n)
+        f_select(cS, keepS, keepL)
+    array<Ln> allK = keepL.copy()
+    allK.concat(keepS)
+    for l in allK
+        bool hi = l.sg == 1
+        color c = hi ? resCol : supCol
+        int   x1 = l.endX
+        dLines.push(line.new(l.i + off, l.yi, x1 + off, l.at(x1), color = c, width = hi ? resW : supW,
+             style = f_style(hi ? resSty : supSty), extend = l.ext ? extend.right : extend.none))
+        if showPv
+            color pc = hi ? pvDn : pvUp
+            for x in array.from(l.i, l.j)
+                dLabels.push(label.new(x + off, hi ? aH.get(x) : aL.get(x), "", style = label.style_circle, color = pc, size = size.tiny))

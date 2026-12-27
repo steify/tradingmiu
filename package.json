@@ -1,0 +1,39 @@
+{
+  "name": "tradingmiu",
+  "productName": "TradingMiu",
+  "version": "1.0.0",
+  "description": "TradingMiu — painel de múltiplos gráficos com TradingView Lightweight Charts e dados públicos",
+  "author": "Miu",
+  "private": true,
+  "scripts": {
+    "build": "npm run compiler:build && npm run typecheck:app && npm run ds:check && node tools/build.js",
+    "typecheck:app": "tsc -p tsconfig.app.json",
+    "compiler:build": "node compiler/build.js",
+    "compiler:lint": "eslint \"compiler/src/**/*.ts\"",
+    "compiler:format": "prettier --write \"compiler/src/**/*.ts\"",
+    "compiler:format:check": "prettier --check \"compiler/src/**/*.ts\"",
+    "desktop": "cd desktop-rs && tauri build",
+    "ds:check": "node tools/ds-check.js",
+    "ds:page": "node tools/ds-page.js",
+    "build:pages": "node tools/build-mobile.js && node tools/build-web.js"
+  },
+  "dependencies": {
+    "@phosphor-icons/core": "2.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "esbuild": "0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "prettier": "^3.10.2",
+    "qrcode-generator": "^2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hot-toast": "^2.6.1",
+    "typescript": "^6.0.3"
+  },
+  "license": "AGPL-3.0-or-later"
+}

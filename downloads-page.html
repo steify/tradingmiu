@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>TradingMiu - Downloads</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root{--bg:#000;--card:#121317;--border:#2a2e39;--text:#e6e8ec;--muted:#868c98;--accent:#2962ff}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 20px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:40px}
+.logo{font-weight:700;font-size:18px;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+.logo img{width:28px;height:28px}
+h1{font-size:clamp(28px,4vw,40px);font-weight:600;letter-spacing:-.02em;margin:0 0 12px;line-height:1.15}
+.lead{color:var(--muted);max-width:640px;margin:0 0 36px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;display:flex;flex-direction:column;min-height:280px}
+.card h2{margin:0 0 8px;font-size:18px;font-weight:600}
+.card p{margin:0;color:var(--muted);font-size:14px;flex:1}
+.ver{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.ver b{color:var(--text);font-weight:600}
+.notes{margin:10px 0 0;font-size:13px;color:var(--muted);white-space:pre-wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;padding:12px 18px;border-radius:999px;border:none;background:#fff;color:#000;font:inherit;font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;width:100%}
+.btn:hover{filter:brightness(.92);text-decoration:none}
+.btn:disabled,.btn.off{opacity:.45;cursor:not-allowed;filter:none}
+.btn svg{width:18px;height:18px}
+.foot{margin-top:48px;text-align:center;color:var(--muted);font-size:13px}
+@media(max-width:640px){.wrap{padding:24px 16px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo"><img src="/icon.png" alt=""><span>TradingMiu</span></div>
+    <a href="/">← Abrir o app</a>
+  </div>
+  <h1>Baixe o TradingMiu</h1>
+  <p class="lead">Gráficos multiativos, alertas e sincronização opcional na nuvem. Escolha a versão para o seu aparelho.</p>
+  <div class="grid" id="cards"></div>
+  <p class="foot">© Steify Soluções Tecnológicas · <a href="/">tradingmiu.steify.com</a></p>
+</div>
+<script>
+(function(){
+  var API = (location.origin === "https://tradingmiu.steify.com" ? "/api" : "https://tradingmiu.steify.com/api");
+  var ORDER = ["windows","android","macos","linux","linux_deb"];
+  var COPY = {
+    windows: { title: "Windows", desc: "Aplicativo para PC: vários gráficos, alertas e app instalado com atualização automática." },
+    android: { title: "Android", desc: "Para celular e Android Auto. Alertas na nuvem, push e atualização in-app quando há versão nova." },
+    macos: { title: "macOS", desc: "Aplicativo para Mac (Apple Silicon e Intel)." },
+    linux: { title: "Linux (AppImage)", desc: "Para a maioria das distribuições de 64 bits (Ubuntu 24.04 ou mais novo, Debian 13, Fedora). Dê permissão de execução ao arquivo e abra. Atualiza pelo próprio app." },
+    linux_deb: { title: "Linux (.deb)", desc: "Pacote para Ubuntu 24.04 ou mais novo, Debian 13 e derivados. O app avisa quando há versão nova." },
+    web: { title: "Web", desc: "Use no navegador sem instalar. Funciona no desktop e no celular." }
+  };
+  var svgDl = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l4-4m-4 4l-4-4M4 21h16"/></svg>';
+  function card(key, pub){
+    var c = COPY[key] || { title: key, desc: "" };
+    var el = document.createElement("article");
+    el.className = "card";
+    var html = "<h2>" + c.title + "</h2><p>" + c.desc + "</p>";
+    if (key === "web"){
+      html += '<a class="btn" href="/">Abrir no navegador</a>';
+    } else if (pub){
+      html += '<p class="ver">Versão <b>' + (pub.version || "-") + "</b></p>";
+      if (pub.notes) html += '<p class="notes">' + pub.notes.replace(/^tm-assinatura:.*$/m,"").trim().replace(/</g,"&lt;") + "</p>";
+      html += '<a class="btn" href="' + pub.url + '" download>Download' + svgDl + "</a>";
+    } else {
+      html += '<p class="ver">Ainda não publicado neste servidor.</p><button type="button" class="btn off" disabled>Download</button>';
+    }
+    el.innerHTML = html;
+    return el;
+  }
+  var root = document.getElementById("cards");
+  root.appendChild(card("web"));
+  fetch(API + "/app/downloads").then(function(r){ return r.json(); }).then(function(j){
+    var map = {};
+    (j.items || []).forEach(function(it){ map[it.platform] = it; });
+    ORDER.forEach(function(k){ root.appendChild(card(k, map[k])); });
+  }).catch(function(){
+    ORDER.forEach(function(k){ root.appendChild(card(k, null)); });
+  });
+})();
+</script>
+</body>
+</html>

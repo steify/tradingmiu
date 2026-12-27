@@ -1,0 +1,89 @@
+plugins { id 'com.android.application' }
+/* push pelo Firebase: o google-services.json (do console do Firebase) liga o push; sem ele o app compila igual e o push fica desligado */
+if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
+
+def pj = file('../../package.json')   // mesma versão do app desktop (fora do repositório usa a do version.txt)
+def ver = pj.exists() ? new groovy.json.JsonSlurper().parse(pj).version : file('../version.txt').text.trim()
+
+android {
+    namespace 'com.miu.tradingmiu'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.miu.tradingmiu'
+        minSdk 26
+        targetSdk 36
+        versionName ver
+        versionCode ver.tokenize('.').inject(0) { a, b -> a * 100 + (b as int) }
+    }
+    signingConfigs {
+        // chave fixa do APK direto: toda versão nova instala por cima da anterior. Fica fora do git:
+        // TM_KEYSTORE_FILE aponta para o .jks (no CI vem do secret TM_KEYSTORE_B64)
+        tm {
+            def sf = System.getenv('TM_KEYSTORE_FILE')
+            if (sf) {
+                storeFile file(sf)
+                storePassword System.getenv('TM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TM_KEY_ALIAS')
+                keyPassword System.getenv('TM_KEY_PASSWORD')
+            }
+        }
+        // chave de upload exclusiva do Google Play (Play App Signing, fora do git)
+        playUpload {
+            def sf = System.getenv('PLAY_UPLOAD_STORE_FILE')
+            if (sf) {
+                storeFile file(sf)
+                storePassword System.getenv('PLAY_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('PLAY_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('PLAY_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false }
+        debug { if (System.getenv('TM_KEYSTORE_FILE')) signingConfig signingConfigs.tm }
+    }
+    // distribuição direta (APK com atualização própria) e Google Play (AAB sem instalador externo)
+    flavorDimensions 'distribution'
+    productFlavors {
+        direct {
+            dimension 'distribution'
+            if (System.getenv('TM_KEYSTORE_FILE')) signingConfig signingConfigs.tm
+        }
+        play {
+            dimension 'distribution'
+            if (System.getenv('PLAY_UPLOAD_STORE_FILE')) {
+                signingConfig signingConfigs.playUpload
+            }
+        }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    // sem a chave do APK direto, um build de distribuição sairia sem assinatura (ou com a de debug): recusa
+    def directReleaseTasks = graph.allTasks.findAll { it.name == 'assembleDirectRelease' || it.name == 'bundleDirectRelease' }
+    if (!directReleaseTasks.isEmpty()) {
+        def missingTm = ['TM_KEYSTORE_FILE', 'TM_KEYSTORE_PASSWORD', 'TM_KEY_ALIAS', 'TM_KEY_PASSWORD'].findAll { !System.getenv(it) }
+        if (!missingTm.isEmpty()) {
+            throw new GradleException("Assinatura do APK direto ausente: ${missingTm.join(', ')}")
+        }
+    }
+    def playReleaseTasks = graph.allTasks.findAll { it.name == 'bundlePlayRelease' || it.name == 'assemblePlayRelease' }
+    if (!playReleaseTasks.isEmpty()) {
+        def missing = ['PLAY_UPLOAD_STORE_FILE', 'PLAY_UPLOAD_STORE_PASSWORD', 'PLAY_UPLOAD_KEY_ALIAS', 'PLAY_UPLOAD_KEY_PASSWORD']
+            .findAll { !System.getenv(it) }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Variaveis de assinatura de upload do Google Play ausentes: ${missing.join(', ')}")
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.car.app:app:1.7.0'
+    implementation 'androidx.car.app:app-projected:1.7.0'
+    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.core:core:1.13.1'   // notificações em formato de mensagem (Android Auto)   // necessário para o app aparecer no Android Auto (celular)
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'   // notificações push dos alertas na nuvem
+}

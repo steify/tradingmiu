@@ -1,0 +1,6 @@
+# 0.50.1: tudo com quebra de linha LF, inclusive no checkout do Windows (o instalador .exe é gerado num Windows do GitHub
+# Actions; com CRLF o build não achava "<body>\n" e o login e a versão ficavam de fora do app)
+* text=auto eol=lf
+windows/*.bat text eol=crlf
+windows/*.vbs text eol=crlf
+windows/*.ps1 text eol=crlf

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design System do TradingMiu</title>
+<meta name="claude:search" content="Página de exemplos do design system do TradingMiu: botões, campos, listas, caixas de marcar, abas, avisos, menu, janela e tela vazia, todos funcionando, mais duas telas do app montadas só com essas peças. Fundo preto, com botão principal azul-violeta.">
+<style>
+/* ===== Design System do TradingMiu =====
+   Uma peça de cada: botão, campo, lista, caixa de marcar, chave, abas, aviso, etiqueta, tela vazia, menu e janela.
+   O HTML sai sempre das funções de v5/ds.ts (ui.btn, ui.input…). Tela nova não cria botão nem campo à mão: npm run ds:check acusa.
+   Exemplos de tudo, em todos os estados: npm run ds:page → docs/design-system.html */
+:root{
+  --u-accent:#5b61ea;--u-accent-h:#6d73f5;--u-soft:rgba(91,97,234,.18);--u-link:#a5a9ff;
+  --u-surface:#14161c;--u-raise:#1d2028;--u-line:#2a2e39;--u-line-h:#434959;--u-field:#0c0d11;
+  --u-ink:#e3e5ea;--u-mute:#9aa0ad;--u-ok:#2fb5a4;--u-bad:#f4606c;--u-warn:#f5a524;
+  --u-t1:12px;--u-t2:14px;--u-t3:17px;--u-t4:22px;       /* letras: apoio, texto, título, destaque */
+  --u-r1:6px;--u-r2:12px;                                 /* cantos: peças, superfícies */
+  --u-s1:4px;--u-s2:8px;--u-s3:12px;--u-s4:16px;--u-s5:24px;
+  --u-h1:28px;--u-h2:36px;                                /* alturas: compacta, normal */
+}
+@media (pointer:coarse){:root{--u-h1:36px;--u-h2:44px}}
+/* botão */
+button.u-btn.u-btn.u-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--u-s2);height:var(--u-h2);min-height:0;min-width:0;margin:0;padding:0 var(--u-s4);border:1px solid var(--u-line);border-radius:var(--u-r1);background:var(--u-raise);color:var(--u-ink);font-family:inherit;font-size:var(--u-t2);font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s}
+button.u-btn.u-btn.u-btn:hover{border-color:var(--u-line-h);background:#262a34}
+button.u-btn.u-btn.u-btn.k-main{background:var(--u-accent);border-color:var(--u-accent);color:#fff}
+button.u-btn.u-btn.u-btn.k-main:hover{background:var(--u-accent-h);border-color:var(--u-accent-h)}
+button.u-btn.u-btn.u-btn.k-quiet{background:none;border-color:transparent}
+button.u-btn.u-btn.u-btn.k-quiet:hover{background:var(--u-raise)}
+button.u-btn.u-btn.u-btn.k-bad{background:none;border-color:rgba(244,96,108,.5);color:var(--u-bad)}
+button.u-btn.u-btn.u-btn.k-bad:hover{background:rgba(244,96,108,.12)}
+button.u-btn.u-btn.u-btn:is(.k-buy,.k-sell){color:#fff;font-weight:600}button.u-btn.u-btn.u-btn.k-buy{background:#12806f;border-color:#12806f}button.u-btn.u-btn.u-btn.k-buy:hover{background:#159480}button.u-btn.u-btn.u-btn.k-sell{background:#cf3a45;border-color:#cf3a45}button.u-btn.u-btn.u-btn.k-sell:hover{background:#e04551}
+button.u-btn.u-btn.u-btn.on{background:var(--u-soft);border-color:transparent;color:var(--u-link)}
+button.u-btn.u-btn.u-btn.sm{height:var(--u-h1);padding:0 10px;font-size:var(--u-t1)}
+button.u-btn.u-btn.u-btn.ico{width:var(--u-h2);padding:0}button.u-btn.u-btn.u-btn.ico.sm{width:var(--u-h1)}
+button.u-btn.u-btn.u-btn.full{width:100%}
+button.u-btn.u-btn.u-btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+button.u-btn.u-btn.u-btn svg{width:18px;height:18px;flex:none;fill:currentColor}button.u-btn.u-btn.u-btn.sm svg{width:16px;height:16px}
+button.u-btn.busy>*{visibility:hidden}button.u-btn.busy{position:relative;pointer-events:none}
+button.u-btn.busy::after{content:"";position:absolute;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:uSpin .7s linear infinite}
+@keyframes uSpin{to{transform:rotate(1turn)}}
+/* campos: a moldura é do .u-in; o input de dentro não tem estilo próprio */
+.u-in{display:flex;align-items:center;gap:var(--u-s2);width:100%;height:var(--u-h2);padding:0 var(--u-s3);background:var(--u-field);border:1px solid var(--u-line);border-radius:var(--u-r1);color:var(--u-ink);font-size:var(--u-t2);transition:border-color .12s}
+.u-in:hover{border-color:var(--u-line-h)}.u-in.err{border-color:var(--u-bad)}.u-in.sm{height:var(--u-h1);font-size:var(--u-t1);padding:0 10px}
+.u-in>input,.u-in>select,.u-in>textarea{all:unset!important;box-sizing:border-box!important;flex:1!important;min-width:0!important;width:100%!important;height:100%!important;color:inherit!important;font:inherit!important;cursor:text!important}
+.u-in>select{cursor:pointer!important;line-height:calc(var(--u-h2) - 2px)!important}.u-in.sm>select{line-height:calc(var(--u-h1) - 2px)!important}.u-in>select option{background:var(--u-raise);color:var(--u-ink)}
+.u-in>input::placeholder,.u-in>textarea::placeholder{color:#6f7583;opacity:1}
+.u-in>input[type=number]{-moz-appearance:textfield!important}.u-in>input::-webkit-inner-spin-button,.u-in>input::-webkit-search-cancel-button{-webkit-appearance:none}
+.u-in.area{height:auto;padding:10px var(--u-s3)}.u-in.area>textarea{white-space:pre-wrap!important;overflow-wrap:anywhere!important;line-height:1.45!important;overflow:auto!important}
+.u-in>svg{width:18px;height:18px;flex:none;fill:currentColor;color:var(--u-mute);pointer-events:none}.u-in>small{color:var(--u-mute);font-size:var(--u-t1);flex:none}
+.u-in:has(:disabled){opacity:.45;pointer-events:none}
+.u-f{display:flex;flex-direction:column;gap:6px;margin:0 0 var(--u-s4);min-width:0}.u-f>label,.u-f>.u-lab{line-height:1.3;font-size:var(--u-t2);color:var(--u-ink);padding:0;margin:0;display:block;cursor:default;background:none}
+.u-f>p{margin:0;font-size:var(--u-t1);line-height:1.45;color:var(--u-mute)}.u-f>p.err{color:var(--u-bad)}
+.u-f.row{display:grid;grid-template-columns:minmax(110px,2fr) 3fr;align-items:center;gap:6px var(--u-s3)}.u-f.row>p{grid-column:2}
+/* marcar e ligar */
+label.u-chk.u-chk{display:flex;align-items:flex-start;gap:10px;margin:0;padding:6px 0;font-size:var(--u-t2);line-height:20px;color:var(--u-ink);cursor:pointer;background:none}
+label.u-chk.u-chk.u-chk>input{appearance:none!important;-webkit-appearance:none!important;flex:none!important;min-width:0!important;width:20px!important;height:20px!important;min-height:0!important;margin:0!important;padding:0!important;border:1px solid var(--u-line-h)!important;border-radius:5px!important;background:var(--u-field)!important;cursor:pointer}
+label.u-chk.u-chk.u-chk>input:checked{border-color:var(--u-accent)!important;background:var(--u-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat!important}
+label.u-chk.u-chk.u-chk.sw>input{width:36px!important;border-radius:10px!important;background:radial-gradient(circle at 9px 50%,var(--u-mute) 6.5px,transparent 7px) var(--u-field)!important}
+label.u-chk.u-chk.u-chk.sw>input:checked{background:radial-gradient(circle at 25px 50%,#fff 6.5px,transparent 7px) var(--u-accent)!important}
+label.u-chk.sw{justify-content:space-between;flex-direction:row-reverse}
+label.u-chk small{display:block;color:var(--u-mute);font-size:var(--u-t1);line-height:1.45}label.u-chk:has(:disabled){opacity:.45;pointer-events:none}
+/* abas: linha (seções de uma tela) e bloco (escolha entre 2 a 4) */
+.u-tabs{display:flex;gap:var(--u-s4);border-bottom:1px solid var(--u-line);overflow-x:auto;scrollbar-width:none}
+.u-tabs>button.u-tab.u-tab.u-tab{height:var(--u-h2);padding:0 2px;margin:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--u-mute);font-family:inherit;font-size:var(--u-t2);font-weight:500;flex:none}
+.u-tabs>button.u-tab.u-tab.u-tab:hover{color:var(--u-ink)}.u-tabs>button.u-tab.u-tab.u-tab.on{color:var(--u-ink);border-bottom-color:var(--u-accent)}
+.u-tabs.box{gap:2px;padding:3px;border:0;border-radius:var(--u-r1);background:var(--u-field)}.u-tabs.box>button.u-tab.u-tab.u-tab{flex:1 0 auto;padding:0 10px;height:calc(var(--u-h2) - 6px);border:0;border-radius:4px}.u-tabs.box>button.u-tab.u-tab.u-tab.on{background:var(--u-raise)}
+#tradePane .u-seg,.u-seg{margin:0 0 var(--u-s3)}.u-seg.wrap>button.u-tab.u-tab.u-tab{white-space:normal;line-height:1.2;height:auto;min-height:calc(var(--u-h2) - 6px);padding:4px 6px}
+.u-in.led>label{flex:none;color:var(--u-mute);font-size:var(--u-t1);margin:0;padding:0;background:none;cursor:text}.u-in.led>input{text-align:end!important}.u-in>button.u-btn.u-btn.u-btn{height:calc(var(--u-h1) - 4px);padding:0 6px;margin-inline-end:-6px;color:var(--u-link)}.u-in>button.u-btn.u-btn.u-btn svg{width:12px;height:12px}
+button.u-choice.u-choice.u-choice{display:flex;align-items:center;gap:var(--u-s3);width:100%;margin:0 0 var(--u-s2);padding:var(--u-s3);border:1px solid var(--u-line);border-radius:var(--u-r2);background:var(--u-raise);color:var(--u-ink);font-family:inherit;text-align:start;white-space:normal}button.u-choice.u-choice.u-choice:hover{border-color:var(--u-line-h)}button.u-choice:disabled{opacity:.45}
+.u-choice>span{flex:1;min-width:0}.u-choice b{display:block;font-size:var(--u-t2);font-weight:600}.u-choice small{display:block;margin-top:2px;font-size:var(--u-t1);line-height:1.4;color:var(--u-mute)}.u-choice>svg{width:22px;height:22px;flex:none;fill:currentColor;color:var(--u-link)}.u-choice>svg:last-child{width:14px;height:14px;color:var(--u-mute)}
+/* aviso, etiqueta, tela vazia */
+.u-note{display:flex;gap:10px;margin:0 0 var(--u-s4);padding:10px var(--u-s3);border-radius:var(--u-r1);background:var(--u-raise);color:var(--u-ink);font-size:var(--u-t2);line-height:1.45}
+.u-note svg{width:20px;height:20px;flex:none;fill:currentColor;color:var(--u-link)}.u-note.ok svg{color:var(--u-ok)}.u-note.warn svg{color:var(--u-warn)}.u-note.bad svg{color:var(--u-bad)}
+.u-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:10px;background:var(--u-raise);color:var(--u-mute);font-size:var(--u-t1);font-weight:500}.u-tag.ok{color:var(--u-ok)}.u-tag.warn{color:var(--u-warn)}.u-tag.bad{color:var(--u-bad)}.u-tag.main{color:var(--u-link);background:var(--u-soft)}
+.u-empty{display:flex;flex-direction:column;align-items:center;gap:var(--u-s2);max-width:320px;margin:auto;padding:var(--u-s5) var(--u-s4);text-align:center;color:var(--u-mute);font-size:var(--u-t2);line-height:1.5}
+.u-empty.u-empty.u-empty>svg{width:36px!important;height:36px!important;margin:0!important;fill:currentColor}.u-empty>b{color:var(--u-ink);font-size:var(--u-t3);font-weight:600}.u-empty>p{margin:0 0 var(--u-s2)}
+/* título de painel */
+.u-head{display:flex;align-items:center;gap:var(--u-s2);min-height:48px;padding:0 var(--u-s2) 0 var(--u-s4)}.u-head>b{line-height:1.3;flex:1;font-size:var(--u-t3);font-weight:600;color:var(--u-ink);min-width:0}
+/* menu */
+.u-menu{position:fixed;z-index:400;min-width:200px;max-width:min(340px,94vw);max-height:80vh;overflow:auto;padding:6px;border:1px solid var(--u-line);border-radius:var(--u-r2);background:var(--u-surface);box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.u-menu>button.u-mi.u-mi.u-mi{display:flex;align-items:center;gap:10px;width:100%;height:var(--u-h2);padding:0 10px;border:0;border-radius:var(--u-r1);background:none;color:var(--u-ink);font-family:inherit;font-size:var(--u-t2);text-align:start}
+.u-menu>button.u-mi.u-mi.u-mi:hover,.u-menu>button.u-mi.u-mi.u-mi:focus-visible{background:var(--u-raise);outline:0}.u-menu>button.u-mi.bad.bad.bad{color:var(--u-bad)}.u-menu>button.u-mi:disabled{opacity:.45}
+.u-menu svg{width:18px;height:18px;flex:none;fill:currentColor;color:var(--u-mute)}.u-menu span{flex:1;overflow:hidden;text-overflow:ellipsis}.u-menu kbd{font:inherit;font-size:var(--u-t1);color:var(--u-mute)}.u-menu hr{border:0;border-top:1px solid var(--u-line);margin:6px 0}
+/* janela */
+.u-back{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:var(--u-s4);background:rgba(0,0,0,.55)}
+.u-win{display:flex;flex-direction:column;width:min(460px,100%);max-height:88vh;border:1px solid var(--u-line);border-radius:var(--u-r2);background:var(--u-surface);color:var(--u-ink);box-shadow:0 24px 60px rgba(0,0,0,.6);outline:0}.u-win.lg{width:min(760px,100%)}
+.u-win>.u-body{flex:1;overflow:auto;padding:var(--u-s2) var(--u-s4)}.u-win>.u-foot{display:flex;justify-content:flex-end;gap:var(--u-s2);padding:var(--u-s3) var(--u-s4);border-top:1px solid var(--u-line)}
+@media (max-width:560px){.u-back{padding:0;align-items:flex-end}.u-win{border-radius:var(--u-r2) var(--u-r2) 0 0;padding-bottom:env(safe-area-inset-bottom)}.u-win>.u-foot>*{flex:1}}
+:is(.u-btn,.u-tab,.u-mi):focus-visible,.u-in:focus-within,label.u-chk>input:focus-visible{outline:2px solid var(--u-accent-h)!important;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.u-btn,.u-in{transition:none!important}button.u-btn.busy::after{animation-duration:3s}}
+/* legenda ao parar o mouse em cima de um botão das barras (v5/37.ts) */
+.u-tip{position:fixed;z-index:500;max-width:300px;padding:6px 10px;border:1px solid var(--u-line);border-radius:var(--u-r1);background:var(--u-raise);color:var(--u-ink);font-size:var(--u-t2);line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5);pointer-events:none}
+/* abre e recolhe as opções menos usadas */
+.u-more{margin:0 0 var(--u-s4)}.u-more>summary{display:flex;align-items:center;gap:var(--u-s2);height:var(--u-h2);font-size:var(--u-t2);color:var(--u-link);cursor:pointer;list-style:none;border-radius:var(--u-r1)}.u-more>summary::-webkit-details-marker{display:none}
+.u-more>summary svg{width:16px;height:16px;fill:currentColor;transition:transform .12s}.u-more[open]>summary svg{transform:rotate(180deg)}.u-more>summary:focus-visible{outline:2px solid var(--u-accent-h)}
+/* botão com cara de campo: abre uma lista própria (ex.: sons com o play ao lado) */
+button.u-in.u-in.u-in{cursor:pointer;font-family:inherit;text-align:start;margin:0;min-height:0}button.u-in>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u-sec{margin:var(--u-s4) 0 var(--u-s2);font-size:var(--u-t2);font-weight:600;color:var(--u-ink)}
+/* alertas: só o lugar das peças; a aparência é das peças */
+#alTabs{margin:8px 8px 4px}#alPane .al-bar{padding:6px 8px}#alPane .al-q{margin:8px;width:auto}#alList li.none{display:block;border:0;padding:0}
+#alDlg .u-f.row{margin:0 0 var(--u-s2)}#alDlg .snd{display:flex;gap:var(--u-s2);margin:0 0 var(--u-s2)}#alDlg .snd[hidden]{display:none}#alDlg .snd>:first-child+*{flex:1.6}#alDlg .snd>:last-child{flex:1}
+#alDlg .ro{display:flex;flex-direction:column;gap:2px;font-size:var(--u-t2);color:var(--u-mute)}#alDlg .ro b{color:var(--u-ink);font-weight:600}#alDlg .ro svg.ph{width:16px;height:16px;vertical-align:-3px}
+#alDlg .tgst{display:flex;align-items:center;flex-wrap:wrap;gap:var(--u-s2)}#alDlg .note{padding:0 0 var(--u-s2);font-size:var(--u-t1);color:var(--u-mute)}#aHookBox{margin-bottom:var(--u-s2)}
+.u-row{display:flex;flex-wrap:wrap;gap:var(--u-s2)}#clSec .note{padding:0 0 var(--u-s2);font-size:var(--u-t2)}#alCfgGo{margin:14px 0}
+/* seções de uma janela de configurações, na lateral (no celular, em linha) */
+button.u-btn.u-btn.u-btn.u-side{justify-content:flex-start;padding:0 var(--u-s3);flex:none;position:relative}button.u-btn.u-side>span{white-space:nowrap}
+button.u-btn.u-gap{margin-top:14px!important}.f>.u-in{min-width:0}.withsel>.u-in{flex:none}label.u-chk>span:empty{display:none}
+/* Negociar e Bots: só o lugar das peças */
+.tr-row3 button.u-btn{flex:1}.tr-form-in{margin-bottom:var(--u-s2)}.tr-form-in.dis{color:var(--u-mute);justify-content:space-between}.tr-opts .u-in{width:auto;margin-inline-start:auto}.tr-btns button.u-btn{width:100%}.tgt .u-in.p{flex:1;min-width:0}.tgt .u-in.q{width:84px;flex:none}
+#trBook .u-in{margin-top:var(--u-s1)}.tr-hide .u-in{width:auto}.tr-hide label.u-chk{padding:0;font-size:var(--u-t1)}.tr-chips{display:flex;gap:var(--u-s1);flex-wrap:wrap;margin:0 0 var(--u-s2)}
+.tr-item .l3{flex-wrap:wrap}.bot-card .l3 button.u-btn{flex:1}.bot-card .l3 button.u-btn.ico{flex:none}
+.bot-form .u-f{margin-bottom:var(--u-s3)}.bot-form .u-seg{margin:0}.bot-pair{display:flex;gap:var(--u-s2)}.bot-pair>.u-in{flex:1;min-width:0}.bot-pair>.u-in.fix{flex:0 1 150px}
+.bot-chips{display:flex;flex-wrap:wrap;gap:var(--u-s1);margin-bottom:var(--u-s2)}.bot-chips:empty{display:none}.bot-ind>.u-in{flex:1;width:auto}.bot-mini .u-in{width:100%}
+.u-tag>button.u-btn.u-btn.u-btn{width:20px;height:20px;margin-inline-end:-6px}.u-tag>button.u-btn.u-btn.u-btn svg{width:11px;height:11px}
+#tradePane .tr-head .u-seg{margin:0}#trModeTabs{padding:var(--u-s2) var(--u-s3) 0}#trModeTabs .u-seg{margin:0}#tradePane .u-seg:not(.wrap)>button.u-tab.u-tab.u-tab{padding:0 6px}#tradePane .tr-head .u-seg>button.u-tab.u-tab.u-tab{padding:0 10px}.ts-trig .u-seg{margin:0}.tr-ex.on{background:var(--u-soft)!important;color:var(--u-ink)!important}
+.pl-buy button.u-btn.u-btn.u-btn{height:auto;min-height:var(--u-h2);padding:8px 14px;white-space:normal;line-height:1.3}
+.acct-cta.open>svg:nth-of-type(2){transform:rotate(180deg)}.acct-cta .acct-cnt{color:var(--u-mute);font-weight:400}.acct-id>.acct-out{margin-inline-start:auto!important}#askModal .u-lab{display:block;margin:0 0 var(--u-s2);font-size:var(--u-t2)}.pl-buy{display:flex;gap:var(--u-s2);flex-wrap:wrap}.pl-buy>button.u-btn{flex:1 1 200px}
+.rp-body .btns{display:flex;align-items:center;gap:var(--u-s4)!important;justify-content:flex-start}
+/* indicadores e listas: só o lugar das peças */
+.pnumw{width:120px;flex:none}.pstrw{width:150px;flex:none}.ptxtw{width:100%}.pgbox .u-in:not(.ptxtw):not(.pnumw):not(.pstrw),.pst-r>.u-in:not(.pnumw),.prow2>.u-in:not(.pnumw){width:auto;min-width:110px;flex:none}.pgbox label.u-chk{padding:0;align-items:center}.pst-r>.pnumw{width:100px}
+.op-tabs .u-seg{margin:0;flex:1}.wlempty .u-row{justify-content:center}#rgDlg .bot-pair>.u-f{flex:1;min-width:0}#indDlg .dbody>.u-f.row{margin-bottom:var(--u-s2)}
+.pnhist .hl .hs.u-in{height:var(--u-h2);padding:0 var(--u-s3);border-radius:var(--u-r1);flex:none}.pnhist .hseg{flex:none;margin:0}.pnhist .htb .u-btn.ico.on{background:#2a2e39}.pop .row .u-btn kbd{font:inherit;opacity:.6;margin-left:4px}.adm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.adm-act .u-btn{margin:2px}
+.u-btn.u-btn.u-btn.hidden{display:none}.u-in>input[type=file]{height:auto!important;cursor:pointer!important}.adm-row>.u-in{width:260px}
+
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background:#000;color:var(--u-ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;color-scheme:dark}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding:36px 0 28px}header .w{display:grid;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}.logo svg{width:34px;height:34px}
+h1{margin:0;font-size:36px;line-height:1.1;letter-spacing:-.02em;max-width:20ch}
+header p{margin:0;max-width:62ch;color:var(--u-mute)}
+nav{position:sticky;top:0;z-index:20;background:#000;border-block:1px solid var(--u-line)}
+nav .w{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:12px 0;color:var(--u-mute);text-decoration:none;font-size:14px}nav a:hover{color:var(--u-ink)}
+section{padding:40px 0;border-bottom:1px solid var(--u-line)}section:last-of-type{border:0}
+h2{margin:0 0 6px;font-size:22px;line-height:1.2}section>.w>p{margin:0 0 22px;max-width:66ch;color:var(--u-mute)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 36px}.g>div{min-width:0}
+.r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+h3{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--u-ink)}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;color:var(--u-link);overflow-wrap:anywhere}
+.scr{border:1px solid var(--u-line);border-radius:var(--u-r2);background:var(--u-surface);overflow:hidden;display:flex;flex-direction:column}
+.scr .pad{padding:4px 16px 16px}.scr .u-tabs{padding:0 16px}
+.it{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 16px;border-bottom:1px solid var(--u-line)}.it:last-child{border:0}.it>div{flex:1;min-width:0}.it b{display:block;font-weight:600}.it small{color:var(--u-mute);font-size:12px}
+.sw{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:14px}.sw i{width:44px;height:32px;border-radius:6px;border:1px solid var(--u-line);flex:none}.sw small{color:var(--u-mute);display:block;font-size:12px}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--u-line);margin-top:auto}
+@media (max-width:600px){h1{font-size:29px}section{padding:30px 0}}
+</style></head><body>
+<header><div class="w"><div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="253.5 173.5 540 540"><defs><linearGradient id="tmgB" gradientUnits="userSpaceOnUse" x1="263" y1="0" x2="784" y2="0"><stop offset="0" stop-color="#8B54EF"/><stop offset="0.5" stop-color="#5A85F2"/><stop offset="1" stop-color="#19C8F8"/></linearGradient><mask id="tmkB" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><path d="M272 466L373 370L505 491L518 491L646 372L671 388L772 287" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><g fill="none" stroke="url(#tmgB)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><g mask="url(#tmkB)"><path class="tm-ears" d="M343 398C320 350 310 298 330 249L511.5 419L693 249C710 290 708 332 685 370"/><path d="M322 424L319 459C306 500 312 562 380 590C395 596 410 597 423 605C451 625 481 638 511.5 638C542 638 572 625 600 605C613 597 628 596 643 590C711 562 721 500 699 404L689 364"/></g><g class="tm-eyes" stroke-width="21.9"><path d="M405 452.5a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0"/><path d="M584 452.5a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0"/></g><path d="M402 316C440 296 480 292 511.5 292C543 292 583 296 621 316"/><path d="M511.5 495L483 531L511.5 570L540 531Z"/><path d="M401.4 402.0A55 55 0 1 0 474.3 470.0"/><path d="M621.6 402.0A55 55 0 1 1 548.7 470.0"/><path class="tm-chart" pathLength="1" d="M272 466L373 370L505 491L518 491L646 372L671 388L772 287"/><path class="tm-arrow" pathLength="1" d="M737 287L772 287L776 323"/></g></svg>TradingMiu</div>
+<h1>Uma peça de cada, usada em todas as telas</h1>
+<p>Os exemplos abaixo são o próprio código do app, funcionando. Clique, digite e use o teclado: Tab, setas, Enter e Esc. O que for aprovado aqui passa a valer para as telas, uma de cada vez.</p></div></header>
+<nav><div class="w"><a href="#telas">Telas de exemplo</a><a href="#botoes">Botões</a><a href="#campos">Campos</a><a href="#escolhas">Marcar e ligar</a><a href="#abas">Abas</a><a href="#janelas">Menu e janela</a><a href="#avisos">Avisos e tela vazia</a><a href="#base">Cores e medidas</a></div></nav>
+<main>
+<section id="telas"><div class="w"><h2>Como fica numa tela</h2><p>Alertas montados só com as peças. São desenhos de estudo, com dados de exemplo: o app ainda não mudou.</p><div class="g" id="x-telas"></div></div></section>
+<section id="botoes"><div class="w"><h2>Botões</h2><p>Quatro tipos, dois tamanhos. O tipo principal aparece uma vez por tela, na ação que a pessoa veio fazer.</p><div class="g" id="x-bot"></div></div></section>
+<section id="campos"><div class="w"><h2>Campos</h2><p>Todo campo tem nome visível. A ajuda e o erro ficam sempre no mesmo lugar, embaixo.</p><div class="g" id="x-cam"></div></div></section>
+<section id="escolhas"><div class="w"><h2>Marcar e ligar</h2><p>A caixa vale quando a pessoa salva. A chave vale na hora.</p><div class="g" id="x-chk"></div></div></section>
+<section id="abas"><div class="w"><h2>Abas</h2><p>Linha para as seções de uma tela, bloco para uma escolha curta. As setas do teclado trocam de aba.</p><div class="g" id="x-tab"></div></div></section>
+<section id="janelas"><div class="w"><h2>Menu e janela</h2><p>Esc fecha só o que está por cima, e o foco volta para o botão que abriu. No celular, a janela sobe de baixo.</p><div class="r" id="x-win"></div></div></section>
+<section id="avisos"><div class="w"><h2>Avisos, etiquetas e tela vazia</h2><p>Tela vazia nunca é beco sem saída: diz o que aparece ali e oferece o próximo passo.</p><div class="g" id="x-av"></div></div></section>
+<section id="base"><div class="w"><h2>Cores e medidas</h2><p>O gráfico continua com as cores de hoje. O azul-violeta vem da coruja e fica nos botões e no que está escolhido.</p><div class="g" id="x-base"></div></div></section>
+</main>
+<script>
+/* Ícones de controle. Phosphor regular, currentColor. O build troca o objeto vazio pelo miolo dos SVG. */
+const PH = {"robot":"<path d=\"M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48Zm16,144a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V80A16,16,0,0,1,56,64H200a16,16,0,0,1,16,16Zm-52-56H92a28,28,0,0,0,0,56h72a28,28,0,0,0,0-56Zm-24,16v24H116V152ZM80,164a12,12,0,0,1,12-12h8v24H92A12,12,0,0,1,80,164Zm84,12h-8V152h8a12,12,0,0,1,0,24ZM72,108a12,12,0,1,1,12,12A12,12,0,0,1,72,108Zm88,0a12,12,0,1,1,12,12A12,12,0,0,1,160,108Z\"/>","check-circle":"<path d=\"M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z\"/>","clock-counter-clockwise":"<path d=\"M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z\"/>","info":"<path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z\"/>","copy":"<path d=\"M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z\"/>","download-simple":"<path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z\"/>","caret-right":"<path d=\"M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z\"/>","warning-octagon":"<path d=\"M120,136V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0ZM232,91.55v72.9a15.86,15.86,0,0,1-4.69,11.31l-51.55,51.55A15.86,15.86,0,0,1,164.45,232H91.55a15.86,15.86,0,0,1-11.31-4.69L28.69,175.76A15.86,15.86,0,0,1,24,164.45V91.55a15.86,15.86,0,0,1,4.69-11.31L80.24,28.69A15.86,15.86,0,0,1,91.55,24h72.9a15.86,15.86,0,0,1,11.31,4.69l51.55,51.55A15.86,15.86,0,0,1,232,91.55Zm-16,0L164.45,40H91.55L40,91.55v72.9L91.55,216h72.9L216,164.45ZM128,160a12,12,0,1,0,12,12A12,12,0,0,0,128,160Z\"/>","bell":"<path d=\"M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z\"/>","caret-down":"<path d=\"M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z\"/>","dots-three":"<circle cx=\"128\" cy=\"128\" r=\"19\"/><circle cx=\"200\" cy=\"128\" r=\"19\"/><circle cx=\"56\" cy=\"128\" r=\"19\"/>","gear":"<path d=\"M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z\"/>","magnifying-glass":"<path d=\"M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z\"/>","pause":"<path d=\"M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z\"/>","pencil-simple":"<path d=\"M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z\"/>","plus":"<path d=\"M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z\"/>","trash":"<path d=\"M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z\"/>","warning":"<path d=\"M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z\"/>","x":"<path d=\"M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z\"/>","upload-simple":"<path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM93.66,77.66,120,51.31V144a8,8,0,0,0,16,0V51.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,77.66Z\"/>"};
+function ph(name, label){
+  const d = PH[name];
+  if (!d) return "";
+  const aria = label ? ' role="img" aria-label="' + String(label).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '"' : ' aria-hidden="true"';
+  return '<svg class="ph" viewBox="0 0 256 256" fill="currentColor"' + aria + '>' + d + '</svg>';
+}
+
+const t = (s) => s;
+const ui = (() => {
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+    const attr = (o) => Object.entries(o).filter((x) => x[1] !== undefined && x[1] !== "").map(([k, v]) => " " + k + '="' + esc(v) + '"').join("");
+    const base = (o) => attr({ id: o.id, title: o.title }) + attr(Object.fromEntries(Object.entries(o.data || {}).map(([k, v]) => ["data-" + k, v]))) + (o.off ? " disabled" : "");
+    const cls = (...c) => ' class="' + c.filter(Boolean).join(" ") + '"';
+    const svg = (n) => n ? ph(n) : "";
+    let seq = 0;
+    /** botão. kind: main = a ação principal da tela (uma só), plain = as outras, quiet = sem moldura, bad = apaga ou desfaz algo, buy e sell = só para enviar ordem. tail = ícone depois do texto */
+    const btn = (label, o = {}) => '<button type="button"' + cls("u-btn", "k-" + (o.kind || "plain"), o.sm && "sm", o.on && "on", o.full && "full", o.busy && "busy", o.cls) + base(o) + (o.on !== undefined ? ' aria-pressed="' + !!o.on + '"' : "") + (o.busy ? ' aria-busy="true"' : "") + ">" + svg(o.icon) + "<span>" + esc(label) + "</span>" + svg(o.tail) + "</button>";
+    /** botão só com ícone: o nome é obrigatório, aparece ao parar o mouse e é lido por leitores de tela */
+    const icon = (name, label, o = {}) => '<button type="button"' + cls("u-btn", "ico", "k-" + (o.kind || "quiet"), o.sm && "sm", o.on && "on", o.cls) + base({ ...o, title: o.title || label }) + ' aria-label="' + esc(label) + '"' + (o.on !== undefined ? ' aria-pressed="' + !!o.on + '"' : "") + ">" + svg(name) + "</button>";
+    /** lead = nome dentro da moldura (formulários apertados, como o de ordens). end = HTML depois do campo (um botão) */
+    const wrap = (o, inner, k = "") => "<span" + cls("u-in", k, o.lead && "led", o.sm && "sm", o.err && "err", o.cls) + ">" + svg(o.icon) + (o.lead ? "<label" + attr({ for: o.id }) + ">" + esc(o.lead) + "</label>" : "") + inner + (o.unit ? "<small>" + esc(o.unit) + "</small>" : "") + (o.end || "") + "</span>";
+    const input = (o = {}) => wrap(o, "<input" + attr({ type: o.type || "text", value: o.value, placeholder: o.ph, ...o.attrs }) + base(o) + (o.err ? ' aria-invalid="true"' : "") + ">");
+    const area = (o = {}) => wrap(o, "<textarea" + attr({ placeholder: o.ph, rows: 4, ...o.attrs }) + base(o) + ">" + esc(o.value) + "</textarea>", "area");
+    /** lista de escolha: opções como [valor, texto] */
+    const select = (opts, o = {}) => wrap(o, "<select" + base(o) + ">" + opts.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(o.value) ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select>" + svg("caret-down"));
+    /** botão com cara de campo, para listas próprias */
+    const pick = (label, o = {}) => '<button type="button" aria-haspopup="listbox"' + cls("u-in", o.sm && "sm", o.cls) + base(o) + "><span>" + esc(label) + "</span>" + svg("caret-down") + "</button>";
+    /** opções menos usadas, recolhidas. html é o conteúdo */
+    const more = (label, html, open = false, id = "") => '<details class="u-more"' + attr({ id }) + (open ? " open" : "") + "><summary><span>" + esc(label) + "</span>" + svg("caret-down") + "</summary><div>" + html + "</div></details>";
+    const sec = (title) => '<div class="u-sec">' + esc(title) + "</div>";
+    /** campo com nome, ajuda e erro. O control é o HTML de input, select ou area */
+    const field = (label, control, o = {}) => {
+        const m = control.match(/<(?:input|select|textarea)[^>]*? id="([^"]+)"/), id = m ? m[1] : "u" + ++seq, c = m ? control : control.replace(/<(input|select|textarea)/, '<$1 id="' + id + '"'), hint = o.err || o.help;
+        return "<div" + cls("u-f", o.row && "row", o.cls) + '><label for="' + id + '">' + esc(label) + "</label>" + (hint ? c.replace(/<(input|select|textarea)/, '<$1 aria-describedby="' + id + '-h"') : c) + (hint ? '<p id="' + id + '-h"' + (o.err ? ' class="err"' : "") + ">" + esc(hint) + "</p>" : "") + "</div>";
+    };
+    const mark = (k) => (label, o = {}) => "<label" + cls("u-chk", k, o.cls) + '><input type="checkbox"' + (k ? ' role="switch"' : "") + base(o) + (o.on ? " checked" : "") + "><span>" + esc(label) + (o.help ? "<small>" + esc(o.help) + "</small>" : "") + "</span></label>";
+    /** check = marcar numa lista ou formulário; toggle = liga e desliga na hora */
+    /** peça com campo dentro: [a peça inteira, o input/select/textarea] */
+    const pair = (html) => { const d = document.createElement("div"); d.innerHTML = html; const w = d.firstElementChild; return [w, w.querySelector("input,select,textarea")]; };
+    /** transforma HTML de uma peça em elemento, já com o clique */
+    const node = (html, fn) => { const d = document.createElement("div"); d.innerHTML = html; const el = d.firstElementChild; if (fn)
+        el.addEventListener("click", (e) => { e.stopPropagation(); fn(el, e); }); return el; };
+    const check = mark(""), toggle = mark("sw");
+    /** abas: itens como [id, texto]. box = escolha curta, dentro de uma tela */
+    const tabs = (items, cur, o = {}) => "<div" + cls("u-tabs", o.box && "box", o.cls) + attr({ id: o.id }) + ' role="tablist">' + items.map(([id, l]) => '<button type="button" role="tab"' + cls("u-tab", id === cur && "on") + ' data-tab="' + esc(id) + '" aria-selected="' + (id === cur) + '" tabindex="' + (id === cur ? 0 : -1) + '">' + esc(l) + "</button>").join("") + "</div>";
+    /** escolha curta que não é aba (Comprar/Vender, Limite/Mercado): cada botão leva o valor em data-<key> */
+    const seg = (items, cur, o = {}) => "<div" + cls("u-tabs", "box", "u-seg", o.cls) + base({ id: o.id, data: o.data }) + ' role="group">' + items.map(([v, l]) => '<button type="button"' + cls("u-tab", v === cur && "on") + base({ data: { [o.key || "v"]: v } }) + ' aria-pressed="' + (v === cur) + '">' + esc(l) + "</button>").join("") + "</div>";
+    /** marca o escolhido sem redesenhar */
+    const segSet = (el, b) => el.querySelectorAll(".u-tab").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    /** caminho com título e explicação, para telas de "o que você quer fazer?" */
+    const choice = (ic, title, text, o = {}) => '<button type="button"' + cls("u-choice", o.cls) + base(o) + ">" + svg(ic) + "<span><b>" + esc(title) + "</b><small>" + esc(text) + "</small></span>" + svg("caret-right") + "</button>";
+    const note = (text, kind = "info") => "<div" + cls("u-note", kind) + (kind === "bad" ? ' role="alert"' : "") + ">" + svg({ info: "info", ok: "check-circle", warn: "warning", bad: "warning-octagon" }[kind]) + "<span>" + esc(text) + "</span></div>";
+    const tag = (text, kind = "") => "<span" + cls("u-tag", kind) + ">" + esc(text) + "</span>";
+    /** tela vazia: diz o que aparece ali e sempre oferece o próximo passo (action = HTML de btn) */
+    const empty = (ic, title, text, action = "") => '<div class="u-empty">' + svg(ic) + "<b>" + esc(title) + "</b><p>" + esc(text) + "</p>" + action + "</div>";
+    const head = (title, actions = "") => '<div class="u-head"><b>' + esc(title) + "</b>" + actions + "</div>";
+    /* o que está aberto, do mais antigo ao mais novo: Esc fecha só o de cima e devolve o foco a quem abriu */
+    const open = [];
+    const push = (el, done, from) => {
+        const me = { el, close: () => { const i = open.indexOf(me); if (i < 0)
+                return; open.splice(i, 1); el.remove(); done(); if (from && from.isConnected)
+                from.focus({ preventScroll: true }); } };
+        open.push(me);
+        document.body.appendChild(el);
+        return me.close;
+    };
+    addEventListener("keydown", (e) => {
+        const top = open[open.length - 1];
+        if (top && e.key === "Escape") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            top.close();
+            return;
+        }
+        if (top && (e.key === "Tab" || /^Arrow(Up|Down)$/.test(e.key) && top.el.classList.contains("u-menu"))) {
+            const f = [...top.el.querySelectorAll("button,input,select,textarea,a[href],[tabindex='0']")].filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length);
+            if (!f.length)
+                return;
+            const back = e.key === "ArrowUp" || e.shiftKey, i = f.indexOf(document.activeElement), menu = top.el.classList.contains("u-menu");
+            if (menu || i < 0 || (back ? i === 0 : i === f.length - 1)) {
+                e.preventDefault();
+                f[((i < 0 ? (back ? 0 : -1) : i) + (back ? -1 : 1) + f.length) % f.length].focus();
+            }
+            return;
+        }
+        const tb = e.target.closest ? e.target.closest(".u-tab") : null, d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (tb && d) {
+            const l = [...tb.parentElement.querySelectorAll(".u-tab")], n = l[(l.indexOf(tb) + (getComputedStyle(tb).direction === "rtl" ? -d : d) + l.length) % l.length];
+            e.preventDefault();
+            n.click();
+            const id = n.dataset.tab;
+            (n.isConnected ? n : document.querySelector('.u-tab.on[data-tab="' + id + '"]') || n).focus();
+        }
+    }, true);
+    addEventListener("pointerdown", (e) => { const top = open[open.length - 1]; if (top && top.el.classList.contains("u-menu") && !top.el.contains(e.target))
+        top.close(); }, true);
+    /** menu junto do botão que o abriu. null na lista = linha separadora */
+    const menu = (anchor, items) => {
+        const el = document.createElement("div");
+        el.className = "u-menu";
+        el.setAttribute("role", "menu");
+        el.innerHTML = items.map((x, i) => x ? '<button type="button" role="menuitem"' + cls("u-mi", x.bad && "bad") + ' data-i="' + i + '"' + (x.off ? " disabled" : "") + ">" + svg(x.icon) + "<span>" + esc(x.label) + "</span>" + (x.key ? "<kbd>" + esc(x.key) + "</kbd>" : "") + "</button>" : "<hr>").join("");
+        anchor.setAttribute("aria-expanded", "true");
+        const close = push(el, () => anchor.removeAttribute("aria-expanded"), anchor);
+        el.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b)
+            return; const x = items[+b.dataset.i]; close(); if (x && x.fn)
+            x.fn(); };
+        const r = anchor.getBoundingClientRect(), up = r.bottom + el.offsetHeight + 8 > innerHeight && r.top > innerHeight - r.bottom;
+        el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + "px";
+        el.style.top = Math.max(8, up ? r.top - el.offsetHeight - 4 : Math.min(r.bottom + 4, innerHeight - el.offsetHeight - 8)) + "px";
+        const f = el.querySelector("button:not(:disabled)");
+        if (f)
+            f.focus({ preventScroll: true });
+        return close;
+    };
+    /** janela no centro (no celular, sobe de baixo). body e foot são HTML; [data-close] fecha. onClose roda sempre que ela sai */
+    const win = (o) => {
+        const el = document.createElement("div"), t0 = "u" + ++seq;
+        el.className = "u-back";
+        if (o.id)
+            el.id = o.id;
+        el.innerHTML = "<div" + cls("u-win", o.lg && "lg") + ' role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="' + t0 + '"><div class="u-head"><b id="' + t0 + '">' + esc(o.title) + "</b>" + icon("x", t("Fechar"), { data: { close: 1 } }) + '</div><div class="u-body">' + o.body + "</div>" + (o.foot ? '<div class="u-foot">' + o.foot + "</div>" : "") + "</div>";
+        const close = push(el, () => o.onClose && o.onClose(), document.activeElement);
+        let down = null;
+        el.onpointerdown = (e) => { down = e.target; };
+        el.onclick = (e) => { if (e.target.closest("[data-close]") || (e.target === el && down === el))
+            close(); };
+        /* no toque não abre o teclado sozinho */
+        (!matchMedia("(pointer:coarse)").matches && el.querySelector(".u-body input:not([type=checkbox]),.u-body select,.u-body textarea") || el.querySelector(".u-win")).focus({ preventScroll: true });
+        return { el, close };
+    };
+    return { btn, icon, input, area, select, pick, more, sec, field, check, toggle, tabs, seg, segSet, choice, note, tag, empty, head, node, pair, menu, win, isOpen: () => open.length > 0,
+        /** fecha o que está por cima (botão Voltar do Android). false = não havia nada aberto */
+        back: () => { const top = open[open.length - 1]; if (top)
+            top.close(); return !!top; } };
+})();
+{
+const $ = (i) => document.getElementById(i), put = (i, ...h) => { $(i).innerHTML = h.map((x) => "<div>" + x + "</div>").join(""); };
+const r = (...h) => '<div class="r">' + h.join("") + "</div>", h3 = (s) => "<h3>" + s + "</h3>";
+const criar = (p) => ui.field("Ativo", ui.input({ id: p + "a", value: "BINANCE:BTCUSDT", icon: "magnifying-glass" }))
+  + ui.field("Avisar quando o preço", ui.select([["up", "Subir até"], ["dn", "Cair até"], ["x", "Cruzar"]], { id: p + "c", value: "up" }))
+  + ui.field("Preço", ui.input({ id: p + "p", value: "100000", unit: "USDT", attrs: { inputmode: "decimal" } }), { help: "Avisa uma vez e desliga." })
+  + ui.toggle("Avisar no celular", { on: true }) + ui.toggle("Avisar no Telegram", { help: "Precisa ligar o Telegram à sua conta." });
+const item = (a, b, tg, on) => '<div class="it"><div><b>' + a + "</b><small>" + b + "</small></div>" + ui.tag(tg[0], tg[1]) + ui.icon("dots-three", "Mais opções de " + a, { sm: true, data: { more: a } }) + "</div>";
+const lista = () => item("BTCUSDT acima de 100.000", "Binance, uma vez", ["Ativo", "ok"]) + item("ETHUSDT abaixo de 3.000", "Bybit, uma vez", ["Ativo", "ok"]) + item("RSI de SOLUSDT acima de 70", "1 hora, uma vez por vela", ["Pausado", ""]);
+const corpo = (id) => id === "on" ? lista() : id === "hist" ? '<div class="it"><div><b>BTCUSDT acima de 98.000</b><small>Disparou hoje às 14:02</small></div>' + ui.tag("Enviado", "ok") + "</div>" : ui.empty("clock-counter-clockwise", "Nada na lixeira", "Alertas apagados ficam aqui por 30 dias.", ui.btn("Voltar aos ativos", { data: { go: "on" } }));
+let aba = "on";
+const painel = () => ui.head("Alertas", ui.btn("Criar alerta", { kind: "main", sm: true, icon: "plus", data: { win: "criar" } })) + ui.tabs([["on", "Ativos"], ["hist", "Histórico"], ["del", "Lixeira"]], aba) + '<div style="min-height:230px;display:flex;flex-direction:column">' + corpo(aba) + "</div>";
+$("x-telas").innerHTML = '<div class="scr" id="pn"></div><div class="scr">' + ui.head("Criar alerta") + '<div class="pad">' + criar("t") + '</div><div class="foot">' + ui.btn("Cancelar", { kind: "quiet" }) + ui.btn("Criar alerta", { kind: "main" }) + "</div></div>";
+$("pn").innerHTML = painel();
+put("x-bot",
+  h3("Tipos") + r(ui.btn("Criar alerta", { kind: "main" }), ui.btn("Editar"), ui.btn("Cancelar", { kind: "quiet" }), ui.btn("Apagar", { kind: "bad" })) + "<code>kind: main, plain, quiet, bad</code>",
+  h3("Só para enviar ordem") + r(ui.btn("Abrir Long", { kind: "buy" }), ui.btn("Abrir Short", { kind: "sell" })) + "<code>kind: buy, sell</code>",
+  h3("Com ícone e só ícone") + r(ui.btn("Baixar CSV", { icon: "download-simple" }), ui.icon("bell", "Alertas"), ui.icon("gear", "Configurações", { kind: "plain" })) + "<code>ui.btn(texto, { icon }) e ui.icon(ícone, nome)</code>",
+  h3("Estados") + r(ui.btn("Escolhido", { on: true }), ui.btn("Desligado", { off: true }), ui.btn("Salvando", { kind: "main", busy: true })) + "<code>on, off, busy</code>",
+  h3("Compacto, para barras e listas") + r(ui.btn("1 h", { sm: true, on: true }), ui.btn("4 h", { sm: true, on: false }), ui.btn("1 D", { sm: true, on: false }), ui.icon("pencil-simple", "Editar", { sm: true })) + "<code>sm: true</code>");
+put("x-cam",
+  ui.field("Nome da lista", ui.input({ ph: "Ex.: Favoritas" }), { help: "Aparece no topo do painel." }) + ui.field("Quantidade", ui.input({ value: "0,5", unit: "BTC" })) + h3("Nome dentro, para formulários apertados") + ui.input({ lead: "Preço", value: "50000", end: ui.btn("Último", { kind: "quiet", sm: true }) }),
+  ui.field("Preço", ui.input({ value: "abc", err: true }), { err: "Digite só números, como 98500." }) + ui.field("Buscar", ui.input({ ph: "Ativo ou corretora", icon: "magnifying-glass", type: "search" })),
+  ui.field("Corretora", ui.select([["b", "Binance"], ["y", "Bybit"], ["o", "OKX"]], { value: "y" })) + ui.field("Observação", ui.area({ ph: "Só você vê", attrs: { rows: 3 } })),
+  h3("Lista própria e opções recolhidas") + ui.field("Som do alerta", ui.pick("Sino de mão")) + ui.more("Mais opções", ui.field("Validade", ui.select([["n", "Nunca expira"], ["d", "Fim do dia"]], { value: "n" }))),
+  h3("Nome ao lado, para configurações") + ui.field("Idioma", ui.select([["pt", "Português"], ["en", "English"]], { value: "pt" }), { row: true }) + ui.field("Casas decimais", ui.input({ value: "2" }), { row: true }) + ui.field("Fuso horário", ui.input({ value: "São Paulo", off: true }), { row: true, help: "Definido pelo computador." }));
+put("x-chk",
+  h3("Caixa de marcar") + ui.check("Uma vez por vela", { on: true }) + ui.check("Tocar som", { help: "Só com o app aberto." }) + ui.check("Não disponível neste ativo", { off: true }),
+  h3("Chave") + ui.toggle("Mostrar volume", { on: true }) + ui.toggle("Tela sempre ligada", { help: "Gasta mais bateria." }) + ui.toggle("Bloqueado pelo plano", { off: true }));
+const tabA = () => h3("Linha") + '<div data-tabs="a">' + ui.tabs([["g", "Geral"], ["c", "Cores"], ["v", "Visibilidade"]], sel.a) + "</div>", tabB = () => h3("Bloco") + '<div data-tabs="b">' + ui.tabs([["m", "Mercado"], ["l", "Limite"], ["s", "Stop"]], sel.b, { box: true }) + "</div>", sel = { a: "g", b: "l" };
+put("x-tab", tabA(), tabB(), h3("Escolha curta, fora das abas") + '<div id="sg">' + ui.seg([["l", "Limite"], ["m", "Mercado"], ["c", "Condicional"]], "l") + "</div>", h3("Caminhos com explicação") + ui.choice("download-simple", "Receber contas neste aparelho", "Este aparelho mostra um código para digitar no outro.") + ui.choice("upload-simple", "Enviar contas deste aparelho", "2 contas de corretora neste aparelho."));
+$("sg").onclick = (e) => { const b = e.target.closest(".u-tab"); if (b) ui.segSet($("sg"), b); };
+$("x-win").innerHTML = ui.btn("Abrir menu", { icon: "dots-three", data: { more: "exemplo" } }) + ui.btn("Abrir janela", { data: { win: "criar" } }) + ui.btn("Pedir confirmação", { kind: "bad", data: { win: "apagar" } });
+put("x-av",
+  ui.note("Seus alertas funcionam com o app fechado.") + ui.note("Telegram ligado.", "ok") + ui.note("Sua conexão caiu. Os preços podem estar atrasados.", "warn") + ui.note("Não foi possível salvar. Tente de novo.", "bad") + r(ui.tag("Ativo", "ok"), ui.tag("Pausado"), ui.tag("Atrasado", "warn"), ui.tag("Falhou", "bad"), ui.tag("Novo", "main")),
+  '<div class="scr">' + ui.empty("robot", "Você ainda não tem bots", "Um bot repete a mesma ordem por você, dentro dos limites que definir.", ui.btn("Criar o primeiro bot", { kind: "main", icon: "plus" })) + "</div>");
+const cor = (v, n, s) => '<div class="sw"><i style="background:var(' + v + ')"></i><span>' + n + "<small>" + s + "</small></span></div>";
+put("x-base",
+  cor("--u-accent", "Principal", "botão principal, escolhido") + cor("--u-ok", "Certo", "ativo, enviado") + cor("--u-warn", "Atenção", "atraso, pausa forçada") + cor("--u-bad", "Erro", "apagar, falhou"),
+  cor("--u-field", "Campo", "onde se digita") + cor("--u-surface", "Superfície", "painel, janela, menu") + cor("--u-raise", "Realce", "botão comum, item sob o mouse") + cor("--u-line", "Linha", "bordas e divisões"),
+  '<p style="font-size:22px;margin:0">Destaque, 22</p><p style="font-size:17px;margin:0">Título, 17</p><p style="font-size:14px;margin:0">Texto, 14</p><p style="font-size:12px;margin:0 0 14px;color:var(--u-mute)">Apoio, 12</p><small style="color:var(--u-mute)">Altura 36 e 28. No toque, 44 e 36. Cantos 6 nas peças e 12 nas superfícies. Espaços 4, 8, 12, 16 e 24.</small>');
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; const D = b.dataset;
+  if (D.tab){ const g = b.closest("[data-tabs]"); if (g){ sel[g.dataset.tabs] = D.tab; g.parentElement.innerHTML = g.dataset.tabs === "a" ? tabA() : tabB(); } else if (b.closest("#pn")){ aba = D.tab; $("pn").innerHTML = painel(); } }
+  else if (D.go){ aba = D.go; $("pn").innerHTML = painel(); }
+  else if (D.more) ui.menu(b, [{ label: "Editar", icon: "pencil-simple", key: "E" }, { label: "Duplicar", icon: "copy" }, { label: "Pausar", icon: "pause" }, null, { label: "Apagar", icon: "trash", bad: true, fn: apagar }]);
+  else if (D.win === "criar") ui.win({ title: "Criar alerta", body: criar("w"), foot: ui.btn("Cancelar", { kind: "quiet", data: { close: 1 } }) + ui.btn("Criar alerta", { kind: "main", data: { close: 1 } }) });
+  else if (D.win === "apagar") apagar();
+});
+function apagar(){ ui.win({ title: "Apagar este alerta?", body: ui.note("Ele vai para a lixeira e pode ser recuperado por 30 dias."), foot: ui.btn("Cancelar", { data: { close: 1 } }) + ui.btn("Apagar", { kind: "bad", data: { close: 1 } }) }); }
+}
+
+</script></body></html>

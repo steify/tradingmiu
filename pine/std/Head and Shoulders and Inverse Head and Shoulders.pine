@@ -1,0 +1,482 @@
+// TM-ALIAS: OCO e OCOI|Ombro-cabeça-ombro|H&S
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — Head and Shoulders and Inverse Head and Shoulders (TradingView chart-pattern rebuild)
+//@version=6
+indicator("Head and Shoulders and Inverse Head and Shoulders", shorttitle = "H&S / Inverse H&S", overlay = true, max_bars_back = 1000, max_lines_count = 500, max_labels_count = 500)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+grpV = "Visibility"
+showHS   = input.bool(true, "Head and shoulders", group = grpV, tooltip = "OCO (Head and Shoulders)")
+showIHS  = input.bool(true, "Inverse head and shoulders", group = grpV, tooltip = "OCOI (Inverted Head and Shoulders)")
+patMode  = input.string("All", "Patterns", options = ["All", "Awaiting and reached", "Awaiting only", "Last awaiting"], group = grpV,
+     tooltip = "Padrões — Quais padrões desenhar conforme o status (igual ao 'Patterns' do original).")
+tgtMode  = input.string("All", "Price targets", options = ["All", "Awaiting only", "Awaiting and reached", "None"], group = grpV,
+     tooltip = "Alvos do Preço — Quais alvos desenhar conforme o status (igual ao 'Price Targets' do original).")
+
+grpS = "Settings"
+trendPct = input.float(50.0, "Prior trend height (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Altura da tendência anterior (%) — Altura mínima da tendência que antecede o padrão (do início até o 1º vale/topo da linha de pescoço), em % da altura da cabeça.")
+headPct  = input.float(20.0, "Min head vs. shoulders difference (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Diferença mínima cabeça x ombros (%) — Quanto a cabeça precisa superar o ombro mais alto, em % da altura da cabeça (alturas medidas até a linha de pescoço na mesma barra).")
+neckPct  = input.float(15.0, "Max neckline slope (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Inclinação máxima da linha de pescoço (%) — Diferença máxima entre as pernas esquerda e direita da cabeça, em %.")
+shHPct   = input.float(31.5, "Max shoulder height difference (%)", minval = 0, maxval = 100, group = grpS, tooltip = "Diferença máxima de altura dos ombros (%)")
+shWPct   = input.float(60.0, "Max shoulder width difference (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Diferença máxima de largura dos ombros (%) — Ombro esquerdo: do cruzamento da linha de pescoço até o 1º vale/topo. Ombro direito: do 2º vale/topo até o rompimento.")
+inProg   = input.bool(true, "In progress", group = grpS, tooltip = "Em progresso — Mostra padrões ainda em formação (sem rompimento).")
+pvLen    = input.int(5, "Pivot (bars on each side)", minval = 1, group = grpS, tooltip = "Pivô (barras de cada lado)")
+maxLen   = input.int(600, "Max pattern duration (bars)", minval = 20, maxval = 1000, group = grpS, tooltip = "Duração máxima do padrão (barras)")
+winBars  = input.int(603, "Bars analyzed", minval = 100, maxval = 5000, group = grpS,
+     tooltip = "Barras analisadas — O indicador do TradingView só analisa as últimas ~600 barras do gráfico (contadas a partir da última barra no carregamento). Aumente para ver padrões mais antigos — nesse caso o resultado deixa de bater com o original.")
+
+grpK = "Style"
+colHS   = input.color(#9C27B0, "Color — Head and shoulders", group = grpK)
+colIHS  = input.color(#4CAF50, "Color — Inverse head and shoulders", group = grpK)
+tgtCol  = input.string("By status", "Target label colors", options = ["By status", "TradingView colors"], group = grpK,
+     tooltip = "Cores dos rótulos de alvo — By status: cores próprias para Aguardando / Atingido / Falhou, independentes da cor do padrão.\nTradingView colors: aguardando na cor do padrão, atingido verde, falhou vermelho.")
+colWait = input.color(#FF9800, "Target — Awaiting", group = grpK, inline = "tg")
+colHit  = input.color(#2962FF, "Reached", group = grpK, inline = "tg")
+colFail = input.color(#787B86, "Failed", group = grpK, inline = "tg")
+fillTr  = input.int(85, "Fill transparency", minval = 0, maxval = 100, group = grpK, tooltip = "Transparência do preenchimento")
+lang    = input.string("English", "Label language", options = ["English", "Português"], group = grpK, tooltip = "Idioma dos rótulos")
+
+bool isPT = lang == "Português"
+tr(string pt, string en) =>
+    isPT ? pt : en
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+type Pv
+    int   bar
+    int   dir      // 1 topo, -1 fundo
+    float price
+
+// Padrão: kind 1 = OCO (topo, alvo abaixo) / -1 = OCOI (fundo, alvo acima)
+// p0 início da tendência, ls ombro esq., t1 1º ponto do pescoço, hd cabeça,
+// t2 2º ponto do pescoço, rs ombro dir.
+type HS
+    int   kind
+    Pv    p0
+    Pv    ls
+    Pv    t1
+    Pv    hd
+    Pv    t2
+    Pv    rs
+    float sl       // inclinação da linha de pescoço (preço por barra)
+    float crX      // cruzamento exato (barra fracionária) da 1ª perna com o pescoço
+    int   crBar    // barra do cruzamento (arredondada para cima, como no original)
+    float hH       // altura da cabeça até o pescoço
+    int   status   // 0 em formação, 1 aguardando, 2 atingido, 3 falhou
+    int   brkBar
+    float brkLvl
+    float target
+    float stop
+    int   endBar
+
+method nkAt(HS p, float x) =>
+    p.t1.price + p.sl * (x - p.t1.bar)
+
+// ============================================================================
+// PIVÔS (barra mais alta/baixa com pvLen barras de cada lado) — mesma base das Cunhas
+// ============================================================================
+var pvs = array.new<Pv>()
+float hC = high[pvLen]
+float lC = low[pvLen]
+float hiN = ta.highest(high, pvLen)
+float loN = ta.lowest(low, pvLen)
+int  winStart = last_bar_index - winBars
+bool isPH = bar_index - 2 * pvLen >= math.max(winStart, 0) and hC >= hiN[pvLen + 1] and hC > hiN
+bool isPL = bar_index - 2 * pvLen >= math.max(winStart, 0) and lC <= loN[pvLen + 1] and lC < loN
+
+f_more(Pv q, Pv ref) =>
+    ref.dir == 1 ? q.price > ref.price : q.price < ref.price
+
+// prioridade do original: início (p0) mais recente; empate → ombro esq. mais recente, etc.
+f_better(HS a, HS b) =>
+    a.p0.bar != b.p0.bar ? a.p0.bar > b.p0.bar : a.ls.bar != b.ls.bar ? a.ls.bar > b.ls.bar : a.t1.bar != b.t1.bar ? a.t1.bar > b.t1.bar : a.hd.bar != b.hd.bar ? a.hd.bar > b.hd.bar : a.t2.bar > b.t2.bar
+
+// ============================================================================
+// BUSCA: dado o ombro direito (pivô recém-confirmado), procura todas as
+// combinações p0-ls-t1-hd-t2-rs em que cada ponto é o extremo entre os
+// vizinhos e que passam nas regras do original (exceto a largura dos ombros,
+// que depende do rompimento). Retorna a lista ordenada por prioridade.
+// ============================================================================
+f_find(int s, int iRS, int lastEnd) =>
+    array<HS> res = array.new<HS>()
+    Pv rs = pvs.get(iRS)
+    if iRS >= 5
+        // T2: anda para trás a partir do ombro direito
+        for k5 = iRS - 1 to 4
+            Pv q5 = pvs.get(k5)
+            if rs.bar - q5.bar > maxLen
+                break
+            if q5.dir == s
+                if f_more(q5, rs)
+                    break                                       // ombro dir. deixaria de ser o extremo
+                continue
+            Pv t2 = q5
+            // t2 precisa ser o extremo entre ele e o ombro direito
+            bool t2ok = true
+            if k5 + 1 <= iRS - 1
+                for z = k5 + 1 to iRS - 1
+                    Pv qz = pvs.get(z)
+                    if qz.dir == -s and f_more(qz, t2)
+                        t2ok := false
+                        break
+            if not t2ok
+                continue
+            // HD
+            bool hdStop = false
+            for k4 = k5 - 1 to 3
+                Pv q4 = pvs.get(k4)
+                if rs.bar - q4.bar > maxLen
+                    break
+                if q4.dir == -s
+                    if f_more(q4, t2)
+                        break                                   // t2 deixaria de ser o extremo
+                    continue
+                Pv hd = q4
+                // cabeça precisa ser o extremo entre ela e t2
+                bool hdok = true
+                if k4 + 1 <= k5 - 1
+                    for z = k4 + 1 to k5 - 1
+                        Pv qz = pvs.get(z)
+                        if qz.dir == s and f_more(qz, hd)
+                            hdok := false
+                            break
+                if not hdok
+                    continue
+                // T1
+                for k3 = k4 - 1 to 2
+                    Pv q3 = pvs.get(k3)
+                    if rs.bar - q3.bar > maxLen
+                        break
+                    if q3.dir == s
+                        if f_more(q3, hd)
+                            break                               // cabeça deixaria de ser o extremo
+                        continue
+                    Pv t1 = q3
+                    bool t1ok = true
+                    if k3 + 1 <= k4 - 1
+                        for z = k3 + 1 to k4 - 1
+                            Pv qz = pvs.get(z)
+                            if qz.dir == -s and f_more(qz, t1)
+                                t1ok := false
+                                break
+                    if not t1ok
+                        continue
+                    // linha de pescoço e alturas
+                    float sl = (t2.price - t1.price) / (t2.bar - t1.bar)
+                    float hH = s * (hd.price - (t1.price + sl * (hd.bar - t1.bar)))
+                    float hR = s * (rs.price - (t1.price + sl * (rs.bar - t1.bar)))
+                    float sgL = s * (hd.price - t1.price)
+                    float sgR = s * (hd.price - t2.price)
+                    bool baseOk = hH > 0 and math.abs(sgL - sgR) / math.max(sgL, sgR) * 100 <= neckPct
+                    if not baseOk
+                        continue
+                    // LS
+                    for k2 = k3 - 1 to 1
+                        Pv q2 = pvs.get(k2)
+                        if rs.bar - q2.bar > maxLen
+                            break
+                        if q2.dir == -s
+                            if f_more(q2, t1)
+                                break                           // t1 deixaria de ser o extremo
+                            continue
+                        Pv ls = q2
+                        bool lsok = true
+                        if k2 + 1 <= k3 - 1
+                            for z = k2 + 1 to k3 - 1
+                                Pv qz = pvs.get(z)
+                                if qz.dir == s and f_more(qz, ls)
+                                    lsok := false
+                                    break
+                        if not lsok
+                            continue
+                        float hL = s * (ls.price - (t1.price + sl * (ls.bar - t1.bar)))
+                        bool shOk = (hH - math.max(hL, hR)) / hH * 100 >= headPct and math.abs(hL - hR) / math.max(hL, hR) * 100 <= shHPct
+                        if not shOk
+                            continue
+                        // P0
+                        for k1 = k2 - 1 to 0
+                            Pv q1 = pvs.get(k1)
+                            if rs.bar - q1.bar > maxLen or q1.bar < lastEnd
+                                break
+                            if q1.dir == s
+                                if f_more(q1, ls)
+                                    break                       // ombro esq. deixaria de ser o extremo
+                                continue
+                            Pv p0 = q1
+                            bool p0ok = true
+                            if k1 + 1 <= k2 - 1
+                                for z = k1 + 1 to k2 - 1
+                                    Pv qz = pvs.get(z)
+                                    if qz.dir == -s and f_more(qz, p0)
+                                        p0ok := false
+                                        break
+                            if not p0ok
+                                continue
+                            if s * (t1.price - p0.price) / hH * 100 < trendPct
+                                continue
+                            float fa = p0.price - (t1.price + sl * (p0.bar - t1.bar))
+                            float fb = ls.price - (t1.price + sl * (ls.bar - t1.bar))
+                            if fa * fb >= 0
+                                continue
+                            float crX = p0.bar + fa / (fa - fb) * (ls.bar - p0.bar)
+                            HS c = HS.new(s, p0, ls, t1, hd, t2, rs, sl, crX, int(math.ceil(crX)), hH, 0)
+                            // insere mantendo a ordem de prioridade
+                            int pos = res.size()
+                            if res.size() > 0
+                                for z = 0 to res.size() - 1
+                                    if f_better(c, res.get(z))
+                                        pos := z
+                                        break
+                            res.insert(pos, c)
+    res
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var patterns = array.new<HS>()          // padrões confirmados (rompidos)
+var candH    = array.new<HS>()          // combinações em formação — OCO (mesmo ombro direito)
+var candI    = array.new<HS>()          // combinações em formação — OCOI
+var int lastEndH = -1
+var int lastEndI = -1
+
+// Acompanha alvo/stop de um padrão aguardando na barra x (pavio conta)
+f_follow(HS p, int x) =>
+    int o = bar_index - x
+    int e = -p.kind                     // OCO: alvo abaixo; OCOI: alvo acima
+    if p.status == 1 and x > p.brkBar
+        if (e == 1 and high[o] >= p.target) or (e == -1 and low[o] <= p.target)
+            p.status := 2
+            p.endBar := x
+        else if (e == 1 and low[o] < p.stop) or (e == -1 and high[o] > p.stop)
+            p.status := 3
+            p.endBar := x
+    true
+
+f_register(HS p, int x) =>
+    int e = -p.kind
+    p.brkBar := x
+    p.brkLvl := p.nkAt(x)
+    p.target := p.brkLvl + e * p.hH
+    p.stop   := p.rs.price
+    p.status := 1
+    patterns.push(p)
+    if patterns.size() > 60
+        patterns.shift()
+    if x < bar_index
+        for y = x + 1 to bar_index
+            f_follow(p, y)
+    true
+
+// Processa a barra x para as combinações em formação de um tipo.
+// Retorna: 1 = registrou um padrão; -1 = invalidou tudo; 0 = segue aguardando
+f_proc(array<HS> cands, int s, int x) =>
+    int r = 0
+    if cands.size() > 0
+        int o = bar_index - x
+        Pv rs = cands.first().rs
+        float ext = s == 1 ? high[o] : low[o]
+        if s * (ext - rs.price) > 0
+            cands.clear()                                       // passou do ombro direito antes de romper
+            r := -1
+        else
+            int k = 0
+            while k < cands.size()
+                HS c = cands.get(k)
+                if s * (close[o] - c.nkAt(x)) < 0
+                    float wl = c.t1.bar - c.crBar
+                    float wr = x - c.t2.bar
+                    float w  = math.abs(wl - wr) / math.max(wl, wr) * 100
+                    if w <= shWPct + 1e-9
+                        f_register(c, x)
+                        cands.clear()
+                        r := 1
+                        break
+                    cands.remove(k)
+                else
+                    k += 1
+            if r == 0 and cands.size() == 0
+                r := -1
+    r
+
+// ============================================================================
+// LAÇO POR BARRA
+// ============================================================================
+bool newBrkHS  = false
+bool newBrkIHS = false
+
+// (1) padrões aguardando o alvo
+if patterns.size() > 0
+    for p in patterns
+        if p.status == 1 and p.brkBar < bar_index
+            f_follow(p, bar_index)
+
+// (2) novos pivôs confirmados → candidatos a ombro direito
+if isPH or isPL
+    int pb = bar_index - pvLen
+    if isPH
+        pvs.push(Pv.new(pb, 1, hC))
+    if isPL
+        pvs.push(Pv.new(pb, -1, lC))
+    while pvs.size() > 0 and pvs.first().bar < bar_index - maxLen - 4 * pvLen
+        pvs.shift()
+    int n = pvs.size()
+    if isPH and showHS
+        int iRS = isPL ? n - 2 : n - 1
+        array<HS> cs = f_find(1, iRS, lastEndH)
+        if cs.size() > 0
+            int r = 0
+            if pb + 1 <= bar_index - 1
+                for x = pb + 1 to bar_index - 1
+                    r := f_proc(cs, 1, x)
+                    if r != 0
+                        break
+            if r == 1
+                lastEndH := pb
+            else if r == 0
+                candH := cs
+    if isPL and showIHS
+        array<HS> cs = f_find(-1, n - 1, lastEndI)
+        if cs.size() > 0
+            int r = 0
+            if pb + 1 <= bar_index - 1
+                for x = pb + 1 to bar_index - 1
+                    r := f_proc(cs, -1, x)
+                    if r != 0
+                        break
+            if r == 1
+                lastEndI := pb
+            else if r == 0
+                candI := cs
+
+// (3) rompimento na barra atual
+if candH.size() > 0 and bar_index > candH.first().rs.bar
+    int rsb = candH.first().rs.bar
+    int r = f_proc(candH, 1, bar_index)
+    if r == 1
+        lastEndH := rsb
+        newBrkHS := true
+if candI.size() > 0 and bar_index > candI.first().rs.bar
+    int rsb = candI.first().rs.bar
+    int r = f_proc(candI, -1, bar_index)
+    if r == 1
+        lastEndI := rsb
+        newBrkIHS := true
+
+// ============================================================================
+// DESENHO (refeito na última barra, conforme os filtros)
+// ============================================================================
+var array<line>     dLines  = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<linefill> dFills  = array.new<linefill>()
+
+f_clear() =>
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    for f in dFills
+        linefill.delete(f)
+    dLines.clear()
+    dLabels.clear()
+    dFills.clear()
+
+f_statusTxt(int s) =>
+    s == 2 ? tr("Atingido", "Reached") : s == 3 ? tr("Falhou", "Failed") : tr("Aguardando", "Awaiting")
+
+f_showPat(int s, bool isLastAwait) =>
+    switch patMode
+        "All"                  => true
+        "Awaiting and reached" => s != 3
+        "Awaiting only"          => s == 0 or s == 1
+        => isLastAwait
+
+f_showTgt(int s) =>
+    switch tgtMode
+        "All"                  => true
+        "Awaiting only"          => s == 0 or s == 1
+        "Awaiting and reached" => s != 3
+        => false
+
+// cor do rótulo de alvo conforme o status (0/1 aguardando, 2 atingido, 3 falhou)
+f_tgtColor(int st, color patCol) =>
+    tgtCol == "By status" ? (st == 2 ? colHit : st == 3 ? colFail : colWait) : (st == 2 ? #4CAF50 : st == 3 ? #FF5252 : patCol)
+
+// triângulo preenchido entre duas linhas invisíveis que se encontram em "b"
+f_fillTri(int x1, float y1, int x2, float y2, int x3, float y3, color c) =>
+    line l1 = line.new(x1, y1, x2, y2, color = color.new(c, 100), width = 2)
+    line l2 = line.new(x3, y3, x2, y2, color = color.new(c, 100), width = 2)
+    dLines.push(l1)
+    dLines.push(l2)
+    dFills.push(linefill.new(l1, l2, color.new(c, fillTr)))
+
+f_draw(HS p) =>
+    color c   = p.kind == 1 ? colHS : colIHS
+    string nm = p.kind == 1 ? tr("OCO (Ombro-Cabeça-Ombro)", "Head and Shoulders") : tr("OCOI (Ombro-Cabeça-Ombro Invertido)", "Inverted Head and Shoulders")
+    int   bkX  = p.status == 0 ? bar_index : p.brkBar
+    float bkY  = p.nkAt(bkX)
+    float cy  = p.nkAt(p.crX)
+    // zigue-zague: início → ombro → pescoço → cabeça → pescoço → ombro → rompimento
+    dLines.push(line.new(p.p0.bar, p.p0.price, p.ls.bar, p.ls.price, color = c, width = 2))
+    dLines.push(line.new(p.ls.bar, p.ls.price, p.t1.bar, p.t1.price, color = c, width = 2))
+    dLines.push(line.new(p.t1.bar, p.t1.price, p.hd.bar, p.hd.price, color = c, width = 2))
+    dLines.push(line.new(p.hd.bar, p.hd.price, p.t2.bar, p.t2.price, color = c, width = 2))
+    dLines.push(line.new(p.t2.bar, p.t2.price, p.rs.bar, p.rs.price, color = c, width = 2))
+    dLines.push(line.new(p.rs.bar, p.rs.price, bkX, bkY, color = c, width = 2))
+    // linha de pescoço (pontilhada) do rompimento até o cruzamento com a 1ª perna
+    dLines.push(line.new(bkX, bkY, p.crBar, cy, color = c, style = line.style_dotted, width = 2))
+    // preenchimento: ombro esquerdo, cabeça e ombro direito
+    f_fillTri(p.crBar, cy, p.ls.bar, p.ls.price, p.t1.bar, p.t1.price, c)
+    f_fillTri(p.t1.bar, p.t1.price, p.hd.bar, p.hd.price, p.t2.bar, p.t2.price, c)
+    f_fillTri(p.t2.bar, p.t2.price, p.rs.bar, p.rs.price, bkX, bkY, c)
+    // rótulos dos ombros e da cabeça
+    string ylc =p.kind == 1 ? yloc.abovebar : yloc.belowbar
+    dLabels.push(label.new(p.ls.bar, p.ls.price, tr("Ombro Esquerdo", "Left Shoulder"), yloc = ylc, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    dLabels.push(label.new(p.hd.bar, p.hd.price, tr("Cabeça", "Head"), yloc = ylc, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    dLabels.push(label.new(p.rs.bar, p.rs.price, tr("Ombro Direito", "Right Shoulder"), yloc = ylc, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    // alvo
+    if f_showTgt(p.status)
+        int   e    = -p.kind
+        float lvl  = p.status == 0 ? bkY : p.brkLvl
+        float tg   = p.status == 0 ? lvl + e * p.hH : p.target
+        int   tEnd = p.status == 0 ? bar_index + 5 : p.status == 1 ? bar_index + 1 : p.endBar
+        dLines.push(line.new(bkX, lvl, bkX, tg, color = c, style = line.style_dotted, width = 2))
+        dLines.push(line.new(bkX, tg, tEnd, tg, color = c, style = line.style_dotted, width = 2))
+        string tip = nm + "\n" + tr("Preço", "Price") + ": " + str.tostring(tg, format.mintick) + "\nStatus: " + f_statusTxt(p.status)
+        dLabels.push(label.new(tEnd, tg, tr("Alvo", "Target"), style = e == 1 ? label.style_label_lower_right : label.style_label_upper_right,
+             color = f_tgtColor(p.status, c), textcolor = color.white, size = size.normal, tooltip = tip))
+    true
+
+if barstate.islast
+    f_clear()
+    array<HS> all = patterns.copy()
+    // em formação: a melhor combinação do ombro direito atual
+    if inProg and candH.size() > 0
+        all.push(candH.first())
+    if inProg and candI.size() > 0
+        all.push(candI.first())
+    // "Last awaiting": o mais recente aguardando/em formação de cada tipo
+    int lastH = -1
+    int lastI = -1
+    for [i, p] in all
+        if p.status == 0 or p.status == 1
+            if p.kind == 1
+                lastH := i
+            else
+                lastI := i
+    for [i, p] in all
+        bool typeOn = p.kind == 1 ? showHS : showIHS
+        if typeOn and f_showPat(p.status, i == lastH or i == lastI)
+            f_draw(p)
+
+// ============================================================================
+// ALERTAS
+// ============================================================================
+alertcondition(newBrkHS, "Head and shoulders breakout", "Head and shoulders neckline broken on {{ticker}} ({{interval}})")
+alertcondition(newBrkIHS, "Inverse head and shoulders breakout", "Inverse head and shoulders neckline broken on {{ticker}} ({{interval}})")

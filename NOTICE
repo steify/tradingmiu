@@ -1,0 +1,22 @@
+TradingMiu
+Copyright (C) 2025-2026 Steify Soluções Tecnológicas Ltda and TradingMiu contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero
+General Public License as published by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version. See LICENSE.
+
+The Pineapple Compiler (compiler/) is also available from Steify under a commercial license, for uses
+that cannot follow the AGPL. Contact: https://steify.com
+
+Third-party components (each under its own license):
+- TradingView Lightweight Charts™ (vendor/lightweight-charts*) — Apache License 2.0 — https://www.tradingview.com/
+- CCXT (vendor/ccxt-tm.js) — MIT
+- Phosphor Icons (vendor/phosphor) — MIT
+- qrcode-generator — MIT
+- Tauri and the Rust crates listed in desktop-rs/src-tauri/Cargo.lock — mostly MIT / Apache License 2.0
+- Drawing tool geometry based on OpenCharts — MIT
+- Pine Script® indicators in pine/std and pine/lib keep the license and author notes of their sources
+  (for example "Mozilla Public License 2.0" where stated in the file).
+
+TradingView® and Pine Script® are registered trademarks of TradingView, Inc. Lightweight Charts™ is a trademark
+of TradingView, Inc. TradingMiu is not affiliated with TradingView, Inc.

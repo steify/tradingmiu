@@ -1,0 +1,4 @@
+plugins {
+    id 'com.android.application' version '8.10.1' apply false   // 8.10 é o primeiro AGP com suporte oficial a compileSdk 36
+    id 'com.google.gms.google-services' version '4.4.2' apply false   // push (Firebase): só é aplicado quando existe app/google-services.json
+}

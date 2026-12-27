@@ -1,0 +1,26 @@
+node_modules/
+dist/
+test/*.png
+*.zip
+android/app/src/main/assets/www/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+web/
+android/app/google-services.json
+undefined/
+test/undefined/
+lab/out/
+ios/www/
+__pycache__/
+
+# chaves de assinatura e segredos (nunca no repositório)
+*.jks
+*.keystore
+google-services.json
+.env
+# app em Rust (Tauri)
+desktop-rs/dist/
+desktop-rs/src-tauri/target/
+desktop-rs/src-tauri/gen/

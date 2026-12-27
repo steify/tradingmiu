@@ -1,0 +1,593 @@
+// TM-ALIAS: Topos e fundos duplos e triplos|Topo duplo|Fundo duplo
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — Double and Triple Tops and Bottoms (TradingView chart-pattern rebuild)
+//@version=6
+indicator("Double and Triple Tops and Bottoms", shorttitle = "Double / Triple Tops & Bottoms", overlay = true, max_bars_back = 1000, max_lines_count = 500, max_labels_count = 500)
+
+// ============================================================================
+// ENTRADAS (espelham as dos originais)
+// ============================================================================
+grpV = "Visibility"
+showTop = input.bool(true, "Tops (double / triple)", group = grpV, tooltip = "Topos (duplo / triplo)")
+showBot = input.bool(true, "Bottoms (double / triple)", group = grpV, tooltip = "Fundos (duplo / triplo)")
+showDbl = input.bool(true, "Show doubles", group = grpV, tooltip = "Mostrar duplos — Quando um triplo se forma usando os mesmos topos/fundos de um duplo, o duplo é substituído pelo triplo.")
+showTpl = input.bool(true, "Show triples", group = grpV, tooltip = "Mostrar triplos")
+patMode = input.string("All", "Patterns", options = ["All", "Awaiting and reached", "Awaiting only", "Last awaiting"], group = grpV,
+     tooltip = "Padrões — Quais padrões desenhar conforme o status (igual ao 'Patterns' do original).")
+tgtMode = input.string("All", "Price targets", options = ["All", "Awaiting only", "Awaiting and reached", "None"], group = grpV,
+     tooltip = "Alvos do Preço — Quais alvos desenhar conforme o status (igual ao 'Price Targets' do original).")
+
+grpS = "Settings"
+trendPct = input.float(50.0, "Prior trend height (%)", minval = 0, maxval = 1000, group = grpS,
+     tooltip = "Altura da tendência anterior (%) — Altura mínima da tendência que antecede o padrão (do início até a linha de pescoço), em % da altura do padrão.")
+secTop   = input.string("Both", "Double: 2nd top/bottom", options = ["Both", "Higher", "Lower"], group = grpS,
+     tooltip = "Duplo: 2º topo/fundo — Posição do 2º topo (ou fundo) em relação ao 1º, como no 'Second Top' do original.")
+devPct   = input.float(10.0, "Double: allowed deviation (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Duplo: desvio permitido (%) — Diferença máxima de altura entre os dois topos/fundos (altura = distância até o vale/pico intermediário).")
+tDevPct  = input.float(10.0, "Triple: tops/bottoms difference (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Triplo: diferença dos topos/fundos (%) — Diferença máxima de altura entre os três topos/fundos (altura = distância até o mais profundo dos intermediários).")
+tMidPct  = input.float(50.0, "Triple: intermediate points difference (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Triplo: diferença dos intermediários (%) — Diferença máxima de profundidade entre os dois vales/picos intermediários (profundidade = distância até o topo/fundo mais extremo).")
+inProg   = input.bool(true, "In progress", group = grpS, tooltip = "Em progresso — Mostra padrões ainda em formação (sem rompimento).")
+pvLen    = input.int(5, "Pivot (bars on each side)", minval = 1, group = grpS, tooltip = "Pivô (barras de cada lado)")
+maxLen   = input.int(600, "Max pattern duration (bars)", minval = 20, maxval = 1000, group = grpS, tooltip = "Duração máxima do padrão (barras)")
+winBars  = input.int(603, "Bars analyzed", minval = 100, maxval = 5000, group = grpS,
+     tooltip = "Barras analisadas — Os indicadores do TradingView só analisam as últimas ~600 barras do gráfico (contadas a partir da última barra no carregamento). Aumente para ver padrões mais antigos — nesse caso o resultado deixa de bater com o original.")
+
+grpK = "Style"
+colTop  = input.color(#E91E63, "Color — Tops (double/triple)", group = grpK)
+colDB   = input.color(#089981, "Color — Double bottom", group = grpK)
+colTB   = input.color(#673AB7, "Color — Triple bottom", group = grpK)
+tgtCol  = input.string("By status", "Target label colors", options = ["By status", "TradingView colors"], group = grpK,
+     tooltip = "Cores dos rótulos de alvo — By status: cores próprias para Aguardando / Atingido / Falhou, independentes da cor do padrão.\nTradingView colors: aguardando na cor do padrão, atingido verde, falhou vermelho.")
+colWait = input.color(#FF9800, "Target — Awaiting", group = grpK, inline = "tg")
+colHit  = input.color(#2962FF, "Reached", group = grpK, inline = "tg")
+colFail = input.color(#787B86, "Failed", group = grpK, inline = "tg")
+fillTr  = input.int(85, "Fill transparency", minval = 0, maxval = 100, group = grpK, tooltip = "Transparência do preenchimento")
+lang    = input.string("English", "Label language", options = ["English", "Português"], group = grpK, tooltip = "Idioma dos rótulos")
+
+bool isPT = lang == "Português"
+tr(string pt, string en) =>
+    isPT ? pt : en
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+type Pv
+    int   bar
+    int   dir      // 1 topo, -1 fundo
+    float price
+
+// Padrão: kind 1 = topos (alvo abaixo) / -1 = fundos (alvo acima); n = 2 (duplo) ou 3 (triplo)
+// pts: início, topo 1, intermediário 1, topo 2 [, intermediário 2, topo 3]
+type DP
+    int       kind
+    int       n
+    array<Pv> pts
+    float     neck     // linha de pescoço (horizontal)
+    float     ext      // topo/fundo mais extremo
+    float     hH       // altura do padrão
+    int       crBar    // cruzamento da 1ª perna com a linha de pescoço (arredondado para cima)
+    int       status   // 0 em formação, 1 aguardando, 2 atingido, 3 falhou
+    int       brkBar
+    float     target
+    float     stop
+    int       endBar
+    bool      tent     // último topo/fundo ainda não confirmado (em formação)
+
+method lastTop(DP p) =>
+    p.pts.get(p.pts.size() - 1)
+
+// ============================================================================
+// PIVÔS (barra mais alta/baixa com pvLen barras de cada lado) — mesma base das Cunhas / OCO
+// ============================================================================
+var pvs = array.new<Pv>()
+float hC = high[pvLen]
+float lC = low[pvLen]
+float hiN = ta.highest(high, pvLen)
+float loN = ta.lowest(low, pvLen)
+int  winStart = last_bar_index - winBars
+bool isPH = bar_index - 2 * pvLen >= math.max(winStart, 0) and hC >= hiN[pvLen + 1] and hC > hiN
+bool isPL = bar_index - 2 * pvLen >= math.max(winStart, 0) and lC <= loN[pvLen + 1] and lC < loN
+
+f_more(float a, float b, int d) =>
+    d == 1 ? a > b : a < b
+
+// q (índice k) precisa ser o mais extremo da sua direção entre os pivôs k..i1
+f_extOk(array<Pv> P, int k, int i1, Pv q) =>
+    bool ok = true
+    if k + 1 <= i1 - 1
+        for z = k + 1 to i1 - 1
+            Pv r = P.get(z)
+            if r.dir == q.dir and f_more(r.price, q.price, q.dir)
+                ok := false
+                break
+    ok
+
+// monta o padrão a partir dos pontos
+f_make(int s, int n, array<Pv> pts, float neck, float ext) =>
+    Pv p0 = pts.get(0)
+    Pv t1 = pts.get(1)
+    float crX = p0.bar + (neck - p0.price) / (t1.price - p0.price) * (t1.bar - p0.bar)
+    DP.new(s, n, pts, neck, ext, s * (ext - neck), int(math.ceil(crX - 1e-9)), 0, na, na, na, na, false)
+
+// ============================================================================
+// BUSCA — DUPLO: dado o último topo (índice j na lista P), anda para trás
+// (intermediário mais próximo, depois 1º topo, depois início) e devolve a
+// primeira combinação válida (é a escolhida pelo original).
+// ============================================================================
+f_find2(array<Pv> P, int j, int s) =>
+    DP res = na
+    Pv L = P.get(j)
+    if j >= 3
+        for kM = j - 1 to 2
+            Pv qM = P.get(kM)
+            if L.bar - qM.bar > maxLen
+                break
+            if qM.dir == s
+                if f_more(qM.price, L.price, s)
+                    break
+                continue
+            if qM.bar == L.bar or not f_extOk(P, kM, j, qM)
+                continue
+            for kT = kM - 1 to 1
+                Pv qT = P.get(kT)
+                if L.bar - qT.bar > maxLen
+                    break
+                if qT.dir == -s
+                    if f_more(qT.price, qM.price, -s)
+                        break
+                    continue
+                if qT.bar == qM.bar or not f_extOk(P, kT, kM, qT)
+                    continue
+                float neck = qM.price
+                float ext  = s == 1 ? math.max(qT.price, L.price) : math.min(qT.price, L.price)
+                float hH   = s * (ext - neck)
+                if hH <= 0
+                    continue
+                float h1 = s * (qT.price - neck)
+                float h2 = s * (L.price - neck)
+                if math.abs(h1 - h2) / math.max(h1, h2) * 100 > devPct + 1e-9
+                    continue
+                if secTop == "Higher" and s * (L.price - qT.price) < 0
+                    continue
+                if secTop == "Lower" and s * (L.price - qT.price) > 0
+                    continue
+                for kP = kT - 1 to 0
+                    Pv qP = P.get(kP)
+                    if L.bar - qP.bar > maxLen
+                        break
+                    if qP.dir == s
+                        if f_more(qP.price, qT.price, s)
+                            break
+                        continue
+                    if qP.bar == qT.bar or not f_extOk(P, kP, kT, qP)
+                        continue
+                    if s * (neck - qP.price) / hH * 100 < trendPct - 1e-9
+                        continue
+                    res := f_make(s, 2, array.from(qP, qT, qM, L), neck, ext)
+                    break
+                if not na(res)
+                    break
+            if not na(res)
+                break
+    res
+
+// ============================================================================
+// BUSCA — TRIPLO: mesma ideia, com 2 intermediários.
+// ============================================================================
+f_find3(array<Pv> P, int j, int s) =>
+    DP res = na
+    Pv L = P.get(j)
+    if j >= 5
+        for k5 = j - 1 to 4                                       // 2º intermediário
+            Pv m2 = P.get(k5)
+            if L.bar - m2.bar > maxLen
+                break
+            if m2.dir == s
+                if f_more(m2.price, L.price, s)
+                    break
+                continue
+            if m2.bar == L.bar or not f_extOk(P, k5, j, m2)
+                continue
+            for k4 = k5 - 1 to 3                                  // 2º topo
+                Pv t2 = P.get(k4)
+                if L.bar - t2.bar > maxLen
+                    break
+                if t2.dir == -s
+                    if f_more(t2.price, m2.price, -s)
+                        break
+                    continue
+                if t2.bar == m2.bar or not f_extOk(P, k4, k5, t2)
+                    continue
+                for k3 = k4 - 1 to 2                              // 1º intermediário
+                    Pv m1 = P.get(k3)
+                    if L.bar - m1.bar > maxLen
+                        break
+                    if m1.dir == s
+                        if f_more(m1.price, t2.price, s)
+                            break
+                        continue
+                    if m1.bar == t2.bar or not f_extOk(P, k3, k4, m1)
+                        continue
+                    for k2 = k3 - 1 to 1                          // 1º topo
+                        Pv t1 = P.get(k2)
+                        if L.bar - t1.bar > maxLen
+                            break
+                        if t1.dir == -s
+                            if f_more(t1.price, m1.price, -s)
+                                break
+                            continue
+                        if t1.bar == m1.bar or not f_extOk(P, k2, k3, t1)
+                            continue
+                        float neck = s == 1 ? math.min(m1.price, m2.price) : math.max(m1.price, m2.price)
+                        float ext  = s == 1 ? math.max(t1.price, t2.price, L.price) : math.min(t1.price, t2.price, L.price)
+                        float hH   = s * (ext - neck)
+                        if hH <= 0
+                            continue
+                        float a1 = s * (t1.price - neck)
+                        float a2 = s * (t2.price - neck)
+                        float a3 = s * (L.price - neck)
+                        float aMx = math.max(a1, a2, a3)
+                        if (aMx - math.min(a1, a2, a3)) / aMx * 100 > tDevPct + 1e-9
+                            continue
+                        float d1 = s * (ext - m1.price)
+                        float d2 = s * (ext - m2.price)
+                        if math.abs(d1 - d2) / math.max(d1, d2) * 100 > tMidPct + 1e-9
+                            continue
+                        for k1 = k2 - 1 to 0                      // início
+                            Pv qP = P.get(k1)
+                            if L.bar - qP.bar > maxLen
+                                break
+                            if qP.dir == s
+                                if f_more(qP.price, t1.price, s)
+                                    break
+                                continue
+                            if qP.bar == t1.bar or not f_extOk(P, k1, k2, qP)
+                                continue
+                            if s * (neck - qP.price) / hH * 100 < trendPct - 1e-9
+                                continue
+                            res := f_make(s, 3, array.from(qP, t1, m1, t2, m2, L), neck, ext)
+                            break
+                        if not na(res)
+                            break
+                    if not na(res)
+                        break
+                if not na(res)
+                    break
+            if not na(res)
+                break
+    res
+
+f_find(array<Pv> P, int j, int s, int n) =>
+    n == 2 ? f_find2(P, j, s) : f_find3(P, j, s)
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var patterns = array.new<DP>()     // padrões rompidos (todos os tipos)
+var pend     = array.new<DP>()     // candidatos com último topo confirmado, aguardando rompimento
+
+// Acompanha alvo/stop de um padrão aguardando na barra x (pavio conta).
+// Stop = último topo/fundo do padrão (como no original).
+f_follow(DP p, int x) =>
+    int o = bar_index - x
+    int s = p.kind
+    if p.status == 1 and x > p.brkBar
+        if (s == 1 and low[o] <= p.target) or (s == -1 and high[o] >= p.target)
+            p.status := 2
+            p.endBar := x
+        else if (s == 1 and high[o] > p.stop) or (s == -1 and low[o] < p.stop)
+            p.status := 3
+            p.endBar := x
+    true
+
+// Rompimento na barra x. Regra do original: um padrão novo que começa antes do
+// rompimento de um padrão anterior do mesmo tipo só entra se o anterior já tiver
+// terminado (atingido/falhou) — e nesse caso o substitui.
+f_register(DP c, int x) =>
+    bool blocked = false
+    array<int> rm = array.new<int>()
+    if patterns.size() > 0
+        for i = 0 to patterns.size() - 1
+            DP o = patterns.get(i)
+            if o.kind == c.kind and o.n == c.n and c.pts.get(0).bar < o.brkBar
+                if o.status == 1 or o.endBar >= x
+                    blocked := true
+                    break
+                rm.push(i)
+    if not blocked
+        if rm.size() > 0
+            for i = rm.size() - 1 to 0
+                patterns.remove(rm.get(i))
+        c.brkBar := x
+        c.status := 1
+        c.target := c.neck - c.kind * c.hH
+        c.stop   := c.lastTop().price
+        // o alvo pode ser atingido já na própria barra do rompimento (como no original)
+        int ob = bar_index - x
+        if (c.kind == 1 and low[ob] <= c.target) or (c.kind == -1 and high[ob] >= c.target)
+            c.status := 2
+            c.endBar := x
+        patterns.push(c)
+        if patterns.size() > 80
+            patterns.shift()
+        if x < bar_index
+            for y = x + 1 to bar_index
+                f_follow(c, y)
+    not blocked
+
+// Processa a barra x para um candidato: -1 invalidado, 1 rompeu, 0 segue
+f_step(DP c, int x) =>
+    int o = bar_index - x
+    int s = c.kind
+    Pv L = c.lastTop()
+    int r = 0
+    if (s == 1 and high[o] > L.price) or (s == -1 and low[o] < L.price)
+        r := -1
+    else if s * (close[o] - c.neck) < 0
+        r := 1
+    r
+
+// ============================================================================
+// LAÇO POR BARRA
+// ============================================================================
+bool newBrkTop = false
+bool newBrkBot = false
+
+// (1) padrões aguardando o alvo
+if patterns.size() > 0
+    for p in patterns
+        if p.status == 1 and p.brkBar < bar_index
+            f_follow(p, bar_index)
+
+f_onPivot(int s, int j) =>
+    for n = 2 to 3
+        bool want = (s == 1 ? showTop : showBot) and (n == 2 ? showDbl : showTpl)
+        if want
+            DP c = f_find(pvs, j, s, n)
+            if not na(c)
+                int L = c.lastTop().bar
+                int r = 0
+                if L + 1 <= bar_index - 1
+                    for x = L + 1 to bar_index - 1
+                        r := f_step(c, x)
+                        if r == 1
+                            f_register(c, x)
+                        if r != 0
+                            break
+                if r == 0
+                    pend.push(c)
+    true
+
+// (2) novos pivôs confirmados → candidatos a último topo/fundo
+if isPH or isPL
+    int pb = bar_index - pvLen
+    if isPH
+        pvs.push(Pv.new(pb, 1, hC))
+    if isPL
+        pvs.push(Pv.new(pb, -1, lC))
+    while pvs.size() > 0 and pvs.first().bar < bar_index - maxLen - 4 * pvLen
+        pvs.shift()
+    int n = pvs.size()
+    if isPH
+        f_onPivot(1, isPL ? n - 2 : n - 1)
+    if isPL
+        f_onPivot(-1, n - 1)
+
+// (3) candidatos pendentes na barra atual
+if pend.size() > 0
+    int k = 0
+    while k < pend.size()
+        DP c = pend.get(k)
+        int r = f_step(c, bar_index)
+        if r == 0
+            k += 1
+        else
+            if r == 1 and f_register(c, bar_index)
+                if c.kind == 1
+                    newBrkTop := true
+                else
+                    newBrkBot := true
+            pend.remove(k)
+    while pend.size() > 40
+        pend.shift()
+
+// ============================================================================
+// DESENHO (refeito na última barra, conforme os filtros)
+// ============================================================================
+var array<line>     dLines  = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<linefill> dFills  = array.new<linefill>()
+
+f_clear() =>
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    for f in dFills
+        linefill.delete(f)
+    dLines.clear()
+    dLabels.clear()
+    dFills.clear()
+
+f_statusTxt(int s) =>
+    s == 2 ? tr("Atingido", "Reached") : s == 3 ? tr("Falhou", "Failed") : tr("Aguardando", "Awaiting")
+
+f_showPat(int s, bool isLastAwait) =>
+    switch patMode
+        "All"                  => true
+        "Awaiting and reached" => s != 3
+        "Awaiting only"          => s == 0 or s == 1
+        => isLastAwait
+
+f_showTgt(int s) =>
+    switch tgtMode
+        "All"                  => true
+        "Awaiting only"          => s == 0 or s == 1
+        "Awaiting and reached" => s != 3
+        => false
+
+f_tgtColor(int st, color patCol) =>
+    tgtCol == "By status" ? (st == 2 ? colHit : st == 3 ? colFail : colWait) : (st == 2 ? #4CAF50 : st == 3 ? #FF5252 : patCol)
+
+f_patColor(DP p) =>
+    p.kind == 1 ? colTop : p.n == 2 ? colDB : colTB
+
+f_name(DP p) =>
+    p.kind == 1 ? (p.n == 2 ? tr("Topo Duplo", "Double Top") : tr("Topo Triplo", "Triple Top")) : (p.n == 2 ? tr("Fundo Duplo", "Double Bottom") : tr("Fundo Triplo", "Triple Bottom"))
+
+// preenchimento entre duas linhas invisíveis que se encontram no ponto (x2, y2)
+f_fillTri(int x1, float y1, int x2, float y2, int x3, float y3, color c) =>
+    line l1 = line.new(x1, y1, x2, y2, color = color.new(c, 100), width = 2)
+    line l2 = line.new(x3, y3, x2, y2, color = color.new(c, 100), width = 2)
+    dLines.push(l1)
+    dLines.push(l2)
+    dFills.push(linefill.new(l1, l2, color.new(c, fillTr)))
+
+f_draw(DP p) =>
+    color c   = f_patColor(p)
+    int   np  = p.pts.size()
+    int   bkX = p.status == 0 ? bar_index + 1 : p.brkBar          // em formação: projeta na próxima barra, como o original
+    float nk  = p.neck
+    // zigue-zague: início → topo → intermediário → topo ... → rompimento
+    for i = 0 to np - 2
+        Pv a = p.pts.get(i)
+        Pv b = p.pts.get(i + 1)
+        bool dotted = p.tent and i == np - 2
+        dLines.push(line.new(a.bar, a.price, b.bar, b.price, color = c, width = 2, style = dotted ? line.style_dotted : line.style_solid))
+    Pv L = p.lastTop()
+    dLines.push(line.new(L.bar, L.price, bkX, nk, color = c, width = 2, style = p.status == 0 ? line.style_dotted : line.style_solid))
+    // linha de pescoço (pontilhada)
+    dLines.push(line.new(p.crBar, nk, bkX, nk, color = c, style = line.style_dotted, width = 2))
+    // preenchimento: um triângulo por topo/fundo, com base na linha de pescoço
+    for i = 0 to p.n - 1
+        Pv t   = p.pts.get(1 + 2 * i)
+        int xl = i == 0 ? p.crBar : p.pts.get(2 * i).bar
+        int xr = i == p.n - 1 ? bkX : p.pts.get(2 * i + 2).bar
+        f_fillTri(xl, nk, t.bar, t.price, xr, nk, c)
+    // intermediários que não tocam a linha de pescoço (triplos): completa a área até o zigue-zague
+    if p.n == 3
+        for i = 0 to 1
+            Pv m = p.pts.get(2 + 2 * i)
+            if m.price != nk
+                Pv tl = p.pts.get(1 + 2 * i)
+                Pv tr2 = p.pts.get(3 + 2 * i)
+                f_fillTri(m.bar, nk, tl.bar, tl.price, m.bar, m.price, c)
+                f_fillTri(m.bar, nk, tr2.bar, tr2.price, m.bar, m.price, c)
+    // rótulos dos topos/fundos
+    string ylc = p.kind == 1 ? yloc.abovebar : yloc.belowbar
+    string base = p.kind == 1 ? tr("Topo ", "Top ") : tr("Fundo ", "Bottom ")
+    for i = 0 to p.n - 1
+        Pv t = p.pts.get(1 + 2 * i)
+        dLabels.push(label.new(t.bar, t.price, base + str.tostring(i + 1), yloc = ylc, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    // alvo
+    if f_showTgt(p.status)
+        float tg   = p.status == 0 ? nk - p.kind * p.hH : p.target
+        int   tEnd = p.status == 0 ? bar_index + 6 : p.status == 1 ? math.max(bar_index + 1, p.brkBar + 5) : p.endBar
+        dLines.push(line.new(bkX, nk, bkX, tg, color = c, style = line.style_dotted, width = 2))
+        dLines.push(line.new(bkX, tg, tEnd, tg, color = c, style = line.style_dotted, width = 2))
+        string tip = f_name(p) + "\n" + tr("Preço", "Price") + ": " + str.tostring(tg, format.mintick) + "\nStatus: " + f_statusTxt(p.status)
+        dLabels.push(label.new(tEnd, tg, tr("Alvo", "Target"), style = p.kind == 1 ? label.style_label_upper_right : label.style_label_lower_right,
+             color = f_tgtColor(p.status, c), textcolor = color.white, size = size.normal, tooltip = tip))
+    true
+
+// padrão novo bloqueado por um rompido do mesmo tipo ainda aguardando (mesma regra do registro)
+f_blockedNow(DP c) =>
+    bool b = false
+    for o in patterns
+        if o.kind == c.kind and o.n == c.n and c.pts.get(0).bar < o.brkBar and o.status == 1
+            b := true
+            break
+    b
+
+// em formação com o último topo/fundo ainda não confirmado (extremo desde o último pivô oposto)
+f_tentative(int s, int n) =>
+    DP res = na
+    // último pivô confirmado na direção oposta (vale para topos / pico para fundos)
+    Pv lp = na
+    if pvs.size() > 0
+        for i = pvs.size() - 1 to 0
+            if pvs.get(i).dir == -s
+                lp := pvs.get(i)
+                break
+    if not na(lp)
+        if bar_index > lp.bar
+            int   tb = bar_index
+            float tp = s == 1 ? high : low
+            if bar_index - 1 >= lp.bar + 1
+                for x = bar_index - 1 to lp.bar + 1
+                    float v = s == 1 ? high[bar_index - x] : low[bar_index - x]
+                    if f_more(v, tp, s)
+                        tb := x
+                        tp := v
+            // só vale se ainda não pôde ser confirmado como pivô e é o extremo das pvLen barras à esquerda
+            bool leftOk = true
+            for z = 1 to pvLen
+                float w = s == 1 ? high[bar_index - tb + z] : low[bar_index - tb + z]
+                if f_more(w, tp, s)
+                    leftOk := false
+                    break
+            if tb > bar_index - pvLen and tb > lp.bar and leftOk
+                array<Pv> P2 = pvs.copy()
+                P2.push(Pv.new(tb, s, tp))
+                DP c = f_find(P2, P2.size() - 1, s, n)
+                if not na(c)
+                    bool alive = true
+                    if tb + 1 <= bar_index
+                        for x = tb + 1 to bar_index
+                            if f_step(c, x) != 0
+                                alive := false
+                                break
+                    if alive
+                        c.tent := true
+                        res := c
+    res
+
+if barstate.islast
+    f_clear()
+    array<DP> all = patterns.copy()
+    // em formação: por tipo, o candidato com último topo/fundo não confirmado; senão o pendente mais recente
+    if inProg
+        for s in array.from(1, -1)
+            for n = 2 to 3
+                bool want = (s == 1 ? showTop : showBot) and (n == 2 ? showDbl : showTpl)
+                if want
+                    DP c = f_tentative(s, n)
+                    if na(c) and pend.size() > 0
+                        for i = pend.size() - 1 to 0
+                            DP q = pend.get(i)
+                            if q.kind == s and q.n == n
+                                c := q
+                                break
+                    if not na(c)
+                        if not f_blockedNow(c)
+                            all.push(c)
+    // triplo substitui o duplo que usa os mesmos topos/fundos
+    array<bool> hide = array.new<bool>(all.size(), false)
+    for [i, d] in all
+        if d.n == 2
+            for t in all
+                if t.n == 3 and t.kind == d.kind
+                    int a = d.pts.get(1).bar
+                    int b = d.pts.get(3).bar
+                    bool hasA = a == t.pts.get(1).bar or a == t.pts.get(3).bar or a == t.pts.get(5).bar
+                    bool hasB = b == t.pts.get(1).bar or b == t.pts.get(3).bar or b == t.pts.get(5).bar
+                    if hasA and hasB
+                        hide.set(i, true)
+                        break
+    // "Last awaiting": o mais recente aguardando/em formação de cada tipo
+    array<int> lastIdx = array.new<int>(4, -1)
+    for [i, p] in all
+        if not hide.get(i) and (p.status == 0 or p.status == 1)
+            lastIdx.set((p.kind == 1 ? 0 : 2) + (p.n - 2), i)
+    for [i, p] in all
+        bool typeOn = (p.kind == 1 ? showTop : showBot) and (p.n == 2 ? showDbl : showTpl)
+        if typeOn and not hide.get(i) and f_showPat(p.status, lastIdx.includes(i))
+            f_draw(p)
+
+// ============================================================================
+// ALERTAS
+// ============================================================================
+alertcondition(newBrkTop, "Double/triple top breakout", "Double/triple top neckline broken on {{ticker}} ({{interval}})")
+alertcondition(newBrkBot, "Double/triple bottom breakout", "Double/triple bottom neckline broken on {{ticker}} ({{interval}})")

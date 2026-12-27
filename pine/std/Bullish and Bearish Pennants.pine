@@ -1,0 +1,518 @@
+// TM-ALIAS: Flâmulas de alta e de baixa|Flâmula|Pennant
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — Bullish and Bearish Pennants (TradingView chart-pattern rebuild)
+//@version=6
+indicator("Bullish and Bearish Pennants", shorttitle = "Pennants", overlay = true, max_bars_back = 1000, max_lines_count = 500, max_labels_count = 500)
+
+// ============================================================================
+// ENTRADAS (espelham as dos originais)
+// ============================================================================
+grpV = "Visibility"
+showBull = input.bool(true, "Bullish pennant", group = grpV, tooltip = "Flâmula de Alta (Bullish pennant)")
+showBear = input.bool(true, "Bearish pennant", group = grpV, tooltip = "Flâmula de Baixa (Bearish pennant)")
+patMode  = input.string("All", "Patterns", options = ["All", "Awaiting and reached", "Awaiting only", "Last awaiting"], group = grpV,
+     tooltip = "Padrões — Quais padrões desenhar conforme o status (igual ao 'Patterns' do original).")
+tgtMode  = input.string("All", "Price targets", options = ["All", "Awaiting only", "Awaiting and reached", "None"], group = grpV,
+     tooltip = "Alvos do Preço — Quais alvos desenhar conforme o status (igual ao 'Price Targets' do original).")
+
+grpS = "Settings"
+inProg  = input.bool(true, "In progress", group = grpS, tooltip = "Em progresso — Mostra padrões ainda em formação (sem rompimento).")
+rbPct   = input.float(50.0, "Max retracement (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Recuo máximo (%) — Recuo máximo do preço dentro da flâmula em relação à altura do mastro. Se o preço recuar além disso antes do rompimento, o padrão falha.")
+
+grpA = "Advanced"
+poleMax = input.int(51, "Max pole duration (bars)", minval = 2, group = grpA, tooltip = "Duração máxima do mastro (barras)")
+durMin  = input.float(0.38, "Min pennant duration (× pole)", minval = 0, step = 0.01, group = grpA, tooltip = "Duração mínima da flâmula (× mastro)")
+hgtMin  = input.float(0.21, "Min pennant height (× pole)", minval = 0, step = 0.01, group = grpA, tooltip = "Altura mínima da flâmula (× mastro)")
+hgtMax  = input.float(0.70, "Max pennant height (× pole)", minval = 0, step = 0.01, group = grpA, tooltip = "Altura máxima da flâmula (× mastro)")
+endMin  = input.float(0.07, "Min width at last point (× pole)", minval = 0, step = 0.01, group = grpA, tooltip = "Largura mínima no último ponto (× mastro)")
+swMin2  = input.float(0.42, "Min 2nd swing (× 1st)", minval = 0, step = 0.01, group = grpA, tooltip = "2ª oscilação mínima (× 1ª)")
+swMin3  = input.float(0.37, "Min 3rd swing (× 1st)", minval = 0, step = 0.01, group = grpA, tooltip = "3ª oscilação mínima (× 1ª)")
+apexMin = input.float(0.20, "Min distance to apex (× pennant duration)", minval = 0, step = 0.01, group = grpA, tooltip = "Distância mínima do vértice (× duração da flâmula)")
+pvLen   = input.int(5, "Pivot (bars on each side)", minval = 1, group = grpA, tooltip = "Pivô (barras de cada lado)")
+maxLen  = input.int(600, "Max pattern duration (bars)", minval = 20, maxval = 1000, group = grpA, tooltip = "Duração máxima do padrão (barras)")
+winBars = input.int(603, "Bars analyzed", minval = 100, maxval = 5000, group = grpA,
+     tooltip = "Barras analisadas — Os indicadores do TradingView só analisam as últimas ~600 barras do gráfico. Aumente para ver padrões mais antigos — nesse caso o resultado deixa de bater com o original.")
+
+grpK = "Style"
+colBull = input.color(#089981, "Color — Bullish pennant", group = grpK)
+colBear = input.color(#F23645, "Color — Bearish pennant", group = grpK)
+tgtCol  = input.string("By status", "Target label colors", options = ["By status", "TradingView colors"], group = grpK,
+     tooltip = "Cores dos rótulos de alvo — By status: cores próprias para Aguardando / Atingido / Falhou, independentes da cor do padrão.\nTradingView colors: aguardando na cor do padrão, atingido verde, falhou vermelho.")
+colWait = input.color(#FF9800, "Target — Awaiting", group = grpK, inline = "tg")
+colHit  = input.color(#2962FF, "Reached", group = grpK, inline = "tg")
+colFail = input.color(#787B86, "Failed", group = grpK, inline = "tg")
+fillTr  = input.int(85, "Fill transparency", minval = 0, maxval = 100, group = grpK, tooltip = "Transparência do preenchimento")
+lang    = input.string("English", "Label language", options = ["English", "Português"], group = grpK, tooltip = "Idioma dos rótulos")
+
+bool isPT = lang == "Português"
+tr(string pt, string en) =>
+    isPT ? pt : en
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+type Pv
+    int   bar
+    int   dir      // 1 topo, -1 fundo
+    float price
+
+// Flâmula: kind 1 = de alta / -1 = de baixa
+// pts: início do mastro (p0), topo do mastro (f1), f2, f3, f4 (flâmula)
+type PN
+    int       kind
+    array<Pv> pts
+    float     sm       // inclinação da linha f1–f3
+    float     sl       // inclinação da linha f2–f4
+    int       axB      // barra do vértice (arredondada para cima)
+    float     ay       // preço do vértice
+    float     sm2      // inclinação da linha principal desenhada (f1 até o vértice)
+    float     hgt      // largura da flâmula em f1
+    float     pole     // altura do mastro
+    int       status   // 0 em formação, 1 aguardando, 2 atingido, 3 falhou
+    int       brkBar   // rompimento (ou barra da falha antes do rompimento)
+    float     target
+    int       endBar
+    bool      tent     // último ponto ainda não confirmado (em formação)
+
+method f1(PN p) =>
+    p.pts.get(1)
+// linha principal (do topo/fundo do mastro até o vértice): define o rompimento e o alvo
+method mainAt(PN p, float x) =>
+    p.pts.get(1).price + p.sm2 * (x - p.pts.get(1).bar)
+// linha oposta (f2–f4): fechar além dela antes do rompimento invalida a flâmula
+method othAt(PN p, float x) =>
+    p.pts.get(2).price + p.sl * (x - p.pts.get(2).bar)
+
+// ============================================================================
+// PIVÔS (barra mais alta/baixa com pvLen barras de cada lado) — mesma base dos demais
+// ============================================================================
+var pvs = array.new<Pv>()
+float hC = high[pvLen]
+float lC = low[pvLen]
+float hiN = ta.highest(high, pvLen)
+float loN = ta.lowest(low, pvLen)
+int  winStart = last_bar_index - winBars
+bool isPH = bar_index - 2 * pvLen >= math.max(winStart, 0) and hC >= hiN[pvLen + 1] and hC > hiN
+bool isPL = bar_index - 2 * pvLen >= math.max(winStart, 0) and lC <= loN[pvLen + 1] and lC < loN
+
+f_more(float a, float b, int d) =>
+    d == 1 ? a > b : a < b
+
+// q (índice k) precisa ser o mais extremo da sua direção entre os pivôs k..i1
+f_extOk(array<Pv> P, int k, int i1, Pv q) =>
+    bool ok = true
+    if k + 1 <= i1 - 1
+        for z = k + 1 to i1 - 1
+            Pv r = P.get(z)
+            if r.dir == q.dir and f_more(r.price, q.price, q.dir)
+                ok := false
+                break
+    ok
+
+// desempate: entre preços iguais vale o primeiro (nenhum igual entre i0 e k)
+f_firstOk(array<Pv> P, int i0, int k, Pv q) =>
+    bool ok = true
+    if i0 + 1 <= k - 1
+        for z = i0 + 1 to k - 1
+            Pv r = P.get(z)
+            if r.dir == q.dir and r.price == q.price
+                ok := false
+                break
+    ok
+
+// ============================================================================
+// BUSCA: dado o último ponto da flâmula (f4, índice j), anda para trás
+// (f3, f2, f1 e início do mastro, sempre o mais próximo primeiro) e devolve a
+// primeira combinação válida. As linhas f1–f3 e f2–f4 convergem.
+// s = 1 alta (f1/f3 topos, f2/f4 fundos) / -1 baixa
+// ============================================================================
+f_find(array<Pv> P, int j, int s) =>
+    PN res = na
+    Pv L = P.get(j)
+    if j >= 4
+        for k3 = j - 1 to 3
+            Pv f3 = P.get(k3)
+            if L.bar - f3.bar > maxLen
+                break
+            if f3.dir != s
+                if f_more(f3.price, L.price, L.dir)
+                    break
+                continue
+            if f3.bar == L.bar or not f_extOk(P, k3, j, f3)
+                continue
+            for k2 = k3 - 1 to 2
+                Pv f2 = P.get(k2)
+                if L.bar - f2.bar > maxLen
+                    break
+                if f2.dir != -s
+                    if f_more(f2.price, f3.price, s)
+                        break
+                    continue
+                if f2.bar == f3.bar or not f_extOk(P, k2, k3, f2)
+                    continue
+                float sl = (L.price - f2.price) / (L.bar - f2.bar)
+                if s * sl <= 0                                     // a linha f2–f4 vai contra a flâmula
+                    continue
+                for k1 = k2 - 1 to 1
+                    Pv f1 = P.get(k1)
+                    if L.bar - f1.bar > maxLen
+                        break
+                    if f1.dir != s
+                        if f_more(f1.price, f2.price, -s)
+                            break
+                        continue
+                    if f1.bar == f2.bar or not f_extOk(P, k1, k2, f1)
+                        continue
+                    if not f_firstOk(P, k1, k2, f2) or not f_firstOk(P, k2, k3, f3)
+                        continue
+                    float sm = (f3.price - f1.price) / (f3.bar - f1.bar)
+                    if s * sm >= 0                                 // a linha f1–f3 precisa convergir
+                        continue
+                    float hgt = s * (f1.price - (f2.price + sl * (f1.bar - f2.bar)))
+                    if hgt <= 0
+                        continue
+                    float ext = s == 1 ? math.min(f2.price, L.price) : math.max(f2.price, L.price)
+                    for k0 = k1 - 1 to 0
+                        Pv p0 = P.get(k0)
+                        if L.bar - p0.bar > maxLen or f1.bar - p0.bar > poleMax
+                            break
+                        if p0.dir != -s
+                            if f_more(p0.price, f1.price, s)
+                                break
+                            continue
+                        if p0.bar == f1.bar or not f_extOk(P, k0, k1, p0) or not f_firstOk(P, k0, k1, f1)
+                            continue
+                        float pole = s * (f1.price - p0.price)
+                        if pole <= 0
+                            continue
+                        if s * (f1.price - ext) / pole * 100 > rbPct + 1e-9
+                            continue
+                        if (L.bar - f1.bar) / (f1.bar - p0.bar) < durMin - 1e-9
+                            continue
+                        if hgt / pole < hgtMin - 1e-9 or hgt / pole > hgtMax + 1e-9
+                            continue
+                        float sw1 = math.abs(f1.price - f2.price)
+                        if math.abs(f2.price - f3.price) < swMin2 * sw1 or math.abs(f3.price - L.price) < swMin3 * sw1
+                            continue
+                        if s * (f1.price + sm * (L.bar - f1.bar) - L.price) < endMin * pole
+                            continue
+                        // vértice: cruzamento das linhas f1–f3 e f2–f4
+                        float ax  = f1.bar + (f2.price + sl * (f1.bar - f2.bar) - f1.price) / (sm - sl)
+                        if ax - L.bar < apexMin * (L.bar - f1.bar)
+                            continue
+                        // fechamentos entre f1 e f4 dentro das linhas
+                        bool cin = true
+                        for x = f1.bar to L.bar
+                            float cl = close[bar_index - x]
+                            float u1 = f1.price + sm * (x - f1.bar)
+                            float u2 = f2.price + sl * (x - f2.bar)
+                            if cl > math.max(u1, u2) or cl < math.min(u1, u2)
+                                cin := false
+                                break
+                        if not cin
+                            continue
+                        float ay  = f1.price + sm * (ax - f1.bar)
+                        int   axB = int(math.ceil(ax - 1e-9))
+                        float sm2 = axB > f1.bar ? (ay - f1.price) / (axB - f1.bar) : sm
+                        res := PN.new(s, array.from(p0, f1, f2, f3, L), sm, sl, axB, ay, sm2, hgt, pole, 0, na, na, na, false)
+                        break
+                    if not na(res)
+                        break
+                if not na(res)
+                    break
+            if not na(res)
+                break
+    res
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var patterns = array.new<PN>()     // flâmulas resolvidas (rompidas ou que falharam antes)
+var PN candBull = na               // flâmula de alta em formação
+var PN candBear = na               // flâmula de baixa em formação
+
+// alvo/stop de uma flâmula rompida na barra x (pavio conta). Stop = último ponto da flâmula.
+f_follow(PN p, int x) =>
+    int o = bar_index - x
+    int s = p.kind
+    float stp = p.pts.get(4).price
+    if p.status == 1 and x > p.brkBar
+        if (s == 1 and high[o] >= p.target) or (s == -1 and low[o] <= p.target)
+            p.status := 2
+            p.endBar := x
+        else if (s == 1 and low[o] < stp) or (s == -1 and high[o] > stp)
+            p.status := 3
+            p.endBar := x
+    true
+
+// Registro na barra x. Um padrão novo que começa antes do rompimento de um
+// anterior do mesmo tipo só entra se o anterior já terminou (e o substitui).
+f_register(PN c, int x, bool broke) =>
+    bool blocked = false
+    array<int> rm = array.new<int>()
+    if patterns.size() > 0
+        for i = 0 to patterns.size() - 1
+            PN o = patterns.get(i)
+            if o.kind == c.kind and c.pts.get(0).bar < o.brkBar
+                if o.status == 1 or o.endBar >= x
+                    blocked := true
+                    break
+                rm.push(i)
+    if not blocked
+        if rm.size() > 0
+            for i = rm.size() - 1 to 0
+                patterns.remove(rm.get(i))
+        int ob = bar_index - x
+        c.brkBar := x
+        c.target := c.mainAt(x) + c.kind * c.pole
+        if broke
+            c.status := 1
+            if (c.kind == 1 and high[ob] >= c.target) or (c.kind == -1 and low[ob] <= c.target)
+                c.status := 2
+                c.endBar := x
+        else
+            c.status := 3                                          // falhou antes de romper
+            c.endBar := x
+        patterns.push(c)
+        if patterns.size() > 80
+            patterns.shift()
+        if c.status == 1 and x < bar_index
+            for y = x + 1 to bar_index
+                f_follow(c, y)
+    not blocked
+
+// candidato na barra x: -1 falhou (recuo além do limite ou fechamento além da linha oposta), 1 rompeu, 0 segue
+f_step(PN c, int x) =>
+    int o = bar_index - x
+    int s = c.kind
+    float pre = c.f1().price - s * rbPct / 100 * c.pole
+    int r = 0
+    if (s == 1 and low[o] < pre) or (s == -1 and high[o] > pre) or s * (close[o] - c.othAt(x)) < 0
+        r := -1
+    else if s * (close[o] - c.mainAt(x)) > 0
+        r := 1
+    r
+
+// ============================================================================
+// LAÇO POR BARRA
+// ============================================================================
+bool newBull = false
+bool newBear = false
+
+// (1) flâmulas rompidas aguardando o alvo
+if patterns.size() > 0
+    for p in patterns
+        if p.status == 1 and p.brkBar < bar_index
+            f_follow(p, bar_index)
+
+// novo candidato (substitui o que estiver em formação); varre as barras de atraso da confirmação
+f_newCand(int s, int j) =>
+    PN keep = s == 1 ? candBull : candBear
+    PN c = f_find(pvs, j, s)
+    if not na(c)
+        keep := c
+        int L = c.pts.get(4).bar
+        if L + 1 <= bar_index - 1
+            for x = L + 1 to bar_index - 1
+                int r = f_step(c, x)
+                if r != 0
+                    f_register(c, x, r == 1)
+                    keep := na
+                    break
+    keep
+
+// (2) novos pivôs confirmados: f4 de flâmula de alta = fundo; de baixa = topo
+if isPH or isPL
+    int pb = bar_index - pvLen
+    if isPH
+        pvs.push(Pv.new(pb, 1, hC))
+    if isPL
+        pvs.push(Pv.new(pb, -1, lC))
+    while pvs.size() > 0 and pvs.first().bar < bar_index - maxLen - 4 * pvLen
+        pvs.shift()
+    int n = pvs.size()
+    if isPL and showBull
+        candBull := f_newCand(1, n - 1)
+    if isPH and showBear
+        candBear := f_newCand(-1, isPL ? n - 2 : n - 1)
+
+// (3) candidatos em formação na barra atual
+if not na(candBull)
+    int r = f_step(candBull, bar_index)
+    if r != 0
+        if f_register(candBull, bar_index, r == 1) and r == 1
+            newBull := true
+        candBull := na
+if not na(candBear)
+    int r = f_step(candBear, bar_index)
+    if r != 0
+        if f_register(candBear, bar_index, r == 1) and r == 1
+            newBear := true
+        candBear := na
+
+// ============================================================================
+// DESENHO (refeito na última barra, conforme os filtros)
+// ============================================================================
+var array<line>     dLines  = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<linefill> dFills  = array.new<linefill>()
+
+f_clear() =>
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    for f in dFills
+        linefill.delete(f)
+    dLines.clear()
+    dLabels.clear()
+    dFills.clear()
+
+f_statusTxt(int s) =>
+    s == 2 ? tr("Atingido", "Reached") : s == 3 ? tr("Falhou", "Failed") : tr("Aguardando", "Awaiting")
+
+f_showPat(int s, bool isLastAwait) =>
+    switch patMode
+        "All"                  => true
+        "Awaiting and reached" => s != 3
+        "Awaiting only"          => s == 0 or s == 1
+        => isLastAwait
+
+f_showTgt(int s) =>
+    switch tgtMode
+        "All"                  => true
+        "Awaiting only"          => s == 0 or s == 1
+        "Awaiting and reached" => s != 3
+        => false
+
+f_tgtColor(int st, color patCol) =>
+    tgtCol == "By status" ? (st == 2 ? colHit : st == 3 ? colFail : colWait) : (st == 2 ? #4CAF50 : st == 3 ? #FF5252 : patCol)
+
+f_draw(PN p) =>
+    int   s   = p.kind
+    color c   = s == 1 ? colBull : colBear
+    string nm = s == 1 ? tr("Flâmula de Alta", "Bullish Pennant") : tr("Flâmula de Baixa", "Bearish Pennant")
+    Pv p0 = p.pts.get(0)
+    Pv f1 = p.pts.get(1)
+    Pv f2 = p.pts.get(2)
+    // mastro + flâmula (último trecho pontilhado se o último ponto ainda não foi confirmado)
+    for i = 0 to 3
+        Pv a = p.pts.get(i)
+        Pv b = p.pts.get(i + 1)
+        dLines.push(line.new(a.bar, a.price, b.bar, b.price, color = c, width = 2, style = p.tent and i == 3 ? line.style_dotted : line.style_solid))
+    // linhas até o vértice; a oposta começa no cruzamento com o mastro
+    float poleSl = (f1.price - p0.price) / (f1.bar - p0.bar)
+    float crX = (f2.price - p.sl * f2.bar - p0.price + poleSl * p0.bar) / (poleSl - p.sl)
+    int   crB = int(math.ceil(crX - 1e-9))
+    float crY = p.othAt(crB)
+    int   ex  = math.min(p.axB, bar_index + 450)
+    float yM  = ex == p.axB ? p.ay : p.mainAt(ex)
+    float slO = p.axB > crB ? (p.ay - crY) / (p.axB - crB) : p.sl
+    float yO  = ex == p.axB ? p.ay : crY + slO * (ex - crB)
+    dLines.push(line.new(f1.bar, f1.price, ex, yM, color = c, width = 2))
+    dLines.push(line.new(crB, crY, ex, yO, color = c, width = 2))
+    line t1 = line.new(f1.bar, f1.price, ex, yM, color = color.new(c, 100), width = 2)
+    line t2 = line.new(crB, crY, ex, yO, color = color.new(c, 100), width = 2)
+    dLines.push(t1)
+    dLines.push(t2)
+    dFills.push(linefill.new(t1, t2, color.new(c, fillTr)))
+    // rótulo no topo (fundo) do mastro
+    dLabels.push(label.new(f1.bar, f1.price, nm, yloc = s == 1 ? yloc.abovebar : yloc.belowbar, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    // alvo
+    if f_showTgt(p.status)
+        int   bkX  = p.status == 0 ? bar_index : p.brkBar
+        float yB   = p.mainAt(bkX)
+        float tg   = p.status == 0 ? yB + s * p.pole : p.target
+        int   tEnd = p.status == 0 ? bar_index + 5 : p.status == 1 ? bar_index + 1 : p.endBar
+        dLines.push(line.new(bkX, yB, bkX, tg, color = c, style = line.style_dotted, width = 2))
+        dLines.push(line.new(bkX, tg, tEnd, tg, color = c, style = line.style_dotted, width = 2))
+        string tip = nm + "\n" + tr("Preço", "Price") + ": " + str.tostring(tg, format.mintick) + "\nStatus: " + f_statusTxt(p.status)
+        dLabels.push(label.new(tEnd, tg, tr("Alvo", "Target"), style = s == 1 ? label.style_label_lower_right : label.style_label_upper_right,
+             color = f_tgtColor(p.status, c), textcolor = color.white, size = size.normal, tooltip = tip))
+    true
+
+// bloqueado por uma flâmula rompida do mesmo tipo ainda aguardando (mesma regra do registro)
+f_blockedNow(PN c) =>
+    bool b = false
+    for o in patterns
+        if o.kind == c.kind and c.pts.get(0).bar < o.brkBar and o.status == 1
+            b := true
+            break
+    b
+
+// em formação com o último ponto ainda não confirmado (extremo desde o último topo/fundo confirmado)
+f_tentative(int s) =>
+    PN res = na
+    Pv lp = na
+    if pvs.size() > 0
+        for i = pvs.size() - 1 to 0
+            if pvs.get(i).dir == s
+                lp := pvs.get(i)
+                break
+    if not na(lp)
+        if bar_index > lp.bar
+            int   tb = bar_index
+            float tp = s == 1 ? low : high
+            if bar_index - 1 >= lp.bar + 1
+                for x = bar_index - 1 to lp.bar + 1
+                    float v = s == 1 ? low[bar_index - x] : high[bar_index - x]
+                    if f_more(v, tp, -s)
+                        tb := x
+                        tp := v
+            bool leftOk = true
+            for z = 1 to pvLen
+                float w = s == 1 ? low[bar_index - tb + z] : high[bar_index - tb + z]
+                if f_more(w, tp, -s)
+                    leftOk := false
+                    break
+            if tb > bar_index - pvLen and leftOk
+                array<Pv> P2 = pvs.copy()
+                P2.push(Pv.new(tb, -s, tp))
+                PN c = f_find(P2, P2.size() - 1, s)
+                if not na(c)
+                    bool alive = true
+                    if tb + 1 <= bar_index
+                        for x = tb + 1 to bar_index
+                            if f_step(c, x) != 0
+                                alive := false
+                                break
+                    if alive
+                        c.tent := true
+                        res := c
+    res
+
+if barstate.islast
+    f_clear()
+    array<PN> all = patterns.copy()
+    if inProg
+        if showBull
+            PN t = f_tentative(1)
+            PN c = na(t) ? candBull : t
+            if not na(c)
+                if not f_blockedNow(c)
+                    all.push(c)
+        if showBear
+            PN t = f_tentative(-1)
+            PN c = na(t) ? candBear : t
+            if not na(c)
+                if not f_blockedNow(c)
+                    all.push(c)
+    int lastB = -1
+    int lastS = -1
+    for [i, p] in all
+        if p.status == 0 or p.status == 1
+            if p.kind == 1
+                lastB := i
+            else
+                lastS := i
+    for [i, p] in all
+        bool typeOn = p.kind == 1 ? showBull : showBear
+        if typeOn and f_showPat(p.status, i == lastB or i == lastS)
+            f_draw(p)
+
+// ============================================================================
+// ALERTAS
+// ============================================================================
+alertcondition(newBull, "Bullish pennant breakout", "Bullish pennant breakout on {{ticker}} ({{interval}})")
+alertcondition(newBear, "Bearish pennant breakout", "Bearish pennant breakout on {{ticker}} ({{interval}})")

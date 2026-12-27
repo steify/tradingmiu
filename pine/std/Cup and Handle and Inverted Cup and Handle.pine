@@ -1,0 +1,368 @@
+// TM-ALIAS: Xícara com alça|Xícara invertida|Cup and handle
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — Cup and Handle and Inverted Cup and Handle (TradingView chart-pattern rebuild)
+//@version=6
+indicator("Cup and Handle and Inverted Cup and Handle", shorttitle = "Cup and Handle", overlay = true, max_bars_back = 1000, max_lines_count = 500, max_labels_count = 500, max_polylines_count = 100)
+
+// ============================================================================
+// ENTRADAS (espelham as dos originais)
+// ============================================================================
+grpV = "Visibility"
+showCup = input.bool(true, "Cup and handle", group = grpV, tooltip = "Xícara com alça (Cup and handle)")
+showInv = input.bool(true, "Inverted cup and handle", group = grpV, tooltip = "Xícara invertida (Inverted cup and handle)")
+patMode = input.string("All", "Patterns", options = ["All", "Awaiting and reached", "Awaiting only", "Last awaiting"], group = grpV,
+     tooltip = "Padrões — Quais padrões desenhar conforme o status (igual ao 'Patterns' do original).")
+tgtMode = input.string("All", "Price targets", options = ["All", "Awaiting only", "Awaiting and reached", "None"], group = grpV,
+     tooltip = "Alvos do Preço — Quais alvos desenhar conforme o status (igual ao 'Price Targets' do original).")
+
+grpS = "Settings"
+devPct  = input.float(15.0, "Allowed deviation (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Desvio permitido (%) — Diferença máxima de preço entre as bordas da xícara, em % da altura da xícara.")
+hRbPct  = input.float(61.8, "Max handle retracement (%)", minval = 0, maxval = 100, group = grpS,
+     tooltip = "Recuo máximo da alça (%) — Recuo máximo do preço na alça, em % da altura da xícara. Se passar disso antes do rompimento, o padrão falha.")
+inProg  = input.bool(true, "In progress", group = grpS, tooltip = "Em progresso — Mostra padrões ainda em formação (sem rompimento).")
+
+grpA = "Advanced"
+minCup  = input.int(20, "Min cup duration (bars)", minval = 5, group = grpA, tooltip = "Duração mínima da xícara (barras)")
+maxCup  = input.int(600, "Max cup duration (bars)", minval = 20, maxval = 1000, group = grpA, tooltip = "Duração máxima da xícara (barras)")
+botOffM = input.float(0.12, "Bottom: max distance from center (× duration)", minval = 0, maxval = 0.5, step = 0.01, group = grpA,
+     tooltip = "Fundo: distância máx. do centro (× duração) — O fundo da xícara precisa ficar perto do meio da xícara (formato de U).")
+botExtM = input.float(0.05, "Bottom: max distance from extreme (× height)", minval = 0, step = 0.01, group = grpA,
+     tooltip = "Fundo: distância máx. do extremo (× altura) — O fundo usado (o pivô mais perto do meio) precisa estar praticamente no ponto mais baixo da xícara.")
+innerM  = input.float(0.15, "Min clearance of inner tops (× height)", minval = 0, step = 0.01, group = grpA,
+     tooltip = "Folga mínima dos topos internos (× altura) — Os topos dentro da xícara precisam ficar abaixo da linha entre as bordas por pelo menos essa folga.")
+pvLen   = input.int(5, "Pivot (bars on each side)", minval = 1, group = grpA, tooltip = "Pivô (barras de cada lado)")
+winBars = input.int(603, "Bars analyzed", minval = 100, maxval = 5000, group = grpA,
+     tooltip = "Barras analisadas — Os indicadores do TradingView só analisam as últimas ~600 barras do gráfico. Aumente para ver padrões mais antigos — nesse caso o resultado deixa de bater com o original.")
+
+grpK = "Style"
+colCup  = input.color(#E91E63, "Color — Cup and handle", group = grpK)
+colInv  = input.color(#089981, "Color — Inverted cup and handle", group = grpK)
+tgtCol  = input.string("By status", "Target label colors", options = ["By status", "TradingView colors"], group = grpK,
+     tooltip = "Cores dos rótulos de alvo — By status: cores próprias para Aguardando / Atingido / Falhou, independentes da cor do padrão.\nTradingView colors: aguardando na cor do padrão, atingido verde, falhou vermelho.")
+colWait = input.color(#FF9800, "Target — Awaiting", group = grpK, inline = "tg")
+colHit  = input.color(#2962FF, "Reached", group = grpK, inline = "tg")
+colFail = input.color(#787B86, "Failed", group = grpK, inline = "tg")
+fillTr  = input.int(85, "Fill transparency", minval = 0, maxval = 100, group = grpK, tooltip = "Transparência do preenchimento")
+lang    = input.string("English", "Label language", options = ["English", "Português"], group = grpK, tooltip = "Idioma dos rótulos")
+
+bool isPT = lang == "Português"
+tr(string pt, string en) =>
+    isPT ? pt : en
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+type Pv
+    int   bar
+    int   dir      // 1 topo, -1 fundo
+    float price
+
+// Xícara: kind 1 = normal (alvo acima) / -1 = invertida (alvo abaixo)
+type CP
+    int       kind
+    Pv        L        // borda esquerda
+    Pv        bot      // fundo (pivô mais perto do meio)
+    Pv        R        // borda direita
+    float     hgt      // altura: média das bordas até o fundo
+    array<Pv> hp       // topos (fundos) da alça
+    int       status   // 0 em formação, 1 aguardando, 2 atingido, 3 falhou
+    int       brkBar   // rompimento (ou barra da falha antes do rompimento)
+    float     brkLvl
+    float     target
+    int       endBar
+
+// linha da alça: parte da borda direita e passa pelo topo da alça que deixa todos abaixo dela
+method handleAt(CP c, float x) =>
+    float best = na
+    for h in c.hp
+        float sl = (h.price - c.R.price) / (h.bar - c.R.bar)
+        if na(best) or c.kind * (sl - best) > 0
+            best := sl
+    na(best) ? na : c.R.price + best * (x - c.R.bar)
+
+// ============================================================================
+// PIVÔS (mesma base dos demais indicadores)
+// ============================================================================
+var pvs = array.new<Pv>()
+float hC = high[pvLen]
+float lC = low[pvLen]
+float hiN = ta.highest(high, pvLen)
+float loN = ta.lowest(low, pvLen)
+int  winStart = last_bar_index - winBars
+bool isPH = bar_index - 2 * pvLen >= math.max(winStart, 0) and hC >= hiN[pvLen + 1] and hC > hiN
+bool isPL = bar_index - 2 * pvLen >= math.max(winStart, 0) and lC <= loN[pvLen + 1] and lC < loN
+
+// ============================================================================
+// BUSCA: dado a borda direita (pivô j), procura a borda esquerda mais próxima
+// que forme uma xícara válida.
+// ============================================================================
+f_find(int j, int s) =>
+    CP res = na
+    Pv R = pvs.get(j)
+    if j >= 2
+        for i = j - 1 to 0
+            Pv L = pvs.get(i)
+            if R.bar - L.bar > maxCup
+                break
+            if L.dir != s or L.bar == R.bar or R.bar - L.bar < minCup
+                continue
+            float sl = (R.price - L.price) / (R.bar - L.bar)
+            // fundo: pivô oposto mais perto do meio
+            float mid = (L.bar + R.bar) / 2.0
+            Pv bot = na
+            for z = i + 1 to math.max(i + 1, j - 1)
+                Pv q = pvs.get(z)
+                if q.dir == -s and q.bar > L.bar and q.bar < R.bar
+                    if na(bot) or math.abs(q.bar - mid) < math.abs(bot.bar - mid) or (math.abs(q.bar - mid) == math.abs(bot.bar - mid) and q.bar > bot.bar)
+                        bot := q
+            if na(bot)
+                continue
+            float hgt = s * ((L.price + R.price) / 2 - bot.price)
+            if hgt <= 0
+                continue
+            if math.abs(L.price - R.price) / hgt * 100 > devPct + 1e-9
+                continue
+            if math.abs(bot.bar - mid) / (R.bar - L.bar) > botOffM + 1e-9
+                continue
+            // topos internos abaixo da linha das bordas, com folga; e nenhuma barra acima da linha
+            bool ok = true
+            for z = i + 1 to math.max(i + 1, j - 1)
+                Pv q = pvs.get(z)
+                if q.dir == s and q.bar < R.bar and s * (L.price + sl * (q.bar - L.bar) - q.price) / hgt < innerM
+                    ok := false
+                    break
+            float ext = bot.price
+            if ok
+                for x = L.bar + 1 to R.bar - 1
+                    int o = bar_index - x
+                    float hv = s == 1 ? high[o] : low[o]
+                    float lv = s == 1 ? low[o] : high[o]
+                    if s * (hv - (L.price + sl * (x - L.bar))) > 0
+                        ok := false
+                        break
+                    if s * (lv - ext) < 0
+                        ext := lv
+            if not ok
+                continue
+            if s * (bot.price - ext) / hgt > botExtM + 1e-9
+                continue
+            res := CP.new(s, L, bot, R, hgt, array.new<Pv>(), 0, na, na, na, na)
+            break
+    res
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var patterns = array.new<CP>()
+var CP candCup = na
+var CP candInv = na
+
+// alvo/stop de uma xícara rompida (pavio conta). Stop = fundo da xícara.
+f_follow(CP p, int x) =>
+    int o = bar_index - x
+    int s = p.kind
+    if p.status == 1 and x > p.brkBar
+        if (s == 1 and high[o] >= p.target) or (s == -1 and low[o] <= p.target)
+            p.status := 2
+            p.endBar := x
+        else if (s == 1 and low[o] < p.bot.price) or (s == -1 and high[o] > p.bot.price)
+            p.status := 3
+            p.endBar := x
+    true
+
+f_register(CP c, int x, bool broke) =>
+    int ob = bar_index - x
+    float lvl = c.handleAt(x)
+    if na(lvl)
+        lvl := c.R.price
+    c.brkBar := x
+    c.brkLvl := lvl
+    c.target := lvl + c.kind * c.hgt
+    if broke
+        c.status := 1
+        if (c.kind == 1 and high[ob] >= c.target) or (c.kind == -1 and low[ob] <= c.target)
+            c.status := 2
+            c.endBar := x
+    else
+        c.status := 3
+        c.endBar := x
+    patterns.push(c)
+    if patterns.size() > 60
+        patterns.shift()
+    if c.status == 1 and x < bar_index
+        for y = x + 1 to bar_index
+            f_follow(c, y)
+    broke
+
+// candidato na barra x: 0 segue, 1 rompeu, -1 falhou (tempo/recuo), -2 descartado (passou da borda sem alça)
+f_step(CP c, int x) =>
+    int o = bar_index - x
+    int s = c.kind
+    float hv = s == 1 ? high[o] : low[o]
+    float lv = s == 1 ? low[o] : high[o]
+    float ln = c.handleAt(x)
+    int r = 0
+    if x - c.R.bar > c.R.bar - c.L.bar
+        r := -1
+    else if s * (c.R.price - lv) / c.hgt * 100 > hRbPct + 1e-9
+        r := -1
+    else if na(ln) and s * (hv - c.R.price) > 0
+        r := -2
+    else if not na(ln) and s * (close[o] - ln) > 0
+        r := 1
+    r
+
+// ============================================================================
+// LAÇO POR BARRA
+// ============================================================================
+bool newCup = false
+bool newInv = false
+
+if patterns.size() > 0
+    for p in patterns
+        if p.status == 1 and p.brkBar < bar_index
+            f_follow(p, bar_index)
+
+f_onPivot(CP cand, int j, int s, Pv q) =>
+    CP c = cand
+    if not na(c) and q.dir == s and q.bar > c.R.bar
+        c.hp.push(q)
+    if na(c) and q.dir == s
+        c := f_find(j, s)
+        if not na(c)
+            // barras entre a borda direita e a confirmação
+            if c.R.bar + 1 <= bar_index - 1
+                for x = c.R.bar + 1 to bar_index - 1
+                    int r = f_step(c, x)
+                    if r != 0
+                        if r != -2
+                            f_register(c, x, r == 1)
+                        c := na
+                        break
+    c
+
+if isPH or isPL
+    int pb = bar_index - pvLen
+    if isPH
+        pvs.push(Pv.new(pb, 1, hC))
+    if isPL
+        pvs.push(Pv.new(pb, -1, lC))
+    while pvs.size() > 0 and pvs.first().bar < bar_index - maxCup - 4 * pvLen
+        pvs.shift()
+    int n = pvs.size()
+    if isPH
+        int j = isPL ? n - 2 : n - 1
+        if showCup
+            candCup := f_onPivot(candCup, j, 1, pvs.get(j))
+        if showInv
+            candInv := f_onPivot(candInv, j, -1, pvs.get(j))
+    if isPL
+        int j = n - 1
+        if showCup
+            candCup := f_onPivot(candCup, j, 1, pvs.get(j))
+        if showInv
+            candInv := f_onPivot(candInv, j, -1, pvs.get(j))
+
+if not na(candCup) and bar_index > candCup.R.bar
+    int r = f_step(candCup, bar_index)
+    if r != 0
+        if r != -2
+            newCup := f_register(candCup, bar_index, r == 1)
+        candCup := na
+if not na(candInv) and bar_index > candInv.R.bar
+    int r = f_step(candInv, bar_index)
+    if r != 0
+        if r != -2
+            newInv := f_register(candInv, bar_index, r == 1)
+        candInv := na
+
+// ============================================================================
+// DESENHO (refeito na última barra, conforme os filtros)
+// ============================================================================
+var array<line>     dLines  = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<polyline> dPolys  = array.new<polyline>()
+
+f_clear() =>
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    for p in dPolys
+        polyline.delete(p)
+    dLines.clear()
+    dLabels.clear()
+    dPolys.clear()
+
+f_statusTxt(int s) =>
+    s == 2 ? tr("Atingido", "Reached") : s == 3 ? tr("Falhou", "Failed") : tr("Aguardando", "Awaiting")
+
+f_showPat(int s, bool isLastAwait) =>
+    switch patMode
+        "All"                  => true
+        "Awaiting and reached" => s != 3
+        "Awaiting only"          => s == 0 or s == 1
+        => isLastAwait
+
+f_showTgt(int s) =>
+    switch tgtMode
+        "All"                  => true
+        "Awaiting only"          => s == 0 or s == 1
+        "Awaiting and reached" => s != 3
+        => false
+
+f_tgtColor(int st, color patCol) =>
+    tgtCol == "By status" ? (st == 2 ? colHit : st == 3 ? colFail : colWait) : (st == 2 ? #4CAF50 : st == 3 ? #FF5252 : patCol)
+
+f_draw(CP p) =>
+    int    s   = p.kind
+    color  c   = s == 1 ? colCup : colInv
+    string nm  = s == 1 ? tr("Xícara com Alça", "Cup and Handle") : tr("Xícara Invertida com Alça", "Inverted Cup and Handle")
+    int    bkX = p.status == 0 ? bar_index + 1 : p.brkBar
+    float  lvl = p.status == 0 ? p.handleAt(bkX) : p.brkLvl
+    if na(lvl)
+        lvl := p.R.price
+    // xícara: curva pela borda esquerda, fundo (no meio) e borda direita
+    int midX = int(math.floor((p.L.bar + p.R.bar) / 2.0))
+    array<chart.point> pts = array.from(chart.point.from_index(p.L.bar, p.L.price), chart.point.from_index(midX, p.bot.price), chart.point.from_index(p.R.bar, p.R.price))
+    dPolys.push(polyline.new(pts, curved = true, closed = false, line_color = c, fill_color = color.new(c, fillTr), line_width = 2))
+    // alça
+    dLines.push(line.new(p.R.bar, p.R.price, bkX, lvl, color = c, width = 2))
+    dLabels.push(label.new(p.L.bar, p.L.price, nm, yloc = s == 1 ? yloc.abovebar : yloc.belowbar, style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    if f_showTgt(p.status)
+        float tg   = p.status == 0 ? lvl + s * p.hgt : p.target
+        int   tEnd = p.status == 0 ? bar_index + 6 : p.status == 1 ? math.max(bar_index + 1, p.brkBar + 5) : p.endBar
+        dLines.push(line.new(bkX, lvl, bkX, tg, color = c, style = line.style_dotted, width = 2))
+        dLines.push(line.new(bkX, tg, tEnd, tg, color = c, style = line.style_dotted, width = 2))
+        string tip = nm + "\n" + tr("Preço", "Price") + ": " + str.tostring(tg, format.mintick) + "\nStatus: " + f_statusTxt(p.status)
+        dLabels.push(label.new(tEnd, tg, tr("Alvo", "Target"), style = s == 1 ? label.style_label_lower_right : label.style_label_upper_right,
+             color = f_tgtColor(p.status, c), textcolor = color.white, size = size.normal, tooltip = tip))
+    true
+
+if barstate.islast
+    f_clear()
+    array<CP> all = patterns.copy()
+    if inProg
+        if showCup and not na(candCup)
+            all.push(candCup)
+        if showInv and not na(candInv)
+            all.push(candInv)
+    int lastC = -1
+    int lastI = -1
+    for [i, p] in all
+        if p.status == 0 or p.status == 1
+            if p.kind == 1
+                lastC := i
+            else
+                lastI := i
+    for [i, p] in all
+        bool typeOn = p.kind == 1 ? showCup : showInv
+        if typeOn and f_showPat(p.status, i == lastC or i == lastI)
+            f_draw(p)
+
+// ============================================================================
+// ALERTAS
+// ============================================================================
+alertcondition(newCup, "Cup and handle breakout", "Cup and handle breakout on {{ticker}} ({{interval}})")
+alertcondition(newInv, "Inverted cup and handle breakout", "Inverted cup and handle breakout on {{ticker}} ({{interval}})")

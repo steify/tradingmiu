@@ -1,0 +1,426 @@
+// TM-ALIAS: Cunhas ascendente e descendente|Cunha|Wedge
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — Falling and Rising Wedges (TradingView chart-pattern rebuild)
+//@version=6
+indicator("Falling and Rising Wedges", shorttitle = "Wedges", overlay = true, max_bars_back = 1000, max_lines_count = 500, max_labels_count = 500)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+grpV = "Visibility"
+showRise = input.bool(true, "Rising wedge", group = grpV, tooltip = "Cunha Ascendente (Rising Wedge)")
+showFall = input.bool(true, "Falling wedge", group = grpV, tooltip = "Cunha Descendente (Falling Wedge)")
+patMode  = input.string("All", "Patterns", options = ["All", "Awaiting and reached", "Awaiting only", "Last awaiting"], group = grpV,
+     tooltip = "Padrões — Quais padrões desenhar conforme o status (igual ao 'Patterns' do original).")
+tgtMode  = input.string("All", "Price targets", options = ["All", "Awaiting only", "Awaiting and reached", "None"], group = grpV,
+     tooltip = "Alvos do Preço — Quais alvos desenhar conforme o status (igual ao 'Price Targets' do original).")
+
+grpS = "Settings"
+ratioPct = input.float(25.0, "Start/end width ratio (%)", minval = 0, group = grpS,
+     tooltip = "Razão de largura início/fim (%) — Diferença mínima (%) entre a largura do canal no início e no fim do padrão (no rompimento ou na barra atual).")
+inProg   = input.bool(true, "In progress", group = grpS, tooltip = "Em progresso — Mostra padrões ainda em formação (sem rompimento).")
+pvLen    = input.int(5, "Pivot (bars on each side)", minval = 1, group = grpS, tooltip = "Pivô (barras de cada lado)")
+maxLen   = input.int(300, "Max pattern duration (bars)", minval = 20, maxval = 900, group = grpS, tooltip = "Duração máxima do padrão (barras)")
+winBars  = input.int(603, "Bars analyzed", minval = 100, maxval = 5000, group = grpS,
+     tooltip = "Barras analisadas — O indicador do TradingView só analisa as últimas ~600 barras do gráfico (contadas a partir da última barra no carregamento). Aumente para ver padrões mais antigos — nesse caso o resultado deixa de bater com o original.")
+
+grpK = "Style"
+colRise = input.color(#4CAF50, "Color — Rising wedge", group = grpK)
+colFall = input.color(#F23645, "Color — Falling wedge", group = grpK)
+tgtCol  = input.string("By status", "Target label colors", options = ["By status", "TradingView colors"], group = grpK,
+     tooltip = "Cores dos rótulos de alvo — By status: cores próprias para Aguardando / Atingido / Falhou, independentes da cor do padrão.\nTradingView colors: aguardando na cor do padrão, atingido verde, falhou vermelho.")
+colWait = input.color(#FF9800, "Target — Awaiting", group = grpK, inline = "tg")
+colHit  = input.color(#2962FF, "Reached", group = grpK, inline = "tg")
+colFail = input.color(#787B86, "Failed", group = grpK, inline = "tg")
+fillTr  = input.int(85, "Fill transparency", minval = 0, maxval = 100, group = grpK, tooltip = "Transparência do preenchimento")
+lang    = input.string("English", "Label language", options = ["English", "Português"], group = grpK, tooltip = "Idioma dos rótulos")
+
+bool isPT = lang == "Português"
+tr(string pt, string en) =>
+    isPT ? pt : en
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+type Pv
+    int   bar
+    int   dir      // 1 topo, -1 fundo
+    float price
+
+type Wedge
+    int   kind     // 1 ascendente (rompe p/ baixo), -1 descendente (rompe p/ cima)
+    Pv    p1
+    Pv    p2
+    Pv    p3
+    Pv    p4
+    int   ub
+    float uy
+    float us
+    int   lb
+    float ly
+    float ls
+    float w0       // largura do canal na barra de início (p1)
+    int   status   // 0 em formação, 1 aguardando, 2 atingido, 3 falhou
+    int   brkBar
+    float brkLvl
+    float target
+    float stop
+    int   endBar   // barra em que o alvo foi atingido ou o padrão falhou
+
+method upAt(Wedge w, int x) =>
+    w.uy + w.us * (x - w.ub)
+method loAt(Wedge w, int x) =>
+    w.ly + w.ls * (x - w.lb)
+method expDir(Wedge w) =>
+    w.kind == 1 ? -1 : 1           // ascendente: alvo abaixo; descendente: alvo acima
+
+// ============================================================================
+// PIVÔS (barra mais alta/baixa com pvLen barras de cada lado)
+// ============================================================================
+var pvs = array.new<Pv>()
+float hC = high[pvLen]
+float lC = low[pvLen]
+float hiN = ta.highest(high, pvLen)
+float loN = ta.lowest(low, pvLen)
+// janela de análise (igual ao original: só as últimas ~600 barras)
+int  winStart = last_bar_index - winBars
+// empate: vale o último dos iguais (>= à esquerda, > à direita)
+bool isPH = bar_index - 2 * pvLen >= math.max(winStart, 0) and hC >= hiN[pvLen + 1] and hC > hiN
+bool isPL = bar_index - 2 * pvLen >= math.max(winStart, 0) and lC <= loN[pvLen + 1] and lC < loN
+
+// ============================================================================
+// BUSCA: p1..p4 alternados. p1 = o mais antigo válido (após o p4 do último
+// padrão); p3 testado do mais recente para o mais antigo; p2, p3 e p4 são os
+// extremos entre os vizinhos; p1 não pode ser superado antes de p2.
+// Só os FECHAMENTOS entre p1 e p4 precisam ficar dentro das linhas (pavios e
+// pivôs podem furar). pinBar >= 0 fixa o p1 (atualização do padrão em formação).
+// ============================================================================
+f_more(Pv q, Pv ref) =>
+    ref.dir == 1 ? q.price > ref.price : q.price < ref.price
+
+f_choose(int kind, int i4, int lastP4, int pinBar) =>
+    Wedge res = na
+    Pv p4 = pvs.get(i4)
+    int d4 = kind == 1 ? 1 : -1                 // ascendente termina num topo; descendente num fundo
+    bool found = false
+    if i4 >= 3
+        for i1 = 0 to i4 - 3
+            if found
+                break
+            Pv p1 = pvs.get(i1)
+            bool p1ok = pinBar >= 0 ? p1.bar == pinBar : p1.bar > lastP4
+            if p1.dir == -d4 and p1ok and p4.bar - p1.bar <= maxLen and p1.bar < p4.bar
+                for i3 = i4 - 1 to i1 + 1
+                    if found
+                        break
+                    Pv p3 = pvs.get(i3)
+                    if p3.dir == -d4 and p3.bar > p1.bar and p3.bar < p4.bar
+                        // p2 = extremo do lado de p4 entre p1 e p3 (o mais antigo em caso de empate)
+                        int i2 = -1
+                        if i3 > i1 + 1
+                            for k = i1 + 1 to i3 - 1
+                                Pv q = pvs.get(k)
+                                if q.dir == d4 and q.bar > p1.bar and q.bar < p3.bar
+                                    if i2 < 0
+                                        i2 := k
+                                    else if f_more(q, pvs.get(i2))
+                                        i2 := k
+                        if i2 >= 0
+                            Pv p2 = pvs.get(i2)
+                            bool ok = true
+                            // p3 = extremo entre p2 e p4; p4 = extremo entre p3 e p4; p1 não superado antes de p2
+                            for k = i1 + 1 to i4 - 1
+                                Pv q = pvs.get(k)
+                                if q.dir == p3.dir and q.bar > p2.bar and q.bar < p4.bar and f_more(q, p3)
+                                    ok := false
+                                    break
+                                if q.dir == p4.dir and q.bar > p3.bar and q.bar < p4.bar and f_more(q, p4)
+                                    ok := false
+                                    break
+                                if q.dir == p1.dir and q.bar > p1.bar and q.bar < p2.bar and f_more(q, p1)
+                                    ok := false
+                                    break
+                            if ok
+                                // ascendente: inferior p1-p3, superior p2-p4; descendente: superior p1-p3, inferior p2-p4
+                                float sA = (p3.price - p1.price) / (p3.bar - p1.bar)
+                                float sB = (p4.price - p2.price) / (p4.bar - p2.bar)
+                                float su = kind == 1 ? sB : sA
+                                float sl = kind == 1 ? sA : sB
+                                bool slopeOk = kind == 1 ? (sl > 0 and su > 0 and sl > su) : (su < 0 and sl < 0 and su < sl)
+                                if slopeOk
+                                    Wedge w = Wedge.new(kind, p1, p2, p3, p4)
+                                    if kind == 1
+                                        w.ub := p2.bar, w.uy := p2.price, w.us := su
+                                        w.lb := p1.bar, w.ly := p1.price, w.ls := sl
+                                    else
+                                        w.ub := p1.bar, w.uy := p1.price, w.us := su
+                                        w.lb := p2.bar, w.ly := p2.price, w.ls := sl
+                                    // fechamentos entre p1 e p4 dentro das linhas
+                                    for x = p1.bar to p4.bar
+                                        float c = close[bar_index - x]
+                                        if c > w.upAt(x) or c < w.loAt(x)
+                                            ok := false
+                                            break
+                                    if ok
+                                        w.w0     := w.upAt(p1.bar) - w.loAt(p1.bar)
+                                        w.status := 0
+                                        res      := w
+                                        found    := true
+    res
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var patterns = array.new<Wedge>()       // padrões confirmados (rompidos)
+// padrões em formação: pilha por tipo. O topo é o padrão ativo; os de baixo são
+// versões anteriores (mesmo p1) que voltam a valer se a versão mais nova "morrer"
+// (rompimento com razão de largura insuficiente).
+var stkR = array.new<Wedge>()
+var stkF = array.new<Wedge>()
+var int lastP4R = -1
+var int lastP4F = -1
+
+// Avalia o rompimento na barra x; retorna o padrão registrado, ou na
+f_break(Wedge w, int x) =>
+    int o = bar_index - x
+    float c = close[o]
+    float u = w.upAt(x)
+    float d = w.loAt(x)
+    int r = 0                                   // 0 nada, 1 registrado, -1 descartado
+    if c > u or c < d
+        float ratio = 1 - (u - d) / w.w0
+        if ratio * 100 >= ratioPct
+            int bd = c > u ? 1 : -1
+            int e  = w.expDir()
+            w.brkBar := x
+            w.brkLvl := e == 1 ? u : d
+            w.target := w.brkLvl + e * w.w0
+            w.stop   := e == 1 ? d : u
+            if bd == e
+                w.status := 1
+            else
+                w.status := 3                   // rompeu para o lado errado: falhou
+                w.endBar := x
+            r := 1
+        else
+            r := -1
+    r
+
+// Acompanha alvo/stop de um padrão aguardando na barra x
+f_follow(Wedge w, int x) =>
+    int o = bar_index - x
+    int e = w.expDir()
+    if w.status == 1 and x > w.brkBar
+        if (e == 1 and high[o] >= w.target) or (e == -1 and low[o] <= w.target)
+            w.status := 2
+            w.endBar := x
+        else if (e == 1 and low[o] < w.stop) or (e == -1 and high[o] > w.stop)
+            w.status := 3
+            w.endBar := x
+    true
+
+f_register(Wedge w) =>
+    patterns.push(w)
+    if patterns.size() > 60
+        patterns.shift()
+    // recupera as barras entre o rompimento e agora (detecção atrasada pelo pivô)
+    if w.status == 1 and w.brkBar < bar_index
+        for x = w.brkBar + 1 to bar_index
+            f_follow(w, x)
+    true
+
+// ============================================================================
+// LAÇO POR BARRA
+// ============================================================================
+bool newBrkUp = false
+bool newBrkDn = false
+
+// (1) padrões aguardando o alvo
+if patterns.size() > 0
+    for w in patterns
+        if w.status == 1 and w.brkBar < bar_index
+            f_follow(w, bar_index)
+
+// (2) novos pivôs confirmados → candidatos a p4 (antes do teste de rompimento da barra atual)
+//     • sem padrão em formação: busca livre (p1 após o p4 do último padrão)
+//     • com padrão em formação: só pode ser atualizado mantendo o mesmo p1
+f_activate(Wedge c) =>
+    int reg = 0
+    if c.p4.bar + 1 <= bar_index - 1
+        for x = c.p4.bar + 1 to bar_index - 1
+            int r = f_break(c, x)
+            if r != 0
+                reg := r
+                break
+    reg
+
+if isPH or isPL
+    int pb = bar_index - pvLen
+    if isPH
+        pvs.push(Pv.new(pb, 1, hC))
+    if isPL
+        pvs.push(Pv.new(pb, -1, lC))
+    // descarta pivôs antigos demais
+    while pvs.size() > 0 and pvs.first().bar < bar_index - maxLen - 4 * pvLen
+        pvs.shift()
+    int n = pvs.size()
+    if isPH and showRise
+        int i4 = isPL ? n - 2 : n - 1
+        Wedge c = f_choose(1, i4, lastP4R, stkR.size() == 0 ? -1 : stkR.last().p1.bar)
+        if not na(c)
+            int reg = f_activate(c)
+            if reg == 1
+                f_register(c)
+                lastP4R := c.p4.bar
+                stkR.clear()
+            else if reg == 0
+                stkR.push(c)
+                if stkR.size() > 20
+                    stkR.shift()
+    if isPL and showFall
+        Wedge c = f_choose(-1, n - 1, lastP4F, stkF.size() == 0 ? -1 : stkF.last().p1.bar)
+        if not na(c)
+            int reg = f_activate(c)
+            if reg == 1
+                f_register(c)
+                lastP4F := c.p4.bar
+                stkF.clear()
+            else if reg == 0
+                stkF.push(c)
+                if stkF.size() > 20
+                    stkF.shift()
+
+// (3) rompimento dos padrões em formação na barra atual (topo da pilha; se ele
+//     "morrer", a versão anterior é testada na mesma barra)
+while stkR.size() > 0
+    Wedge c = stkR.last()
+    if bar_index <= c.p4.bar
+        break
+    int r = f_break(c, bar_index)
+    if r == 1
+        f_register(c)
+        lastP4R := c.p4.bar
+        newBrkDn := c.status == 1
+        stkR.clear()
+        break
+    else if r == -1
+        stkR.pop()
+    else
+        break
+while stkF.size() > 0
+    Wedge c = stkF.last()
+    if bar_index <= c.p4.bar
+        break
+    int r = f_break(c, bar_index)
+    if r == 1
+        f_register(c)
+        lastP4F := c.p4.bar
+        newBrkUp := c.status == 1
+        stkF.clear()
+        break
+    else if r == -1
+        stkF.pop()
+    else
+        break
+
+// ============================================================================
+// DESENHO (refeito na última barra, conforme os filtros)
+// ============================================================================
+var array<line>     dLines  = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<linefill> dFills  = array.new<linefill>()
+
+f_clear() =>
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    for f in dFills
+        linefill.delete(f)
+    dLines.clear()
+    dLabels.clear()
+    dFills.clear()
+
+f_statusTxt(int s) =>
+    s == 2 ? tr("Atingido", "Reached") : s == 3 ? tr("Falhou", "Failed") : tr("Aguardando", "Awaiting")
+
+f_showPat(int s, bool isLastAwait) =>
+    switch patMode
+        "All"                  => true
+        "Awaiting and reached" => s != 3
+        "Awaiting only"          => s == 0 or s == 1
+        => isLastAwait
+
+f_showTgt(int s) =>
+    switch tgtMode
+        "All"                  => true
+        "Awaiting only"          => s == 0 or s == 1
+        "Awaiting and reached" => s != 3
+        => false
+
+// cor do rótulo de alvo conforme o status (0/1 aguardando, 2 atingido, 3 falhou)
+f_tgtColor(int st, color patCol) =>
+    tgtCol == "By status" ? (st == 2 ? colHit : st == 3 ? colFail : colWait) : (st == 2 ? #4CAF50 : st == 3 ? #FF5252 : patCol)
+
+f_draw(Wedge w) =>
+    color c   = w.kind == 1 ? colRise : colFall
+    string nm = w.kind == 1 ? tr("Cunha Ascendente", "Rising Wedge") : tr("Cunha Descendente", "Falling Wedge")
+    int endX  = w.status == 0 ? bar_index : w.brkBar
+    // zigzag p1-p2-p3-p4
+    dLines.push(line.new(w.p1.bar, w.p1.price, w.p2.bar, w.p2.price, color = c, width = 2))
+    dLines.push(line.new(w.p2.bar, w.p2.price, w.p3.bar, w.p3.price, color = c, width = 2))
+    dLines.push(line.new(w.p3.bar, w.p3.price, w.p4.bar, w.p4.price, color = c, width = 2))
+    // fronteiras do início do padrão até o rompimento (ou barra atual) + preenchimento
+    line lu = line.new(w.p1.bar, w.upAt(w.p1.bar), endX, w.upAt(endX), color = c, width = 2)
+    line ll = line.new(w.p1.bar, w.loAt(w.p1.bar), endX, w.loAt(endX), color = c, width = 2)
+    dLines.push(lu)
+    dLines.push(ll)
+    dFills.push(linefill.new(lu, ll, color.new(c, fillTr)))
+    // rótulo no 1º toque do lado do alvo (topo p/ ascendente, fundo p/ descendente)
+    dLabels.push(label.new(w.p2.bar, w.p2.price, nm, yloc = w.kind == 1 ? yloc.abovebar : yloc.belowbar,
+         style = label.style_label_center, color = c, textcolor = color.white, size = size.normal))
+    // alvo
+    if f_showTgt(w.status)
+        int   e   = w.expDir()
+        int   tx  = w.status == 0 ? bar_index : w.brkBar
+        float lvl = w.status == 0 ? (e == 1 ? w.upAt(bar_index) : w.loAt(bar_index)) : w.brkLvl
+        float tg  = w.status == 0 ? lvl + e * w.w0 : w.target
+        int   tEnd = w.status == 0 ? bar_index + 5 : w.status == 1 ? bar_index + 1 : w.endBar
+        dLines.push(line.new(tx, lvl, tx, tg, color = c, style = line.style_dotted, width = 2))
+        dLines.push(line.new(tx, tg, tEnd, tg, color = c, style = line.style_dotted, width = 2))
+        string tip = nm + "\n" + tr("Preço", "Price") + ": " + str.tostring(tg, format.mintick) + "\nStatus: " + f_statusTxt(w.status)
+        dLabels.push(label.new(tEnd, tg, tr("Alvo", "Target"), style = e == 1 ? label.style_label_lower_right : label.style_label_upper_right,
+             color = f_tgtColor(w.status, c), textcolor = color.white, size = size.normal, tooltip = tip))
+    true
+
+if barstate.islast
+    f_clear()
+    // em formação vale se já convergiu o suficiente na barra atual
+    array<Wedge> all = patterns.copy()
+    if inProg and stkR.size() > 0
+        Wedge cR = stkR.last()
+        if (1 - (cR.upAt(bar_index) - cR.loAt(bar_index)) / cR.w0) * 100 >= ratioPct
+            all.push(cR)
+    if inProg and stkF.size() > 0
+        Wedge cF = stkF.last()
+        if (1 - (cF.upAt(bar_index) - cF.loAt(bar_index)) / cF.w0) * 100 >= ratioPct
+            all.push(cF)
+    // "Last awaiting": o mais recente aguardando/em formação de cada tipo
+    int lastR = -1
+    int lastF = -1
+    for [i, w] in all
+        if w.status == 0 or w.status == 1
+            if w.kind == 1
+                lastR := i
+            else
+                lastF := i
+    for [i, w] in all
+        bool typeOn = w.kind == 1 ? showRise : showFall
+        if typeOn and f_showPat(w.status, i == lastR or i == lastF)
+            f_draw(w)
+
+// ============================================================================
+// ALERTAS
+// ============================================================================
+alertcondition(newBrkUp, "Falling wedge breakout", "Falling wedge broke out upward on {{ticker}} ({{interval}})")
+alertcondition(newBrkDn, "Rising wedge breakout", "Rising wedge broke out downward on {{ticker}} ({{interval}})")

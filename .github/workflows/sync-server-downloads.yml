@@ -1,0 +1,44 @@
+# Baixa os anexos de uma Release do GitHub e publica na API (site / update Android).
+# Use quando a release já existe (ex. 0.43.4) mas o servidor ainda não tem o arquivo.
+# Secrets: TRADINGMIU_ADMIN_EMAIL, TRADINGMIU_ADMIN_PASSWORD
+# Variable opcional: TRADINGMIU_API_URL (padrão https://tradingmiu.steify.com/api)
+name: sync-server-downloads
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão sem v (ex. 0.43.9)"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar anexos da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          set -e
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "versão inválida"; exit 1; }
+          gh release download "v$V" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/dl" || { echo "release v$V não encontrada"; exit 1; }
+          ls -la "$RUNNER_TEMP/dl"
+          echo "TM_VERSION=$V" >> "$GITHUB_ENV"
+      - name: Notas da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || gh release view "v$V" --json body -q .body > notes.md || echo "Versão $V" > notes.md
+      - name: Publicar na API
+        env:
+          TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
+          TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
+          TRADINGMIU_ADMIN_PASSWORD: ${{ secrets.TRADINGMIU_ADMIN_PASSWORD }}
+          TM_UPDATE_KEY: ${{ secrets.TM_UPDATE_KEY }}
+        # as notas vão direto, sem passar pelo GITHUB_ENV: o texto da release não pode criar variáveis neste passo
+        run: TRADINGMIU_RELEASE_NOTES="$(cat notes.md)" bash tools/publish-server-downloads.sh "$RUNNER_TEMP/dl"

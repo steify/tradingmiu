@@ -1,0 +1,385 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — reconstrução do indicador "Auto key levels" do TradingView
+//@version=6
+indicator("Auto key levels (Miu)", shorttitle = "Key levels (Miu)", overlay = true, max_lines_count = 500, max_labels_count = 500, max_bars_back = 5000)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+grpC = "Atual"
+dOn  = input.bool(true,  "D",  inline = "d", group = grpC)
+dCol = input.color(#FB8C00, "", inline = "d", group = grpC)
+dPoc = input.bool(true,  "POC", inline = "d", group = grpC)
+dVal = input.bool(true,  "VAL", inline = "d", group = grpC)
+dVah = input.bool(true,  "VAH", inline = "d", group = grpC)
+dOhl = input.bool(false, "OHLC", inline = "d", group = grpC)
+wOn  = input.bool(true,  "W",  inline = "w", group = grpC)
+wCol = input.color(#1E53E5, "", inline = "w", group = grpC)
+wPoc = input.bool(true,  "POC", inline = "w", group = grpC)
+wVal = input.bool(true,  "VAL", inline = "w", group = grpC)
+wVah = input.bool(true,  "VAH", inline = "w", group = grpC)
+wOhl = input.bool(false, "OHLC", inline = "w", group = grpC)
+mOn  = input.bool(false, "M",  inline = "m", group = grpC)
+mCol = input.color(#8E24AA, "", inline = "m", group = grpC)
+mPoc = input.bool(false, "POC", inline = "m", group = grpC)
+mVal = input.bool(false, "VAL", inline = "m", group = grpC)
+mVah = input.bool(false, "VAH", inline = "m", group = grpC)
+mOhl = input.bool(false, "OHLC", inline = "m", group = grpC)
+
+grpP = "Anterior"
+pdOn  = input.bool(false, "D ant.", inline = "pd", group = grpP)
+pdCol = input.color(#EF6C00, "", inline = "pd", group = grpP)
+pdPoc = input.bool(false, "POC", inline = "pd", group = grpP)
+pdVal = input.bool(false, "VAL", inline = "pd", group = grpP)
+pdVah = input.bool(false, "VAH", inline = "pd", group = grpP)
+pdOhl = input.bool(false, "OHLC", inline = "pd", group = grpP)
+pwOn  = input.bool(false, "W ant.", inline = "pw", group = grpP)
+pwCol = input.color(#143EB2, "", inline = "pw", group = grpP)
+pwPoc = input.bool(false, "POC", inline = "pw", group = grpP)
+pwVal = input.bool(false, "VAL", inline = "pw", group = grpP)
+pwVah = input.bool(false, "VAH", inline = "pw", group = grpP)
+pwOhl = input.bool(false, "OHLC", inline = "pw", group = grpP)
+pmOn  = input.bool(false, "M ant.", inline = "pm", group = grpP)
+pmCol = input.color(#6A1B9A, "", inline = "pm", group = grpP)
+pmPoc = input.bool(false, "POC", inline = "pm", group = grpP)
+pmVal = input.bool(false, "VAL", inline = "pm", group = grpP)
+pmVah = input.bool(false, "VAH", inline = "pm", group = grpP)
+pmOhl = input.bool(false, "OHLC", inline = "pm", group = grpP)
+
+grpX = "Personalizado"
+cOn   = input.bool(false, "Personalizado", inline = "c", group = grpX)
+cCol  = input.color(#FDD835, "", inline = "c", group = grpX)
+cPoc  = input.bool(false, "POC", inline = "c", group = grpX)
+cVal  = input.bool(false, "VAL", inline = "c", group = grpX)
+cVah  = input.bool(false, "VAH", inline = "c", group = grpX)
+cOhl  = input.bool(false, "OHLC", inline = "c", group = grpX)
+cAnc  = input.string("Personalizado", "Âncora", options = ["Personalizado", "Resultados", "Desdobramento", "Dividendos"], inline = "a", group = grpX,
+     tooltip = "Personalizado: os últimos N dias/semanas/meses.\nResultados / Desdobramento / Dividendos: desde o último evento do ativo.")
+cN    = input.int(1, "", minval = 1, maxval = 100, inline = "a", group = grpX)
+cUnit = input.string("Dia", "", options = ["Dia", "Semana", "Mês"], inline = "a", group = grpX)
+
+grpG = "Geral"
+startMode = input.string("Início do período", "Níveis começam em", options = ["Início do período", "Barra atual"], group = grpG,
+     tooltip = "Desenha as linhas a partir do início do período ou a partir da barra atual para a direita.")
+calcMode  = input.string("Igual ao TradingView", "Cálculo do volume", options = ["Igual ao TradingView", "Período completo"], group = grpG,
+     tooltip = "Igual ao TradingView: reproduz o original, em que o perfil da semana (e do mês) usa só o volume desde o início do menor período atual ligado (ex.: com o D ligado, a semana usa só o volume do dia), mantendo a máxima/mínima do período inteiro.\nPeríodo completo: usa todo o volume do período.")
+ltfIn     = input.string("Automático", "Tempo gráfico inferior", options = ["Automático", "1", "3", "5", "10", "15", "30", "60"], group = grpG,
+     tooltip = "Dados usados para montar o perfil de volume. Automático segue a tabela do Volume Profile do TradingView (gráfico até 15 min → 1 min; até 30 → 5; até 60 → 10; até 120 → 15; até 240 → 30; acima → 60).")
+rowsN     = input.int(24, "Linhas do perfil", minval = 4, maxval = 200, group = grpG)
+vaPct     = input.float(70, "Área de valor (%)", minval = 1, maxval = 100, group = grpG)
+
+// ============================================================================
+// DADOS DO TEMPO GRÁFICO INFERIOR
+// ============================================================================
+f_autoLtf() =>
+    int s = timeframe.in_seconds()
+    s <= 10 ? "1S" : s <= 15 ? "5S" : s <= 30 ? "15S" : s <= 900 ? "1" : s <= 1800 ? "5" : s <= 3600 ? "10" : s <= 7200 ? "15" : s <= 14400 ? "30" : "60"
+string ltf = ltfIn == "Automático" ? f_autoLtf() : ltfIn
+[aH, aL, aV] = request.security_lower_tf(syminfo.tickerid, ltf, [high, low, volume])
+
+// armazenamento global das barras inferiores; "base" = índice absoluto do 1º elemento
+var array<float> sH = array.new<float>()
+var array<float> sL = array.new<float>()
+var array<float> sV = array.new<float>()
+var int base = 0
+
+f_abs() =>
+    base + sH.size()
+
+// ============================================================================
+// PERÍODOS
+// ============================================================================
+type Per
+    int   absStart     // índice absoluto do início no armazenamento
+    int   bar          // barra do gráfico em que começou
+    float o
+    float h
+    float l
+    float c
+    float poc
+    float val
+    float vah
+
+bool chD = timeframe.change("D")
+bool chW = timeframe.change("W")
+bool chM = timeframe.change("M")
+
+var Per curD = na
+var Per curW = na
+var Per curM = na
+var Per prvD = na
+var Per prvW = na
+var Per prvM = na
+var array<int> startsD = array.new<int>()   // índices absolutos dos inícios (para o personalizado)
+var array<int> startsW = array.new<int>()
+var array<int> startsM = array.new<int>()
+var array<int> barsD = array.new<int>()
+var array<int> barsW = array.new<int>()
+var array<int> barsM = array.new<int>()
+var int evAbs = na                          // último evento (resultados/desdobramento/dividendos)
+var int evBar = na
+
+// perfil de volume entre os índices absolutos a0 (inclusive) e a1 (exclusive), com faixa [L, H]
+f_profile(int a0, int a1, float H, float L) =>
+    float poc = na
+    float val = na
+    float vah = na
+    int i0 = math.max(a0 - base, 0)
+    int i1 = math.min(a1 - base, sH.size())
+    if i1 > i0 and not na(H) and not na(L) and H >= L
+        int   N    = rowsN
+        float tick = syminfo.mintick
+        float step = math.max(math.ceil((H - L) / N / tick - 1e-9) * tick, tick)
+        array<float> rows = array.new<float>(N, 0.0)
+        for i = i0 to i1 - 1
+            float h = sH.get(i)
+            float l = sL.get(i)
+            float v = sV.get(i)
+            if not na(v) and v > 0
+                int lo = math.max(0, math.min(N - 1, int(math.floor((l - L) / step + 1e-9))))
+                int hi = math.max(0, math.min(N - 1, int(math.floor((h - L) / step + 1e-9))))
+                float sp = h - l
+                for k = lo to hi
+                    float a = L + k * step
+                    float ov = sp > 0 ? math.max(0, math.min(a + step, h) - math.max(a, l)) / sp : 1.0 / (hi - lo + 1)
+                    rows.set(k, rows.get(k) + v * ov)
+        // POC: linha de maior volume
+        int pk = 0
+        for k = 1 to N - 1
+            if rows.get(k) > rows.get(pk)
+                pk := k
+        float tot = rows.sum()
+        if tot > 0
+            // área de valor (algoritmo do Volume Profile do TradingView)
+            float rem = vaPct / 100 * tot - rows.get(pk)
+            int up = pk
+            int dn = pk
+            while true
+                bool cu = up < N - 1
+                bool cd = dn > 0
+                if not cu and not cd
+                    break
+                float u = cu ? rows.get(up + 1) : -1.0
+                float d = cd ? rows.get(dn - 1) : -1.0
+                bool pickUp = u >= d
+                float vv = pickUp ? u : d
+                if vv > rem
+                    break
+                rem -= vv
+                if pickUp
+                    up += 1
+                else
+                    dn -= 1
+            poc := L + (pk + 0.5) * step
+            val := L + dn * step
+            vah := L + (up + 1) * step
+    [poc, val, vah]
+
+// faixa (máxima/mínima) das barras inferiores entre a0 e a1
+f_range(int a0, int a1) =>
+    float H = na
+    float L = na
+    int i0 = math.max(a0 - base, 0)
+    int i1 = math.min(a1 - base, sH.size())
+    if i1 > i0
+        for i = i0 to i1 - 1
+            H := na(H) ? sH.get(i) : math.max(H, sH.get(i))
+            L := na(L) ? sL.get(i) : math.min(L, sL.get(i))
+    [H, L]
+
+// fecha o período p (calcula os níveis com todo o volume dele) e devolve-o como "anterior"
+f_close(Per p, int aEnd, bool need) =>
+    if not na(p) and need
+        [H, L] = f_range(p.absStart, aEnd)
+        [pc, vl, vh] = f_profile(p.absStart, aEnd, H, L)
+        p.poc := pc
+        p.val := vl
+        p.vah := vh
+    p
+
+bool needPD = pdOn or cOn
+bool needPW = pwOn or cOn
+bool needPM = pmOn or cOn
+
+int aNow = f_abs()
+if chD
+    prvD := f_close(curD, aNow, pdOn)
+    curD := Per.new(aNow, bar_index, open, high, low, close)
+    startsD.push(aNow)
+    barsD.push(bar_index)
+    if startsD.size() > 120
+        startsD.shift()
+        barsD.shift()
+if chW
+    prvW := f_close(curW, aNow, pwOn)
+    curW := Per.new(aNow, bar_index, open, high, low, close)
+    startsW.push(aNow)
+    barsW.push(bar_index)
+    if startsW.size() > 120
+        startsW.shift()
+        barsW.shift()
+if chM
+    prvM := f_close(curM, aNow, pmOn)
+    curM := Per.new(aNow, bar_index, open, high, low, close)
+    startsM.push(aNow)
+    barsM.push(bar_index)
+    if startsM.size() > 120
+        startsM.shift()
+        barsM.shift()
+
+// eventos do ativo (âncoras do personalizado)
+float evE = request.earnings(syminfo.tickerid, earnings.actual, barmerge.gaps_on, ignore_invalid_symbol = true)
+float evS = request.splits(syminfo.tickerid, splits.denominator, barmerge.gaps_on, ignore_invalid_symbol = true)
+float evV = request.dividends(syminfo.tickerid, dividends.gross, barmerge.gaps_on, ignore_invalid_symbol = true)
+bool isEv = cAnc == "Resultados" ? not na(evE) : cAnc == "Desdobramento" ? not na(evS) : cAnc == "Dividendos" ? not na(evV) : false
+if isEv
+    evAbs := aNow
+    evBar := bar_index
+
+// OHLC dos períodos atuais (barras do gráfico)
+for p in array.from(curD, curW, curM)
+    if not na(p)
+        p.h := math.max(p.h, high)
+        p.l := math.min(p.l, low)
+        p.c := close
+
+// guarda as barras inferiores desta barra
+if not na(aV)
+    int n = aV.size()
+    if n > 0
+        for i = 0 to n - 1
+            sH.push(aH.get(i))
+            sL.push(aL.get(i))
+            sV.push(aV.get(i))
+
+// descarta o que não é mais necessário (de vez em quando, no início do dia)
+if chD and sH.size() > 60000
+    int keep = f_abs()
+    for p in array.from(curD, curW, curM, prvD, prvW, prvM)
+        if not na(p)
+            keep := math.min(keep, p.absStart)
+    if cOn and cAnc == "Personalizado"
+        array<int> st = cUnit == "Dia" ? startsD : cUnit == "Semana" ? startsW : startsM
+        if st.size() >= cN
+            keep := math.min(keep, st.get(st.size() - cN))
+    if cOn and cAnc != "Personalizado" and not na(evAbs)
+        keep := math.min(keep, evAbs)
+    int cut = keep - base
+    if cut > 0
+        sH := sH.slice(cut, sH.size()).copy()
+        sL := sL.slice(cut, sL.size()).copy()
+        sV := sV.slice(cut, sV.size()).copy()
+        base := keep
+
+// valores dos períodos anteriores para alertas
+plot(pdOn and pdPoc and not na(prvD) ? prvD.poc : na, "POC diário anterior", pdCol, display = display.none)
+plot(pdOn and pdVal and not na(prvD) ? prvD.val : na, "VAL diário anterior", pdCol, display = display.none)
+plot(pdOn and pdVah and not na(prvD) ? prvD.vah : na, "VAH diário anterior", pdCol, display = display.none)
+plot(pwOn and pwPoc and not na(prvW) ? prvW.poc : na, "POC semanal anterior", pwCol, display = display.none)
+plot(pwOn and pwVal and not na(prvW) ? prvW.val : na, "VAL semanal anterior", pwCol, display = display.none)
+plot(pwOn and pwVah and not na(prvW) ? prvW.vah : na, "VAH semanal anterior", pwCol, display = display.none)
+plot(pmOn and pmPoc and not na(prvM) ? prvM.poc : na, "POC mensal anterior", pmCol, display = display.none)
+plot(pmOn and pmVal and not na(prvM) ? prvM.val : na, "VAL mensal anterior", pmCol, display = display.none)
+plot(pmOn and pmVah and not na(prvM) ? prvM.vah : na, "VAH mensal anterior", pmCol, display = display.none)
+
+// ============================================================================
+// DESENHO (na última barra)
+// ============================================================================
+var array<line>  dLines  = array.new<line>()
+var array<label> dLabels = array.new<label>()
+
+f_lvl(int x0, float y, string txt, color c) =>
+    if not na(y)
+        int x = startMode == "Barra atual" ? bar_index : x0
+        dLines.push(line.new(x, y, bar_index + 1, y, color = c, width = 1, extend = extend.right))
+        dLabels.push(label.new(x, y, txt, style = label.style_label_right, color = c, textcolor = color.white, size = size.small))
+
+f_drawSet(string pre, int x0, float poc, float val, float vah, Per p, bool bP, bool bVl, bool bVh, bool bO, color c) =>
+    string sp = pre == "Personalizado " ? " " : ""
+    string nm = pre == "Personalizado " ? "Custom" : pre
+    if bO and not na(p)
+        f_lvl(x0, p.o, nm + sp + "Open", c)
+        f_lvl(x0, p.h, nm + sp + "High", c)
+        f_lvl(x0, p.l, nm + sp + "Low", c)
+        f_lvl(x0, p.c, nm + sp + "Close", c)
+    if bVl
+        f_lvl(x0, val, nm + sp + "VAL", c)
+    if bVh
+        f_lvl(x0, vah, nm + sp + "VAH", c)
+    if bP
+        f_lvl(x0, poc, nm + sp + "POC", c)
+
+// início do volume usado nos períodos atuais (modo "Igual ao TradingView")
+f_volStart(Per p, int lvl) =>
+    int a = p.absStart
+    if calcMode == "Igual ao TradingView"
+        if lvl >= 2 and dOn and not na(curD)
+            a := math.max(a, curD.absStart)
+        else if lvl >= 3 and wOn and not na(curW)
+            a := math.max(a, curW.absStart)
+    a
+
+f_current(Per p, int lvl) =>
+    float poc = na
+    float val = na
+    float vah = na
+    if not na(p)
+        int aEnd = f_abs()
+        [H, L] = f_range(p.absStart, aEnd)
+        [pc, vl, vh] = f_profile(f_volStart(p, lvl), aEnd, H, L)
+        poc := pc
+        val := vl
+        vah := vh
+    [poc, val, vah]
+
+if barstate.islast
+    for l in dLines
+        line.delete(l)
+    for l in dLabels
+        label.delete(l)
+    dLines.clear()
+    dLabels.clear()
+    int tfs = timeframe.in_seconds()
+    // personalizado
+    if cOn
+        int a0 = na
+        int b0 = na
+        if cAnc == "Personalizado"
+            array<int> st = cUnit == "Dia" ? startsD : cUnit == "Semana" ? startsW : startsM
+            array<int> sb = cUnit == "Dia" ? barsD : cUnit == "Semana" ? barsW : barsM
+            if st.size() >= cN
+                a0 := st.get(st.size() - cN)
+                b0 := sb.get(sb.size() - cN)
+        else
+            a0 := evAbs
+            b0 := evBar
+        if not na(a0)
+            int aEnd = f_abs()
+            [H, L] = f_range(a0, aEnd)
+            [pc, vl, vh] = f_profile(a0, aEnd, H, L)
+            int   nb = math.min(bar_index - b0, 4999)
+            float o  = open[nb]
+            float hh = high
+            float ll = low
+            for k = 0 to nb
+                hh := math.max(hh, high[k])
+                ll := math.min(ll, low[k])
+            Per cp = Per.new(a0, b0, o, hh, ll, close)
+            f_drawSet("Personalizado ", b0, pc, vl, vh, cp, cPoc, cVal, cVah, cOhl, cCol)
+    // anteriores (do maior para o menor)
+    if pmOn and not na(prvM)
+        f_drawSet("pm", prvM.bar, prvM.poc, prvM.val, prvM.vah, prvM, pmPoc, pmVal, pmVah, pmOhl, pmCol)
+    if pwOn and not na(prvW)
+        f_drawSet("pw", prvW.bar, prvW.poc, prvW.val, prvW.vah, prvW, pwPoc, pwVal, pwVah, pwOhl, pwCol)
+    if pdOn and not na(prvD)
+        f_drawSet("pd", prvD.bar, prvD.poc, prvD.val, prvD.vah, prvD, pdPoc, pdVal, pdVah, pdOhl, pdCol)
+    // atuais: diário por baixo, semanal e mensal por cima
+    if dOn and not na(curD)
+        [pc, vl, vh] = f_current(curD, 1)
+        f_drawSet("d", curD.bar, pc, vl, vh, curD, dPoc, dVal, dVah, dOhl, dCol)
+    if wOn and not na(curW)
+        [pc, vl, vh] = f_current(curW, 2)
+        f_drawSet("w", curW.bar, pc, vl, vh, curW, wPoc, wVal, wVah, wOhl, wCol)
+    if mOn and not na(curM)
+        [pc, vl, vh] = f_current(curM, 3)
+        f_drawSet("m", curM.bar, pc, vl, vh, curM, mPoc, mVal, mVah, mOhl, mCol)

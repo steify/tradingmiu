@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design System do TradingMiu</title>
+<meta name="claude:search" content="Página de exemplos do design system do TradingMiu: botões, campos, listas, caixas de marcar, abas, avisos, menu, janela e tela vazia, todos funcionando, mais duas telas do app montadas só com essas peças. Fundo preto, com botão principal azul-violeta.">
+<style>
+/*DS*/
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background:#000;color:var(--u-ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;color-scheme:dark}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding:36px 0 28px}header .w{display:grid;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}.logo svg{width:34px;height:34px}
+h1{margin:0;font-size:36px;line-height:1.1;letter-spacing:-.02em;max-width:20ch}
+header p{margin:0;max-width:62ch;color:var(--u-mute)}
+nav{position:sticky;top:0;z-index:20;background:#000;border-block:1px solid var(--u-line)}
+nav .w{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:12px 0;color:var(--u-mute);text-decoration:none;font-size:14px}nav a:hover{color:var(--u-ink)}
+section{padding:40px 0;border-bottom:1px solid var(--u-line)}section:last-of-type{border:0}
+h2{margin:0 0 6px;font-size:22px;line-height:1.2}section>.w>p{margin:0 0 22px;max-width:66ch;color:var(--u-mute)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 36px}.g>div{min-width:0}
+.r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+h3{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--u-ink)}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;color:var(--u-link);overflow-wrap:anywhere}
+.scr{border:1px solid var(--u-line);border-radius:var(--u-r2);background:var(--u-surface);overflow:hidden;display:flex;flex-direction:column}
+.scr .pad{padding:4px 16px 16px}.scr .u-tabs{padding:0 16px}
+.it{display:flex;align-items:center;gap:12px;padding:12px 8px 12px 16px;border-bottom:1px solid var(--u-line)}.it:last-child{border:0}.it>div{flex:1;min-width:0}.it b{display:block;font-weight:600}.it small{color:var(--u-mute);font-size:12px}
+.sw{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:14px}.sw i{width:44px;height:32px;border-radius:6px;border:1px solid var(--u-line);flex:none}.sw small{color:var(--u-mute);display:block;font-size:12px}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--u-line);margin-top:auto}
+@media (max-width:600px){h1{font-size:29px}section{padding:30px 0}}
+</style></head><body>
+<header><div class="w"><div class="logo"><!--LOGO-->TradingMiu</div>
+<h1>Uma peça de cada, usada em todas as telas</h1>
+<p>Os exemplos abaixo são o próprio código do app, funcionando. Clique, digite e use o teclado: Tab, setas, Enter e Esc. O que for aprovado aqui passa a valer para as telas, uma de cada vez.</p></div></header>
+<nav><div class="w"><a href="#telas">Telas de exemplo</a><a href="#botoes">Botões</a><a href="#campos">Campos</a><a href="#escolhas">Marcar e ligar</a><a href="#abas">Abas</a><a href="#janelas">Menu e janela</a><a href="#avisos">Avisos e tela vazia</a><a href="#base">Cores e medidas</a></div></nav>
+<main>
+<section id="telas"><div class="w"><h2>Como fica numa tela</h2><p>Alertas montados só com as peças. São desenhos de estudo, com dados de exemplo: o app ainda não mudou.</p><div class="g" id="x-telas"></div></div></section>
+<section id="botoes"><div class="w"><h2>Botões</h2><p>Quatro tipos, dois tamanhos. O tipo principal aparece uma vez por tela, na ação que a pessoa veio fazer.</p><div class="g" id="x-bot"></div></div></section>
+<section id="campos"><div class="w"><h2>Campos</h2><p>Todo campo tem nome visível. A ajuda e o erro ficam sempre no mesmo lugar, embaixo.</p><div class="g" id="x-cam"></div></div></section>
+<section id="escolhas"><div class="w"><h2>Marcar e ligar</h2><p>A caixa vale quando a pessoa salva. A chave vale na hora.</p><div class="g" id="x-chk"></div></div></section>
+<section id="abas"><div class="w"><h2>Abas</h2><p>Linha para as seções de uma tela, bloco para uma escolha curta. As setas do teclado trocam de aba.</p><div class="g" id="x-tab"></div></div></section>
+<section id="janelas"><div class="w"><h2>Menu e janela</h2><p>Esc fecha só o que está por cima, e o foco volta para o botão que abriu. No celular, a janela sobe de baixo.</p><div class="r" id="x-win"></div></div></section>
+<section id="avisos"><div class="w"><h2>Avisos, etiquetas e tela vazia</h2><p>Tela vazia nunca é beco sem saída: diz o que aparece ali e oferece o próximo passo.</p><div class="g" id="x-av"></div></div></section>
+<section id="base"><div class="w"><h2>Cores e medidas</h2><p>O gráfico continua com as cores de hoje. O azul-violeta vem da coruja e fica nos botões e no que está escolhido.</p><div class="g" id="x-base"></div></div></section>
+</main>
+<script>
+/*JS*/
+</script></body></html>

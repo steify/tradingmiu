@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>TradingMiu</title>
+<style>html,body{height:100%;margin:0;background:#0B1320;color:#d1d4dc;font:15px "Segoe UI",system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px}img{width:96px}</style></head>
+<body><img src="build/icon.png" alt=""><div id="m">Preparando o TradingMiu…</div>
+<script>
+/* Primeira abertura depois do app antigo: grava as listas, layouts, desenhos e preferências trazidos pelo Rust (legacy.rs) */
+(async () => {
+  const inv = window.__TAURI_INTERNALS__.invoke;
+  if (!/^pt/i.test(navigator.language)) document.getElementById('m').textContent = 'Getting TradingMiu ready…';
+  let keys = 0, error = null; const failed = [];
+  try {
+    const d = await inv('legacy_take');
+    // os dados do usuário primeiro, para caberem mesmo se o espaço apertar
+    const rank = k => k === 'tm-auth' ? 0 : /^mgapp/.test(k) ? 1 : 2;
+    for (const k of Object.keys(d).sort((a, b) => rank(a) - rank(b))) { try { localStorage.setItem(k, d[k]); keys++; } catch (e) { failed.push(k); } }
+  } catch (e) { error = String(e && e.message || e); }
+  await inv('legacy_done', { keys, failed, error });
+})();
+</script></body></html>

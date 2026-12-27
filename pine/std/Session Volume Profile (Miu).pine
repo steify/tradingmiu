@@ -1,0 +1,296 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Miu — reconstrução do indicador "Session Volume Profile" do TradingView
+//@version=6
+indicator("Session Volume Profile (Miu)", "SVP (Miu)", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_polylines_count = 100, max_bars_back = 5000)
+
+// ============================================================================
+// ENTRADAS (espelham as do original)
+// ============================================================================
+grpI = "Entradas"
+sessMode = input.string("Todas", "Sessões", options = ["Cada uma (pré-mercado, mercado, pós-mercado)", "Todas", "Só pré-mercado", "Só mercado", "Só pós-mercado", "Só noturna", "Personalizada"], group = grpI,
+     tooltip = "Todas: um perfil por dia de negociação. Cada uma: um perfil para pré-mercado, mercado e pós-mercado. Personalizada: um perfil por dia só com as barras da sessão informada.")
+cs1      = input.session("0930-1600", "Sessão personalizada", group = grpI)
+tzIn     = input.string("Bolsa", "Fuso da sessão", options = ["Bolsa", "Etc/UTC", "America/Sao_Paulo", "America/Argentina/Buenos_Aires", "America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Europe/Moscow", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Shanghai", "Asia/Tokyo", "Australia/Sydney"], group = grpI)
+volMode  = input.string("Compra/Venda", "Volume", options = ["Compra/Venda", "Total", "Delta"], group = grpI)
+vaPct    = input.int(70, "Volume da área de valor", minval = 1, maxval = 100, group = grpI)
+rowsLay  = input.string("Número de linhas", "Layout das linhas", options = ["Número de linhas", "Ticks por linha"], group = grpI)
+rowsIn   = input.int(24, "Tamanho das linhas", minval = 1, maxval = 1000, group = grpI)
+extPoc   = input.bool(false, "Estender POC à direita", group = grpI)
+extVah   = input.bool(false, "Estender VAH à direita", group = grpI)
+extVal   = input.bool(false, "Estender VAL à direita", group = grpI)
+maxProf  = input.int(300, "Perfis calculados", minval = 1, maxval = 500, group = grpI,
+     tooltip = "Quantos perfis recentes são guardados. Os histogramas são desenhados do mais recente para o mais antigo até o limite de 100 polilinhas do Pine (cerca de 16 perfis); as linhas de POC/VAH/VAL aparecem em todos.")
+
+grpS = "Estilo"
+showVP   = input.bool(true, "Perfil de volume", group = grpS)
+showVals = input.bool(false, "Valores", inline = "vl", group = grpS)
+colVals  = input.color(#DBDBDB, "", inline = "vl", group = grpS)
+widthPct = input.int(30, "Largura (% da caixa)", minval = 1, maxval = 100, group = grpS)
+placeIn  = input.string("Esquerda", "Posição", options = ["Esquerda", "Direita"], group = grpS)
+colUp    = input.color(color.new(#26C6DA, 50), "Volume de compra", group = grpS)
+colDn    = input.color(color.new(#EC407A, 50), "Volume de venda", group = grpS)
+colUpVA  = input.color(color.new(#26C6DA, 25), "Área de valor compra", group = grpS)
+colDnVA  = input.color(color.new(#EC407A, 25), "Área de valor venda", group = grpS)
+showVah  = input.bool(false, "VAH", inline = "vah", group = grpS)
+colVah   = input.color(#DBDBDB, "", inline = "vah", group = grpS)
+showVal  = input.bool(false, "VAL", inline = "val", group = grpS)
+colVal   = input.color(#DBDBDB, "", inline = "val", group = grpS)
+showPoc  = input.bool(true, "POC", inline = "poc", group = grpS)
+colPoc   = input.color(#DBDBDB, "", inline = "poc", group = grpS)
+colBox   = input.color(color.new(#37A6EF, 95), "Caixa do histograma", group = grpS)
+
+// ============================================================================
+// PERÍODOS
+// ============================================================================
+string tz = tzIn == "Bolsa" ? syminfo.timezone : tzIn
+bool in1 = not na(time(timeframe.period, cs1, tz))
+// identificador da sessão da barra (0 = fora de qualquer perfil)
+int sid = switch sessMode
+    "Todas" => 1
+    "Cada uma (pré-mercado, mercado, pós-mercado)" => session.ispremarket ? 1 : session.ispostmarket ? 3 : 2
+    "Só pré-mercado" => session.ispremarket ? 1 : 0
+    "Só mercado" => session.ismarket ? 1 : 0
+    "Só pós-mercado" => session.ispostmarket ? 1 : 0
+    "Só noturna" => not session.ismarket and not session.ispremarket and not session.ispostmarket ? 1 : 0
+    => in1 ? 1 : 0
+bool dayChg = timeframe.change("D")
+bool newPer = sid != 0 and (barstate.isfirst or sid != nz(sid[1]) or dayChg)
+
+// ============================================================================
+// DADOS DO TEMPO GRÁFICO INFERIOR (tabela do Volume Profile do TradingView)
+// ============================================================================
+f_autoLtf() =>
+    int s = timeframe.in_seconds()
+    s <= 10 ? "1S" : s <= 15 ? "5S" : s <= 30 ? "15S" : s <= 900 ? "1" : s <= 1800 ? "5" : s <= 3600 ? "10" : s <= 7200 ? "15" : s <= 14400 ? "30" : "60"
+[aH, aL, aV, aO, aC] = request.security_lower_tf(syminfo.tickerid, f_autoLtf(), [high, low, volume, open, close])
+
+// barras inferiores do período atual
+var array<float> cH = array.new<float>()
+var array<float> cL = array.new<float>()
+var array<float> cV = array.new<float>()
+var array<bool>  cU = array.new<bool>()
+var float lastC = na
+
+type Prof
+    int   t0
+    int   t1
+    float H
+    float L
+    float step
+    int   N
+    array<float> up
+    array<float> dn
+    int   pk
+    int   vaL
+    int   vaH
+
+var array<Prof> profs = array.new<Prof>()
+var int   pT0 = na
+var int   pT1 = na
+var float pHi = na
+var float pLo = na
+
+f_build(int t0, int t1, float H, float L) =>
+    float tick = syminfo.mintick
+    int N = 1
+    float step = tick
+    if rowsLay == "Número de linhas"
+        // ticks por linha arredondados para o lado que deixa a quantidade de linhas mais perto da pedida
+        float raw = (H - L) / rowsIn / tick
+        int tf = math.max(1, int(math.floor(raw + 1e-9)))
+        int tc = tf + 1
+        int nf = math.max(1, int(math.ceil((H - L) / (tf * tick) - 1e-9)))
+        int nc = math.max(1, int(math.ceil((H - L) / (tc * tick) - 1e-9)))
+        int t = math.abs(nf - rowsIn) <= math.abs(nc - rowsIn) ? tf : tc
+        step := t * tick
+        N := t == tf ? nf : nc
+    else
+        step := rowsIn * tick
+        N := math.max(1, int(math.ceil((H - L) / step - 1e-9)))
+    array<float> up = array.new<float>(N, 0.0)
+    array<float> dn = array.new<float>(N, 0.0)
+    if cH.size() > 0
+        for i = 0 to cH.size() - 1
+            float h = cH.get(i)
+            float l = cL.get(i)
+            float v = cV.get(i)
+            if v > 0
+                int lo = math.max(0, math.min(N - 1, int(math.floor((l - L) / step + 1e-9))))
+                int hi = math.max(0, math.min(N - 1, int(math.floor((h - L) / step + 1e-9))))
+                float sp = h - l
+                for k = lo to hi
+                    float a = L + k * step
+                    float ov = sp > 0 ? math.max(0, math.min(a + step, h) - math.max(a, l)) / sp : 1.0 / (hi - lo + 1)
+                    if cU.get(i)
+                        up.set(k, up.get(k) + v * ov)
+                    else
+                        dn.set(k, dn.get(k) + v * ov)
+    array<float> tot = array.new<float>(N, 0.0)
+    for k = 0 to N - 1
+        tot.set(k, up.get(k) + dn.get(k))
+    // POC: linha de maior volume; empate (dentro do arredondamento) → a mais alta
+    float mxT = tot.max()
+    int pk = 0
+    for k = 0 to N - 1
+        if tot.get(k) >= mxT * (1 - 1e-9)
+            pk := k
+    float rem = vaPct / 100.0 * tot.sum() - tot.get(pk)
+    int hiK = pk
+    int loK = pk
+    while true
+        bool cu = hiK < N - 1
+        bool cd = loK > 0
+        if not cu and not cd
+            break
+        float u = cu ? tot.get(hiK + 1) : -1.0
+        float d = cd ? tot.get(loK - 1) : -1.0
+        bool pickUp = u >= d
+        float vv = pickUp ? u : d
+        if vv > rem
+            break
+        rem -= vv
+        if pickUp
+            hiK += 1
+        else
+            loK -= 1
+    Prof.new(t0, t1, H, L, step, N, up, dn, pk, loK, hiK)
+
+// fecha o período anterior
+// (períodos sem dados do tempo gráfico inferior não geram perfil, como no original)
+if newPer and not na(pT0) and cH.size() > 0
+    profs.push(f_build(pT0, pT1, pHi, pLo))
+    if profs.size() > maxProf
+        profs.shift()
+if newPer
+    cH.clear()
+    cL.clear()
+    cV.clear()
+    cU.clear()
+    pT0 := time
+    pHi := high
+    pLo := low
+else if sid != 0
+    pHi := math.max(pHi, high)
+    pLo := math.min(pLo, low)
+if sid != 0
+    pT1 := time_close
+
+if aH.size() > 0 and sid != 0
+    for i = 0 to aH.size() - 1
+        float c = aC.get(i)
+        float o = aO.get(i)
+        cH.push(aH.get(i))
+        cL.push(aL.get(i))
+        cV.push(nz(aV.get(i)))
+        cU.push(c > o ? true : c < o ? false : (na(lastC) ? false : c > lastC))
+        lastC := c
+
+// ============================================================================
+// DESENHO (na última barra)
+// ============================================================================
+var array<box>      dBoxes = array.new<box>()
+var array<line>     dLines = array.new<line>()
+var array<label>    dLabels = array.new<label>()
+var array<polyline> dPolys = array.new<polyline>()
+
+// polígono de um segmento de linhas [a, b]: larguras wS (início) e wE (fim) em ms a partir de x0
+f_poly(int x0, int dir, Prof p, array<float> wS, array<float> wE, int a, int b, color c) =>
+    bool any = false
+    if b >= a
+        for k = a to b
+            if wE.get(k) > wS.get(k)
+                any := true
+    if any and dPolys.size() < 100
+        array<chart.point> pts = array.new<chart.point>()
+        for k = a to b
+            float yB = p.L + k * p.step
+            pts.push(chart.point.from_time(x0 + dir * int(wE.get(k)), yB))
+            pts.push(chart.point.from_time(x0 + dir * int(wE.get(k)), yB + p.step))
+        for k = b to a
+            float yB = p.L + k * p.step
+            pts.push(chart.point.from_time(x0 + dir * int(wS.get(k)), yB + p.step))
+            pts.push(chart.point.from_time(x0 + dir * int(wS.get(k)), yB))
+        dPolys.push(polyline.new(pts, closed = true, xloc = xloc.bar_time, line_color = color.new(c, 100), fill_color = c))
+
+f_draw(Prof p, bool hist) =>
+    float pocY = p.L + (p.pk + 0.5) * p.step
+    float vahY = p.L + (p.vaH + 1) * p.step
+    float valY = p.L + p.vaL * p.step
+    if showPoc and dLines.size() < 500
+        dLines.push(line.new(p.t0, pocY, p.t1, pocY, xloc = xloc.bar_time, color = colPoc, width = 2, extend = extPoc ? extend.right : extend.none))
+    if showVah and dLines.size() < 500
+        dLines.push(line.new(p.t0, vahY, p.t1, vahY, xloc = xloc.bar_time, color = colVah, width = 2, extend = extVah ? extend.right : extend.none))
+    if showVal and dLines.size() < 500
+        dLines.push(line.new(p.t0, valY, p.t1, valY, xloc = xloc.bar_time, color = colVal, width = 2, extend = extVal ? extend.right : extend.none))
+    if hist
+        dBoxes.push(box.new(p.t0, p.H, p.t1, p.L, xloc = xloc.bar_time, border_color = na, bgcolor = colBox))
+        if showVP
+            int N = p.N
+            array<float> wA = array.new<float>(N, 0.0)
+            array<float> wB = array.new<float>(N, 0.0)
+            array<float> z  = array.new<float>(N, 0.0)
+            float mx = 0.0
+            for k = 0 to N - 1
+                float u = p.up.get(k)
+                float d = p.dn.get(k)
+                float a = volMode == "Compra/Venda" ? u : volMode == "Total" ? u + d : math.max(u - d, 0)
+                float b = volMode == "Compra/Venda" ? d : volMode == "Total" ? 0.0 : math.max(d - u, 0)
+                wA.set(k, a)
+                wB.set(k, b)
+                mx := math.max(mx, a + b)
+            if mx > 0
+                float wMax = (p.t1 - p.t0) * widthPct / 100.0
+                array<float> eA = array.new<float>(N, 0.0)
+                array<float> eB = array.new<float>(N, 0.0)
+                for k = 0 to N - 1
+                    eA.set(k, wA.get(k) / mx * wMax)
+                    eB.set(k, (wA.get(k) + wB.get(k)) / mx * wMax)
+                bool right = placeIn == "Direita"
+                int x0 = right ? p.t1 : p.t0
+                int dir = right ? -1 : 1
+                // abaixo da AV, AV, acima da AV
+                f_poly(x0, dir, p, z, eA, 0, p.vaL - 1, colUp)
+                f_poly(x0, dir, p, eA, eB, 0, p.vaL - 1, colDn)
+                f_poly(x0, dir, p, z, eA, p.vaL, p.vaH, colUpVA)
+                f_poly(x0, dir, p, eA, eB, p.vaL, p.vaH, colDnVA)
+                f_poly(x0, dir, p, z, eA, p.vaH + 1, N - 1, colUp)
+                f_poly(x0, dir, p, eA, eB, p.vaH + 1, N - 1, colDn)
+                if showVals
+                    for k = 0 to N - 1
+                        float v = volMode == "Delta" ? p.up.get(k) - p.dn.get(k) : p.up.get(k) + p.dn.get(k)
+                        if dLabels.size() < 500
+                            dLabels.push(label.new(x0, p.L + (k + 0.5) * p.step, str.tostring(v, format.volume), xloc = xloc.bar_time,
+                                 style = right ? label.style_label_right : label.style_label_left, color = color.new(color.black, 100), textcolor = colVals, size = size.tiny))
+
+var float lPoc = na
+var float lVah = na
+var float lVal = na
+if barstate.islast
+    for x in dBoxes
+        x.delete()
+    for x in dLines
+        x.delete()
+    for x in dLabels
+        x.delete()
+    for x in dPolys
+        x.delete()
+    dBoxes.clear()
+    dLines.clear()
+    dLabels.clear()
+    dPolys.clear()
+    if cH.size() > 0
+        Prof cur = f_build(pT0, pT1, pHi, pLo)
+        lPoc := cur.L + (cur.pk + 0.5) * cur.step
+        lVah := cur.L + (cur.vaH + 1) * cur.step
+        lVal := cur.L + cur.vaL * cur.step
+        f_draw(cur, true)
+    int np = profs.size()
+    if np > 0
+        for i = np - 1 to 0
+            Prof p = profs.get(i)
+            f_draw(p, dPolys.size() <= 94 and dBoxes.size() < 499)
+
+// valores do perfil atual
+plot(barstate.islast ? lPoc : na, "POC", colPoc, display = display.status_line + display.data_window)
+plot(barstate.islast ? lVah : na, "VAH", colVah, display = display.data_window)
+plot(barstate.islast ? lVal : na, "VAL", colVal, display = display.data_window)

@@ -1,0 +1,4 @@
+// TM-ALIAS: Equilíbrio de Força | Balanço de Poder
+//@version=6
+indicator(title="Balance of power", format=format.price, precision=2, timeframe="", timeframe_gaps=true)
+plot((close - open) / (high - low), "BOP", color=color.red)

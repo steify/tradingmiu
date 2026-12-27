@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ícone pequeno das notificações: a coruja do logo do TradingMiu, branca — gerado a partir de tools/logo/gen.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="540" android:viewportHeight="540">
+    <group android:translateX="-253.5" android:translateY="-173.5">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M331 380C322 350 310 298 330 249L511.5 419L693 249C710 290 706 318 692 332" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M319 459C306 500 312 562 380 590C395 596 410 597 423 605C451 625 481 638 511.5 638C542 638 572 625 600 605C613 597 628 596 643 590C711 562 721 500 699 404" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M405 452.5a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M584 452.5a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M402 316C440 296 480 292 511.5 292C543 292 583 296 621 316" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M511.5 495L483 531L511.5 570L540 531Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M401.4 402.0A55 55 0 1 0 474.3 470.0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M621.6 402.0A55 55 0 1 1 548.7 470.0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M272 466L373 370L505 491L518 491L646 372L671 388L772 287" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M737 287L772 287L776 323" />
+    </group>
+</vector>

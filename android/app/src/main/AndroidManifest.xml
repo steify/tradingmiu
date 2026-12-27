@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application
+        android:label="TradingMiu"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Tm"
+        android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- retorno do login social (Google, Apple, GitHub, Telegram, X) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tradingmiu" android:host="auth" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android Auto: lista de cotações no painel do carro -->
+        <service android:name=".CarService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <!-- POI (pontos de interesse): categoria mais antiga e aceita por todo Android Auto, com lista simples (ListTemplate);
+                     a IOT só existe a partir do nível 5 do Android for Cars e não aparecia em alguns carros -->
+                <category android:name="androidx.car.app.category.POI" />
+            </intent-filter>
+        </service>
+        <!-- 0.54.0: cotações como "app de mídia" — é o tipo que o Android Auto mostra quando o app não veio da Play Store
+             (com "Fontes desconhecidas" ligado); o CarService acima só aparece se instalado pela Play -->
+        <!-- 0.54.4: figuras dos cartões de cotação para o Android Auto (só PNGs da pasta cache/car) -->
+        <provider android:name=".CarIconProvider" android:authorities="com.miu.tradingmiu.caricons" android:exported="true" />
+        <service android:name=".QuotesMediaService" android:exported="true">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
+        <!-- push dos alertas na nuvem (Firebase Cloud Messaging) -->
+        <receiver android:name=".ReadReceiver" android:exported="false" />
+        <service android:name=".PushService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="alerts" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_logo" />
+        <!-- imagens do gráfico compartilhadas -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+    </application>
+</manifest>

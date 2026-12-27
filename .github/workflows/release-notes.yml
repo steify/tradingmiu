@@ -1,0 +1,19 @@
+# Atualiza as notas de todas as versões publicadas com a seção de cada uma no CHANGELOG.md (rodar pela aba Actions).
+name: release-notes
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName -q '.[].tagName' | while read tag; do
+            V="${tag#v}"
+            awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+            if [ -s notes.md ]; then gh release edit "$tag" --notes-file notes.md && echo "ok $tag"; else echo "sem seção: $tag"; fi
+          done

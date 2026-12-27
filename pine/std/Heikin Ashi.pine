@@ -1,0 +1,8 @@
+//@version=6
+indicator("Heikin Ashi (velas)", "HA", overlay=false)
+var float haO = na
+haC = (open + high + low + close) / 4
+haO := na(haO[1]) ? (open + close) / 2 : (haO[1] + haC[1]) / 2
+haH = math.max(high, math.max(haO, haC))
+haL = math.min(low, math.min(haO, haC))
+plotcandle(haO, haH, haL, haC, "Heikin Ashi", color=haC >= haO ? #26A69A : #EF5350, wickcolor=haC >= haO ? #26A69A : #EF5350, bordercolor=haC >= haO ? #26A69A : #EF5350)
