@@ -71,6 +71,17 @@ jobs:
           V=$(node -p "require('./package.json').version")
           cp android/app/build/outputs/apk/direct/release/app-direct-release.apk "TradingMiu-$V-android.apk"
           echo "APK=TradingMiu-$V-android.apk" >> $GITHUB_ENV
+      # o Android só atualiza por cima se a assinatura for a mesma de sempre (impressão digital pública do certificado)
+      - name: Conferir a assinatura do APK
+        env:
+          CERT: a61a20cf0a64bb4c378e960ef5087daedb2b1f86f76d5fb6e9042bf2b2823563
+        run: |
+          set -euo pipefail
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --print-certs "$APK" | tee certs.txt
+          "$T/aapt2" dump badging "$APK" | grep -E "^package|^application-label:" || true
+          grep -qi "SHA-256 digest: $CERT" certs.txt || { echo "::error::Assinatura diferente da oficial: este APK não atualizaria os apps instalados"; exit 1; }
+          echo "::notice::Assinatura do APK igual à oficial"
       - uses: actions/upload-artifact@v4
         with: { name: TradingMiu-android, path: "${{ env.APK }}" }
       # publica o APK numa "release" do próprio repositório
