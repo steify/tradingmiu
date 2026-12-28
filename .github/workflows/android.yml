@@ -330,7 +330,7 @@ jobs:
   # a release fica em rascunho até todas as plataformas terminarem: ninguém baixa uma versão pela metade
   lancar:
     needs: [apk, win, mac, linux, ios]
-    if: ${{ !failure() && !cancelled() && (github.event_name == 'push' || inputs.publicar) }}
+    if: ${{ always() && (github.event_name == 'push' || inputs.publicar) && needs.apk.result == 'success' && needs.win.result == 'success' && needs.mac.result == 'success' && needs.linux.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
