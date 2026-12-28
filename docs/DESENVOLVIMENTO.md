@@ -4,7 +4,7 @@ Este guia mostra como o código está organizado e como montar e publicar o app.
 
 ## Estrutura
 - `v5/`: partes do app (HTML/CSS/TypeScript). `tools/build.js` junta tudo no `index.html`.
-- `compiler/`: compilador Pine (Pineapple). Por enquanto é uma cópia do repositório `steify/pineapple` (ver `compiler/ORIGEM.md`).
+- `compiler/`: compilador Pine (Pineapple). É uma cópia do repositório `steify/Pineapple`, a fonte única: corrija lá, e a Action **pineapple.yml** abre um pull request aqui e outro na API (confere de hora em hora; o botão "Run workflow" adianta).
 - `pine/std/`: indicadores prontos em Pine. A primeira linha pode ter `// TM-ALIAS: a|b|c`.
 - `android/`: app Android (WebView, push, Android Auto). `tools/build-mobile.js` gera os arquivos dele.
 - `ios/`: app iPhone/iPad (XcodeGen + WKWebView).
