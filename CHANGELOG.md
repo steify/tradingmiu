@@ -3,6 +3,15 @@
 O que muda em cada versão do TradingMiu (Windows, macOS, Linux, Android e web), da mais nova para a mais antiga.
 What changes in each TradingMiu version (Windows, macOS, Linux, Android and web), newest first.
 
+## 1.0.2 — 2026
+**Português**
+- Linux (.deb e AppImage): a janela volta a ser movida pela barra de título, e o duplo clique nela maximiza e restaura. Quem usa o .deb precisa baixar e instalar esta versão.
+- Windows: o instalador ainda não tem certificado digital, por isso o Windows pode mostrar um aviso. Clique em "Mais informações" e depois em "Executar assim mesmo".
+
+**English**
+- Linux (.deb and AppImage): the window can be moved by the title bar again, and double-clicking it maximizes and restores. If you use the .deb, download and install this version.
+- Windows: the installer has no digital certificate yet, so Windows may show a warning. Click "More info", then "Run anyway".
+
 ## 1.0.1 — 2026
 **Português**
 - Windows e Linux (AppImage): a partir desta versão, o app só instala atualizações com a assinatura digital do TradingMiu. Se o arquivo for trocado no servidor, ele é recusado.
