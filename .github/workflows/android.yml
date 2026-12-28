@@ -150,8 +150,8 @@ jobs:
         shell: pwsh
         run: |
           $f = Get-ChildItem desktop-rs/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          $s = Get-AuthenticodeSignature $f; "ASSINADO=$($s.Status -eq 'Valid')".ToLower().Replace('assinado','ASSINADO') | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          if ($s.Status -eq 'Valid') { "::notice::Instalador assinado por $($s.SignerCertificate.Subject)" } else { "::warning::Instalador do Windows sem assinatura válida ($($s.Status)): fica fora da release" }
+          $s = Get-AuthenticodeSignature $f
+          if ($s.Status -eq 'Valid') { "::notice::Instalador assinado por $($s.SignerCertificate.Subject)" } else { "::warning::Instalador do Windows sem certificado ($($s.Status)): o Windows mostra um aviso ao instalar" }
       - name: Anexar à release
         shell: bash
         env:
@@ -159,7 +159,6 @@ jobs:
         run: |
           F="TradingMiu-Setup-$V.exe"; echo "F=$F" >> $GITHUB_ENV
           cp desktop-rs/src-tauri/target/release/bundle/nsis/*.exe "$F"; ls -la "$F"
-          [ "$ASSINADO" = true ] || { echo "sem assinatura válida: não anexei à release"; exit 0; }
           [ "$PUBLICAR" = true ] || { echo "só teste: não anexei à release"; exit 0; }
           gh release upload "v$V" "$F" --clobber
       - uses: actions/upload-artifact@v4
@@ -339,12 +338,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./package.json').version")
-          gh release view "v$V" --json assets --jq '.assets[].name' | tee nomes.txt
-          if ! grep -q "Setup-.*exe" nomes.txt; then
-            gh release view "v$V" --json body --jq .body > notes.md
-            grep -q "coming soon" notes.md || printf '\n**Windows:** instalador em breve nesta página. / installer coming soon on this page.\n' >> notes.md
-            gh release edit "v$V" --notes-file notes.md
-          fi
           gh release edit "v$V" --draft=false --latest
   # Google Play: AAB (bundlePlayRelease) da variante play, sem REQUEST_INSTALL_PACKAGES nem atualização própria.
   # Só em execução manual com "play_aab" marcado; fica nos Artifacts, não vai para a release nem para o servidor.

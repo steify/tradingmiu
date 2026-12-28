@@ -1,0 +1,35 @@
+# Anexa a uma release o instalador do Windows já compilado em uma execução do "android" (mesmo commit da release), sem compilar de novo.
+name: anexar-windows
+on:
+  workflow_dispatch:
+    inputs:
+      execucao:
+        description: "Número da execução do Actions que compilou a release"
+        required: true
+      versao:
+        description: "Versão da release, sem o v (ex.: 1.0.0)"
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  anexar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.execucao }}
+      V: ${{ inputs.versao }}
+    steps:
+      - run: |
+          set -euo pipefail
+          # só aceita o arquivo se ele saiu do mesmo commit da release
+          A=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .head_sha); B=$(gh api "repos/$GH_REPO/commits/v$V" --jq .sha)
+          [ "$A" = "$B" ] || { echo "::error::A execução é do commit $A e a release é do $B"; exit 1; }
+          gh run download "$RUN" -n TradingMiu-windows -D .
+          F="TradingMiu-Setup-$V.exe"; test -s "$F"; sha256sum "$F"
+          gh release upload "v$V" "$F" --clobber
+          gh release view "v$V" --json body --jq .body > notas.md
+          sed -i '/^\*\*Windows:\*\* instalador em breve/d' notas.md
+          printf '\n**Windows:** o instalador ainda não tem certificado digital, por isso o Windows pode mostrar um aviso. Clique em "Mais informações" e depois em "Executar assim mesmo". / The installer has no digital certificate yet, so Windows may show a warning. Click "More info", then "Run anyway".\n' >> notas.md
+          gh release edit "v$V" --notes-file notas.md
