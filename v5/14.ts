@@ -20,7 +20,7 @@ let TABS = (() => {
   let a = m ? m[1].split("|").map((x?) => { try { return decodeURIComponent(x); } catch(e) { return x; } }) : (store.tabs || []);
   a = a.filter((n?, i?) => store.profiles[lay(n)] && a.indexOf(n) === i);
   if (!a.some((k?) => lay(k) === profileName)) a.push(profileName);
-  return a;
+  return IS_APP ? a : [profileName];   // no navegador não há barra de abas: um layout por vez
 })();
 /* aba ativa (chave): vem do "perfil=" do endereço quando for uma cópia aberta */
 let curTab = (() => { const m = location.hash.match(/perfil=([^&]+)/); let k = ""; try { k = m ? decodeURIComponent(m[1]) : ""; } catch(e) {}
@@ -30,9 +30,11 @@ function syncTabs(){
   TABS = TABS.filter((n?, i?) => store.profiles[lay(n)] && TABS.indexOf(n) === i);
   if (!TABS.includes(curTab) || lay(curTab) !== profileName) curTab = TABS.find((x?) => lay(x) === profileName) || profileName;
   if (!TABS.includes(curTab)) TABS.push(curTab);
+  if (!IS_APP) TABS = [curTab];
   const side = typeof sideHash === "function" ? sideHash() : "";
   history.replaceState(null, "", "#perfil=" + enc(curTab) + "&abas=" + TABS.map(enc).join("|") + (side ? "&lado=" + side : ""));
-  store.tabs = TABS.slice(); save();
+  if (IS_APP) store.tabs = TABS.slice();   // no navegador ficam guardadas as abas do app, que sincronizam pela conta
+  save();
   if (IS_APP && window.mgApi.sessionSet) window.mgApi.sessionSet({tabs:TABS, active:curTab, lang:LANG, side});
   renderTabs();
 }
@@ -169,7 +171,7 @@ document.addEventListener("keydown", (e?) => {
   if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "r" || e.key === "R"))){ e.preventDefault(); reloadTab(); }
 }, true);
 document.addEventListener("keydown", (e?) => {   // Ctrl+Tab / Ctrl+Shift+Tab (e Ctrl+PgDn / Ctrl+PgUp) alternam as abas; Ctrl+T abre a escolha de layout
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (!IS_APP || !(e.ctrlKey || e.metaKey) || e.altKey) return;   // no navegador, esses atalhos são das abas dele
   const step = e.key === "Tab" ? (e.shiftKey ? -1 : 1) : e.key === "PageDown" && !e.shiftKey ? 1 : e.key === "PageUp" && !e.shiftKey ? -1 : 0;
   if (step){ e.preventDefault(); e.stopPropagation(); if (TABS.length > 1){ closePops(); const i = TABS.indexOf(curTab); switchProfile(TABS[(i + step + TABS.length) % TABS.length]); } return; }
   if ((e.key === "t" || e.key === "T") && !e.shiftKey){ e.preventDefault(); e.stopPropagation(); openLayoutPicker(); }
@@ -179,6 +181,7 @@ document.addEventListener("keydown", (e?) => {   // Alt+Shift+→ rola o gráfic
 });
 /* abre o layout numa aba; dup = mesmo já aberto, abre outra aba com ele (sem pular para a que já existe) */
 function openTab(name?, atEnd?, dup?){
+  if (!IS_APP){ switchProfile(name); return; }   // no navegador o layout troca no lugar
   let k = name;
   if (dup && TABS.includes(name)){ let i = 2; while (TABS.includes(name + TSEP + i)) i++; k = name + TSEP + i; }
   else if (!dup && !TABS.includes(name)){ const ex = TABS.find((x?) => lay(x) === name); if (ex) k = ex; }
