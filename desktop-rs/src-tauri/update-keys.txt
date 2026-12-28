@@ -1,3 +1,5 @@
 # Chaves públicas que assinam as atualizações do Windows e do Linux (Ed25519, base64), uma por linha: a principal e a reserva.
 # Criar com: node tools/update-key.mjs new <arquivo fora do repositório>. Passo a passo em docs/ASSINATURA-ATUALIZACOES.md.
 # Sem nenhuma chave aqui, o app confere só o SHA-256.
+ZWkdxDdIibMBg0w4W4Zsnj8m3JdNtwW/DXl6p0Y5oyE=
+WSaYFITpLcBT+MdnF9Z0cC/nLphXb76CNGAiJ2+ksBE=
