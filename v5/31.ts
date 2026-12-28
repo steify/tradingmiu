@@ -587,6 +587,7 @@ function avMenu(): void {
   const langName = (LANGS.find((x: any) => x[0] === (cur || LANG)) || [0, t("Automático")])[1];
   pop.innerHTML = (u ? '<div class="av-head" data-a="profile">' + comAva({ avatar: u.avatarUrl || u.photoURL || u.picture || u.avatar, name: u.displayName || u.email }, 40) + '<div class="grow"><b>' + escH(u.displayName || (me && me.handle) || "") + '</b><span class="muted">' + escH(me && me.handle ? "@" + me.handle : t("Perfil público")) + "</span></div>" + ph("caret-right") + "</div>"
       : '<div class="av-head" data-a="login">' + ph("user-circle") + '<div class="grow"><b>' + escH(t("Entrar")) + '</b><span class="muted">' + escH(t("Sincroniza com os outros aparelhos")) + "</span></div></div>") +
+    dlRow() +
     '<div class="av-sep"></div>' +
     (u ? it("community", "users", t("Comunidade"), badge(comNotes)) + it("chat", "chat-circle-dots", t("Mensagens"), badge(comUnread)) + it("notes", "bell-simple", t("Notificações e novidades"), badge(comNotes + comNewsUnread())) + '<div class="av-sep"></div>' : "") +
     (window.tmUpd && tmUpd.has() ? it("upd", "download-simple", t("Atualização disponível"), '<span class="av-upd">' + escH((tmUpd.state().next || "")) + "</span>") : "") +
@@ -600,6 +601,7 @@ function avMenu(): void {
   const out = (e: MouseEvent) => { if (!pop.contains(e.target as Node) && !(e.target as Element).closest("#hdrAv")) close(); };
   const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
   setTimeout(() => { addEventListener("mousedown", out, true); addEventListener("keydown", esc, true); }, 0);
+  dlFill(pop); const dl = pop.querySelector<HTMLElement>("a.dl-app"); if (dl) dl.onclick = () => setTimeout(close, 0);
   pop.onclick = (e) => { const b = (e.target as Element).closest("[data-a]") as HTMLElement | null; if (!b) return; const a = b.dataset.a;
     if (a === "lang"){ const items: any[] = [[t("Automático (idioma do aparelho)") + (!cur ? " ✓" : ""), () => setL("")]].concat(LANGS.map(([c, n]: any) => [n + (cur === c ? " ✓" : ""), () => setL(c)])); close(); menuAt($("hdrAv"), items); return; }
     close();

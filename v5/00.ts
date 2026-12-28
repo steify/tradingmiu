@@ -10,4 +10,6 @@ const $ = (id?) => document.getElementById(id);
 const IS_APP = !!(window.mgApi && window.mgApi.get);
 /* app de computador (Windows/macOS): o Android também tem mgApi (shim), mas sem as funções do Windows */
 const IS_WINAPP = IS_APP && !window.mgApi.android;
+/* site no navegador: sem a barra de abas do app (quem quer outro layout ao lado abre outra aba do próprio navegador) */
+document.documentElement.classList.toggle("web", !IS_APP);
 

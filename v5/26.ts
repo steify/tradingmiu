@@ -33,6 +33,14 @@
 (function(){
   const KEEP = new Set(["alModal", "askModal", "cfmModal"]);
   let pass = null;
+  /* botão que abriu cada janela: clicar nele de novo com a janela aberta só fecha (antes o clique atravessava e reabria) */
+  const from = new WeakMap<Element, Element>(), btnOf = (el: Element | null): Element | null => el && el.closest ? el.closest("button, [role=button], a, #curSym") : null;
+  const wins = () => [...document.querySelectorAll(".modal.open")];
+  window.addEventListener("click", e => {
+    const b = btnOf(e.target as Element); if (!b) return; const before = wins();
+    const note = () => wins().forEach(m => { if (!before.includes(m)) from.set(m, b); });
+    setTimeout(note, 0); setTimeout(note, 80);
+  }, true);
   const opts = (e, b) => ({bubbles:true, cancelable:true, composed:true, clientX:e.clientX, clientY:e.clientY, screenX:e.screenX, screenY:e.screenY, button:0, buttons:b,
     pointerId:e.pointerId || 1, pointerType:e.pointerType || "mouse", isPrimary:true, shiftKey:e.shiftKey, ctrlKey:e.ctrlKey, altKey:e.altKey, metaKey:e.metaKey});
   window.addEventListener("pointerdown", e => {
@@ -42,6 +50,7 @@
     e.preventDefault(); e.stopPropagation();
     m.classList.remove("open");
     if (!u || u === document.body || u === document.documentElement || u.closest(".modal.open")) return;
+    const by = from.get(m); if (by && by === btnOf(u)) return;
     pass = {u, x:e.clientX, y:e.clientY, t:Date.now()};
     u.dispatchEvent(new PointerEvent("pointerdown", opts(e, 1))); u.dispatchEvent(new MouseEvent("mousedown", opts(e, 1)));
     if (u.matches("input, textarea, select, [contenteditable]")) try { u.focus(); } catch(err) {}

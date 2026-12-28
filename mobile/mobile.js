@@ -527,7 +527,7 @@
   function renderMe(){
     const a = window.tmAuth;
     me.innerHTML = '<div class="pane-title"><b>' + t("Perfil") + "</b></div>" +
-      '<div id="updRowM"></div>' +
+      '<div id="updRowM"></div>' + dlRow() +
       '<div id="acctSumM"></div>' +
       '<div class="me-list">' +
       '<button data-a="com">' + ph("users") + "<span>" + t("Comunidade") + "</span></button>" +
@@ -540,6 +540,7 @@
       '<button data-a="about">' + ph("info") + "<span>" + t("Sobre") + "</span></button>" +
       '</div><div class="me-ver">TradingMiu ' + (window.TM_VER || "") + "</div>";
     if (a && a.fillAccount) a.fillAccount(me.querySelector("#acctSumM"));
+    dlFill(me);
     if (window.tmNews) tmNews.badge();
     if (window.tmCom) tmCom.unread();
     if (window.tmMobileUpd && window.tmUpd) window.tmMobileUpd(window.tmUpd.state());

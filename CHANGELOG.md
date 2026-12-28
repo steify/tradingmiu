@@ -6,11 +6,17 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 ## 1.0.1 — 2026
 **Português**
 - Windows e Linux (AppImage): a partir desta versão, o app só instala atualizações com a assinatura digital do TradingMiu. Se o arquivo for trocado no servidor, ele é recusado.
+- Clicar de novo no botão que abriu uma janela (Configurações, busca rápida, busca de ativos) só a fecha. Antes, ela abria outra vez.
+- Versão web: a barra de abas saiu, e escolher outro layout troca o atual no lugar.
+- Versão web: o menu do perfil destaca o download do app para o sistema da pessoa.
 - As novidades da 1.0.0 chegam junto para quem atualiza de uma versão anterior.
 - Windows: o instalador ainda não tem certificado digital, por isso o Windows pode mostrar um aviso. Clique em "Mais informações" e depois em "Executar assim mesmo".
 
 **English**
 - Windows and Linux (AppImage): from this version on, the app only installs updates that carry TradingMiu's digital signature. If the file is swapped on the server, it is refused.
+- Clicking again on the button that opened a window (Settings, quick search, symbol search) now just closes it. Before, it opened again.
+- Web version: the tab bar is gone, and choosing another layout replaces the current one in place.
+- Web version: the profile menu highlights the app download for the person's system.
 - If you are updating from an earlier version, everything new in 1.0.0 comes with it.
 - Windows: the installer has no digital certificate yet, so Windows may show a warning. Click "More info", then "Run anyway".
 

@@ -998,6 +998,7 @@ input[type=checkbox]{width:17px;height:17px;flex-shrink:0;margin:0 2px}
 
 /* barra de título com abas (no app a janela não tem moldura do sistema) */
 #titlebar{height:34px;display:flex;align-items:stretch;gap:0;background:#151924;padding:0 8px;-webkit-app-region:drag;user-select:none;flex-shrink:0;position:relative;z-index:41}
+html.web #titlebar{display:none}
 body.app-win #titlebar{padding-right:146px} body.app-mac #titlebar{padding-left:80px}
 #titlebar .brand{align-self:stretch;display:flex;align-items:center;background:#000;margin:0 0 0 -8px;padding:0 18px 0 10px}
 body.app-mac #titlebar .brand{margin-left:-80px;padding-left:80px}
@@ -1298,6 +1299,7 @@ body.com-open #app>header{visibility:hidden}
 #mNav [data-s="me"]{position:relative}#mNav .upd-dot{top:6px;right:calc(50% - 18px)}
 .upd-row{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 10px;padding:12px 14px;border-radius:10px;background:#0f3b3a;border:1px solid rgba(34,195,201,.45);color:#d1d4dc;text-align:left}
 .upd-row>.ph{width:26px;height:26px;color:#22c3c9;flex:none}.upd-row span{flex:1;display:flex;flex-direction:column;gap:2px}.upd-row b{color:#fff}.upd-row small{color:#9fd8da}.upd-row em{font-style:normal;color:#22c3c9;font-weight:700}
+a.upd-row{box-sizing:border-box;text-decoration:none}a.upd-row:hover{background:#144b4a}.av-pop a.upd-row{margin:2px 0 6px;padding:10px 12px}.av-pop a.upd-row .ph{width:24px;height:24px}
 .upd-head{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.upd-head b{font-size:17px;color:#fff}.upd-head .muted{font-size:12.5px}
 .upd-notes{max-height:300px;overflow:auto;border:1px solid #2a2e39;border-radius:8px;padding:4px 12px;font-size:13px;line-height:1.5;margin:8px 0}.upd-notes ul{padding-left:18px;margin:6px 0}
 .upd-prog{height:6px;border-radius:3px;background:#2a2e39;overflow:hidden;margin:10px 0}.upd-prog i{display:block;height:100%;background:#22c3c9;transition:width .3s}
