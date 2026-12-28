@@ -142,18 +142,11 @@
   /* F11: tela cheia */
   window.addEventListener('keydown', function (e) { if (e.key === 'F11') { e.preventDefault(); inv('win_ctl', { action: 'full' }); } }, true);
 
-  /* barra de título: arrasto (respeita -webkit-app-region: no-drag das abas e botões) e botões da janela */
-  var noDrag = function (el, bar) {
-    for (; el && el !== bar.parentNode; el = el.parentNode) {
-      if (el.nodeType !== 1) continue;
-      if (el.id === 'tmWinCtl') return true;
-      var r = getComputedStyle(el).getPropertyValue('-webkit-app-region') || getComputedStyle(el).getPropertyValue('app-region');
-      if (r === 'no-drag') return true;
-      if (r === 'drag') return false;
-      if (/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(el.tagName)) return true;
-    }
-    return true;
-  };
+  /* barra de título: arrasto (menos nas abas e nos botões) e botões da janela.
+     Por seletor, e não lendo -webkit-app-region: o WebKit (Linux e macOS) descarta essa propriedade, só o Chromium a conhece.
+     Algo novo e clicável na barra que não seja botão precisa entrar aqui. */
+  var NO_DRAG = '.tab,#tmMore,#tmWinCtl,button,input,select,textarea,a';
+  var noDrag = function (el) { return !el || !el.closest || !!el.closest(NO_DRAG); };
   var ICONS = {
     min: '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>',
     max: '<svg width="10" height="10" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg>',
@@ -182,11 +175,25 @@
       window.addEventListener('resize', function () { inv('win_ctl', { action: 'state' }).then(paint, function () {}); });
       inv('win_ctl', { action: 'state' }).then(paint, function () {});
     }
+    var linux = /Linux/i.test(navigator.platform || ''), from = null;
+    var startDrag = function () { inv('plugin:window|start_dragging', { label: label }).catch(function () {}); };
     bar.addEventListener('mousedown', function (e) {
-      if (e.button !== 0 || noDrag(e.target, bar)) return;
+      if (e.button !== 0 || noDrag(e.target)) return;
       if (e.detail === 2) { inv('win_ctl', { action: 'max' }); return; }
-      inv('plugin:window|start_dragging', { label: label }).catch(function () {});
+      if (!linux) { startDrag(); return; }
+      from = { x: e.screenX, y: e.screenY };
     });
+    /* Linux: ao começar o arrasto, o gerenciador de janelas fica com o mouse e o segundo clique do duplo clique não chega à página;
+       por isso ele só começa quando o ponteiro anda */
+    if (linux) {
+      window.addEventListener('mousemove', function (e) {
+        if (!from) return;
+        if (!(e.buttons & 1)) { from = null; return; }
+        if (Math.abs(e.screenX - from.x) + Math.abs(e.screenY - from.y) < 4) return;
+        from = null; startDrag();
+      }, true);
+      window.addEventListener('mouseup', function () { from = null; }, true);
+    }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
 })();
