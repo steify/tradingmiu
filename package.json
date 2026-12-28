@@ -1,7 +1,7 @@
 {
   "name": "tradingmiu",
   "productName": "TradingMiu",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TradingMiu — painel de múltiplos gráficos com TradingView Lightweight Charts e dados públicos",
   "author": "Miu",
   "private": true,
