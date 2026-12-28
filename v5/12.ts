@@ -245,6 +245,28 @@ function donQR(label: string, value: string, pix = false): void {
   body.querySelectorAll("[data-c]").forEach((b?) => b.onclick = () => donCopy(b.dataset.c));
   body.querySelectorAll(".ab-click").forEach((b?) => b.onclick = () => donCopy(b.dataset.addr));
 }
+/* ---------- versão web: baixar o app para o sistema da pessoa (menu da conta; no celular, tela Perfil) ---------- */
+const DL_LATEST = "https://github.com/steify/tradingmiu/releases/latest";
+/** [plataforma na API, nome]; null = sistema sem app publicado (iPhone, iPad, Chromebook…) */
+function dlPlat(): [string, string] | null {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return ["android", "Android"];
+  if (/iPhone|iPad|iPod|CrOS/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return null;   /* o iPad se apresenta como Mac */
+  return /Windows/i.test(ua) ? ["windows", "Windows"] : /Macintosh/i.test(ua) ? ["macos", "macOS"] : /Linux/i.test(ua) ? ["linux", "Linux"] : null;
+}
+function dlRow(): string {
+  const p = IS_APP ? null : dlPlat(); if (!p) return "";
+  return '<a class="upd-row dl-app" target="_blank" rel="noopener" href="' + DL_LATEST + '">' + ph("download-simple") + "<span><b>" + escH(t("Baixar o app para {0}", p[1])) + "</b><small>" + escH(t("Versão mais recente")) + "</small></span></a>";
+}
+/** o servidor só vale se já tiver esta versão ou mais nova; senão o link continua na página de versões do GitHub */
+const verGte = (a: string, b: string): boolean => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return true; };
+let dlItems: Promise<any[]> | null = null;
+function dlFill(root: ParentNode): void {
+  const a = root.querySelector<HTMLAnchorElement>("a.dl-app"), p = dlPlat(); if (!a || !p) return;
+  if (!dlItems) dlItems = fetch(((window.tmAuth && tmAuth.api) || (location.origin === "https://tradingmiu.steify.com" ? "/api" : "https://tradingmiu.steify.com/api")) + "/app/downloads").then((r) => r.json()).then((j) => (j && j.items) || []).catch(() => { dlItems = null; return []; });
+  dlItems.then((l) => { const it = l.find((x) => x.platform === p[0]); if (!it || !it.url || !verGte(String(it.version || ""), window.TM_VER || "")) return;
+    a.href = it.url; a.querySelector("small")!.textContent = t("Versão {0}", it.version); });
+}
 /* 0.46.4: "Sobre" também abre como painel lateral pelo botão da barra direita */
 function renderAbout(pn?){
       const L = ABOUT_LINKS, lnk = (u?, txt?) => '<a href="' + escH(u) + '" target="_blank" rel="noopener">' + escH(txt) + '</a>';

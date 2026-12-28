@@ -13,9 +13,9 @@ const SHORTCUTS: [string, [string, string][]][] = [
     [t("Inverter escala"), "Alt + I"], [t("Escala logarítmica"), "Alt + L"], [t("Escala percentual"), "Alt + P"],
     [t("Desfazer / refazer"), "Ctrl + Z / Ctrl + Y"], [t("Criar alerta"), "Alt + A"],
     [t("Baixar / copiar imagem do gráfico"), "Ctrl + Alt + S / Ctrl + Shift + S"]]],
-  [t("Grade e abas"), [
+  [IS_APP ? t("Grade e abas") : t("Grade"), [
     [t("Próximo / anterior gráfico da grade"), "Tab / Shift + Tab"], [t("Maximizar / restaurar o gráfico"), "Alt + Enter"],
-    [t("Nova aba (layout)"), "Ctrl + T"], [t("Próxima / anterior aba"), "Ctrl + Tab / Ctrl + Shift + Tab"], [t("Recarregar"), "F5"]]],
+    ...(IS_APP ? [[t("Nova aba (layout)"), "Ctrl + T"], [t("Próxima / anterior aba"), "Ctrl + Tab / Ctrl + Shift + Tab"]] as [string, string][] : []), [t("Recarregar"), "F5"]]],
   [t("Desenhos"), [
     [t("Linha de tendência"), "Alt + T"], [t("Linha horizontal"), "Alt + H"], [t("Raio horizontal"), "Alt + J"], [t("Linha vertical"), "Alt + V"],
     [t("Linha de cruzamento"), "Alt + C"], [t("Retração de Fibonacci"), "Alt + F"], [t("Retângulo"), "Alt + Shift + R"],
