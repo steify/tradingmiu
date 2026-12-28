@@ -27,7 +27,7 @@ const VER = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).ve
    {{chk:atributo|title|Texto}} e {{btn:id|ícone|Texto}} */
 let out = v('head.html').replace('/*@@DS@@*/', () => v('ds.css')).replace(/\{\{chk:([^|}]*)\|([^|}]*)\|([^}]*)\}\}/g, (_, at, ti, l) => '<label class="u-chk"' + (ti ? ' ' + ti : '') + '><input type="checkbox" ' + at + '><span>' + l + '</span></label>')
   .replace(/\{\{btn:([^|}]*)\|([^|}]*)\|([^}]*)\}\}/g, (_, id, ic, l) => '<button type="button" class="u-btn k-plain sm" id="' + id + '">' + (ic ? '{{ph:' + ic + '}}' : '') + '<span>' + l + '</span></button>').replace(/\{\{ph:([a-z0-9-]+)\}\}/g, (_, n) => { if (!phMap[n]) throw new Error('ícone ausente: ' + n); return phMarkup(phMap[n]); })
-  .replace(/<body>\r?\n/, () => '<body>\n<script>window.TM_VER = ' + JSON.stringify(VER) + ';' + v('account-guard.js') + '\n' + part('auth') + '</script>\n') + fs.readFileSync(path.join(d, 'shared/exchanges.js'), 'utf8') + parts.map(part).join('') + v('tail.html');
+  .replace(/<body>\r?\n/, () => '<body>\n<script>window.TM_VER = ' + JSON.stringify(VER) + ';' + v('analytics.js') + v('account-guard.js') + '\n' + part('auth') + '</script>\n') + fs.readFileSync(path.join(d, 'shared/exchanges.js'), 'utf8') + parts.map(part).join('') + v('tail.html');
 if (!out.includes('window.TM_VER = ')) throw new Error('build: login/versão não entraram no index.html (quebra de linha?)');
 out = out.replace('/*@@TOAST@@*/', () => (toastBundle + ';' + qrBundle).replace(/<\/script/gi, '<\\/script'));
 if (!out.includes('tmAuth') || !out.includes('tmAcct')) throw new Error('script de conta ausente');
