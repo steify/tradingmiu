@@ -7,9 +7,14 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      # desmarcado (padrão) = só compila e guarda os arquivos nos Artifacts: não cria release nem mexe no servidor ou no Google Play
+      # desmarcado (padrão) = só compila e guarda os arquivos nos Artifacts
       publicar:
-        description: "PUBLICAR para os usuários (release, servidor e Google Play). Desmarcado: só testa a compilação"
+        description: "Publicar a release no GitHub. Desmarcado: só testa a compilação"
+        type: boolean
+        default: false
+      # entrega a versão aos apps instalados: use só com a API do servidor já na mesma versão
+      servidor:
+        description: "Com 'publicar': enviar também ao servidor (atualização dos apps instalados) e ao Google Play"
         type: boolean
         default: false
       # Google Play: AAB da variante play, só gerado e guardado nos Artifacts quando marcado (não publica nada)
@@ -94,7 +99,7 @@ jobs:
           # notas da versão = seção dela no CHANGELOG.md
           awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Versão $V" > notes.md
-          if gh release view "v$V" >/dev/null 2>&1; then gh release edit "v$V" --notes-file notes.md; else gh release create "v$V" --title "TradingMiu $V" --notes-file notes.md --target "$GITHUB_SHA"; fi
+          if gh release view "v$V" >/dev/null 2>&1; then gh release edit "v$V" --notes-file notes.md; else gh release create "v$V" --draft --title "TradingMiu $V" --notes-file notes.md --target "$GITHUB_SHA"; fi
           [ "$PUBLICAR" = true ] || { echo "só teste: não anexei à release"; exit 0; }
           gh release upload "v$V" "$APK" --clobber
       - name: Notas (servidor)
@@ -106,7 +111,7 @@ jobs:
           cat notes.md >> "$GITHUB_ENV"
           echo "EOF" >> "$GITHUB_ENV"
       - name: Publicar instaladores no servidor
-        if: github.event_name == 'push' || inputs.publicar
+        if: inputs.publicar && inputs.servidor
         env:
           TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
           TRADINGMIU_ADMIN_EMAIL: ${{ secrets.TRADINGMIU_ADMIN_EMAIL }}
@@ -141,6 +146,12 @@ jobs:
       - run: npm i -g @tauri-apps/cli@^2
       - working-directory: desktop-rs
         run: tauri build
+      - name: Conferir a assinatura do instalador (Authenticode)
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem desktop-rs/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $s = Get-AuthenticodeSignature $f; "ASSINADO=$($s.Status -eq 'Valid')".ToLower().Replace('assinado','ASSINADO') | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          if ($s.Status -eq 'Valid') { "::notice::Instalador assinado por $($s.SignerCertificate.Subject)" } else { "::warning::Instalador do Windows sem assinatura válida ($($s.Status)): fica fora da release" }
       - name: Anexar à release
         shell: bash
         env:
@@ -148,13 +159,14 @@ jobs:
         run: |
           F="TradingMiu-Setup-$V.exe"; echo "F=$F" >> $GITHUB_ENV
           cp desktop-rs/src-tauri/target/release/bundle/nsis/*.exe "$F"; ls -la "$F"
+          [ "$ASSINADO" = true ] || { echo "sem assinatura válida: não anexei à release"; exit 0; }
           [ "$PUBLICAR" = true ] || { echo "só teste: não anexei à release"; exit 0; }
           gh release upload "v$V" "$F" --clobber
       - uses: actions/upload-artifact@v4
         with: { name: TradingMiu-windows, path: "${{ env.F }}", if-no-files-found: error }
   # separado de propósito: a chave que assina as atualizações (TM_UPDATE_KEY) só existe aqui, onde não roda npm, cargo nem ação de terceiros
   win-publicar:
-    if: github.event_name == 'push' || inputs.publicar
+    if: inputs.publicar && inputs.servidor
     needs: win
     runs-on: ubuntu-latest
     permissions: { contents: read }
@@ -211,7 +223,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: TradingMiu-macos, path: "${{ env.F }}", if-no-files-found: error }
       - name: Publicar no servidor (download e atualização)
-        if: github.event_name == 'push' || inputs.publicar
+        if: inputs.publicar && inputs.servidor
         shell: bash
         env:
           TRADINGMIU_API_URL: ${{ vars.TRADINGMIU_API_URL }}
@@ -261,7 +273,7 @@ jobs:
         with: { name: TradingMiu-linux, path: "TradingMiu-*-linux.*", if-no-files-found: error }
   # separado pelo mesmo motivo do win-publicar
   linux-publicar:
-    if: github.event_name == 'push' || inputs.publicar
+    if: inputs.publicar && inputs.servidor
     needs: linux
     runs-on: ubuntu-latest
     permissions: { contents: read }
@@ -315,6 +327,25 @@ jobs:
           V=$(node -p "require('./package.json').version")
           [ "$PUBLICAR" = true ] || { echo "só teste: não anexei à release"; exit 0; }
           gh release upload "v$V" "TradingMiu-$V-ios.ipa" --clobber
+  # a release fica em rascunho até todas as plataformas terminarem: ninguém baixa uma versão pela metade
+  lancar:
+    needs: [apk, win, mac, linux, ios]
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'push' || inputs.publicar) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tornar a release pública
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release view "v$V" --json assets --jq '.assets[].name' | tee nomes.txt
+          if ! grep -q "Setup-.*exe" nomes.txt; then
+            gh release view "v$V" --json body --jq .body > notes.md
+            grep -q "coming soon" notes.md || printf '\n**Windows:** instalador em breve nesta página. / installer coming soon on this page.\n' >> notes.md
+            gh release edit "v$V" --notes-file notes.md
+          fi
+          gh release edit "v$V" --draft=false --latest
   # Google Play: AAB (bundlePlayRelease) da variante play, sem REQUEST_INSTALL_PACKAGES nem atualização própria.
   # Só em execução manual com "play_aab" marcado; fica nos Artifacts, não vai para a release nem para o servidor.
   # Assinado com a chave de upload exclusiva do Play App Signing (secrets do repositório).
@@ -385,7 +416,7 @@ jobs:
             fs.writeFileSync("whatsnew/whatsnew-en-US", "Version "+v+": improvements and fixes. Full notes: github.com/steify/tradingmiu/releases");'
           cat whatsnew/whatsnew-pt-BR; echo "go=1" >> $GITHUB_OUTPUT
       - name: Publicar no Google Play
-        if: steps.notes.outputs.go == '1' && (github.event_name == 'push' || inputs.publicar)
+        if: steps.notes.outputs.go == '1' && inputs.publicar && inputs.servidor
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
