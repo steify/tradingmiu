@@ -87,6 +87,14 @@ jobs:
           "$T/aapt2" dump badging "$APK" | grep -E "^package|^application-label:" || true
           grep -qi "SHA-256 digest: $CERT" certs.txt || { echo "::error::Assinatura diferente da oficial: este APK não atualizaria os apps instalados"; exit 1; }
           echo "::notice::Assinatura do APK igual à oficial"
+      - name: Conferir que o APK direto tem o Android Auto
+        run: |
+          set -euo pipefail
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > manifest.txt
+          for x in com.google.android.gms.car.application androidx.car.app.CarAppService CarIconProvider QuotesMediaService; do
+            grep -q "$x" manifest.txt || { echo "::error::Android Auto incompleto no APK direto: falta $x"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with: { name: TradingMiu-android, path: "${{ env.APK }}" }
       # publica o APK numa "release" do próprio repositório
@@ -339,7 +347,7 @@ jobs:
         run: |
           V=$(node -p "require('./package.json').version")
           gh release edit "v$V" --draft=false --latest
-  # Google Play: AAB (bundlePlayRelease) da variante play, sem REQUEST_INSTALL_PACKAGES nem atualização própria.
+  # Google Play: AAB (bundlePlayRelease) da variante play, sem REQUEST_INSTALL_PACKAGES, atualização própria nem Android Auto.
   # Só em execução manual com "play_aab" marcado; fica nos Artifacts, não vai para a release nem para o servidor.
   # Assinado com a chave de upload exclusiva do Play App Signing (secrets do repositório).
   play-aab:
@@ -390,6 +398,20 @@ jobs:
           jarsigner -verify "$AAB"
           keytool -printcert -jarfile "$AAB" | grep -E "Owner:|SHA256:" || true
           echo "AAB=$AAB" >> $GITHUB_ENV
+      # o Google Play recusou o app por causa da categoria do Android Auto: o pacote da loja não pode levar nada do carro
+      - name: Conferir que o AAB não tem Android Auto
+        run: |
+          set -euo pipefail
+          rm -rf aab && mkdir aab && unzip -q "$AAB" -d aab
+          grep -aq "com.miu.tradingmiu.MainActivity" aab/base/manifest/AndroidManifest.xml   # garante que o texto do manifesto é legível
+          if grep -aoE "androidx\.car\.app[A-Za-z.]*|gms\.car\.application|MediaBrowserService|CarIconProvider" aab/base/manifest/AndroidManifest.xml; then
+            echo "::error::O manifesto do AAB ainda tem Android Auto"; exit 1
+          fi
+          if grep -alE "androidx/car/app/|com/miu/tradingmiu/(CarService|QuotesScreen|QuotesMediaService)" aab/base/dex/*.dex; then
+            echo "::error::O código do AAB ainda tem Android Auto"; exit 1
+          fi
+          test ! -e aab/base/res/xml/automotive_app_desc.xml
+          echo "::notice::AAB do Google Play sem Android Auto"
       - uses: actions/upload-artifact@v4
         with: { name: TradingMiu-play-aab, path: "${{ env.AAB }}" }
       # 0.54.5: publica no Google Play junto com o GitHub, quando a conta de serviço estiver nos segredos
