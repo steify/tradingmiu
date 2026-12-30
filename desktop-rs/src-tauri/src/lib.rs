@@ -7,9 +7,11 @@ mod legacy;
 mod mcp;
 mod net;
 mod oauth;
+mod place;
 mod update;
 mod vault;
 
+use place::{Bounds, Mon, Place};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -25,13 +27,11 @@ const SHIM: &str = include_str!("../shim.js");
 
 /* ---------------- estado ---------------- */
 #[derive(Clone, Default, Serialize, Deserialize)]
-struct Bounds { x: f64, y: f64, width: f64, height: f64 }
-#[derive(Clone, Default, Serialize, Deserialize)]
-struct SessWin { tabs: Vec<String>, active: String, #[serde(default)] side: String, bounds: Option<Bounds>, #[serde(default)] max: bool }
+struct SessWin { tabs: Vec<String>, active: String, #[serde(default)] side: String, #[serde(default, skip_serializing)] bounds: Option<Bounds>, #[serde(default)] place: Option<Place>, #[serde(default)] max: bool }
 #[derive(Default, Serialize, Deserialize)]
 struct Session { windows: Vec<SessWin> }
 #[derive(Clone, Default)]
-struct WinSt { tabs: Vec<String>, active: String, side: String, bounds: Option<Bounds> }
+struct WinSt { tabs: Vec<String>, active: String, side: String, place: Option<Place>, max: bool }
 
 struct Shared {
     order: Mutex<Vec<String>>,                 // janelas na ordem em que abriram (a 1ª é a "líder" dos alertas)
@@ -92,7 +92,7 @@ fn write_session(app: &tauri::AppHandle) {
         let w = app.get_webview_window(l)?;
         let st = wins.get(l)?;
         if st.tabs.is_empty() { return None; }
-        Some(SessWin { tabs: st.tabs.clone(), active: st.active.clone(), side: st.side.clone(), bounds: st.bounds.clone(), max: w.is_maximized().unwrap_or(false) })
+        Some(SessWin { tabs: st.tabs.clone(), active: st.active.clone(), side: st.side.clone(), bounds: None, place: st.place.clone(), max: if is_min(&w.as_ref().window()) { st.max } else { w.is_maximized().unwrap_or(false) } })
     }).collect();
     if list.is_empty() { return; }   // nunca grava uma sessão vazia
     write_file(data_dir(app).join("session.json"), &Session { windows: list });
@@ -106,12 +106,40 @@ fn save_session(app: &tauri::AppHandle) {
         if sh().save_gen.load(Ordering::SeqCst) == g { write_session(&app); }
     });
 }
-fn track_bounds(w: &tauri::Window) {
-    if w.is_maximized().unwrap_or(false) || w.is_minimized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) { return; }
+// Windows: pergunta direto ao sistema. O aviso de "moveu" chega antes de o Tauri saber que a janela maximizou ou minimizou,
+// e a posição da janela maximizada (8 px fora da tela) ou minimizada (-32000) era gravada como se fosse a normal
+#[cfg(windows)]
+fn is_max(w: &tauri::Window) -> bool { w.hwnd().map(|h| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsZoomed(h.0 as _) != 0 }).unwrap_or(false) }
+#[cfg(windows)]
+fn is_min(w: &tauri::Window) -> bool { w.hwnd().map(|h| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsIconic(h.0 as _) != 0 }).unwrap_or(false) }
+#[cfg(not(windows))]
+fn is_max(w: &tauri::Window) -> bool { w.is_maximized().unwrap_or(false) }
+#[cfg(not(windows))]
+fn is_min(w: &tauri::Window) -> bool { w.is_minimized().unwrap_or(false) }
+
+/// guarda onde a janela está; maximizada ou em tela cheia, muda só o monitor (a posição normal continua a de antes)
+fn track_place(w: &tauri::Window) {
+    if is_min(w) { return; }
+    let (full, max) = (w.is_fullscreen().unwrap_or(false), is_max(w));
+    let Some(mon) = w.current_monitor().ok().flatten().map(|m| Mon::from(&m)) else { return };
     let (Ok(p), Ok(s), Ok(f)) = (w.outer_position(), w.inner_size(), w.scale_factor()) else { return };
+    let now = Place { x: p.x as f64, y: p.y as f64, width: s.width as f64 / f, height: s.height as f64 / f, mon: mon.clone() };
     if let Some(st) = sh().win.lock().unwrap().get_mut(w.label()) {
-        st.bounds = Some(Bounds { x: p.x as f64 / f, y: p.y as f64 / f, width: s.width as f64 / f, height: s.height as f64 / f });
+        if !full { st.max = max; }
+        match &mut st.place {
+            Some(pl) if max || full => pl.mon = mon,
+            // nova e já maximizada: ainda não tem posição normal; usa o tamanho padrão no monitor dela
+            None if max || full => st.place = Some(Place { x: mon.x, y: mon.y, width: 1600.0, height: 900.0, mon }),
+            pl => *pl = Some(now),
+        }
     }
+}
+/// monitores ligados agora, com o principal em primeiro
+fn monitors(app: &tauri::AppHandle) -> Vec<Mon> {
+    let main = app.primary_monitor().ok().flatten().map(|m| Mon::from(&m));
+    let mut v: Vec<Mon> = app.available_monitors().unwrap_or_default().iter().map(Mon::from).collect();
+    v.sort_by_key(|m| Some(m) != main.as_ref());
+    v
 }
 
 /* ---------------- janelas ---------------- */
@@ -150,9 +178,9 @@ fn free_name(dir: &std::path::Path, name: &str) -> PathBuf {
 }
 
 fn create_window(app: &tauri::AppHandle, hash: &str, bounds: Option<Bounds>, max: bool) -> Option<WebviewWindow> {
-    create_page(app, "index.html", hash, bounds, max)
+    create_page(app, "index.html", hash, bounds, None, max)
 }
-fn create_page(app: &tauri::AppHandle, page: &str, hash: &str, bounds: Option<Bounds>, max: bool) -> Option<WebviewWindow> {
+fn create_page(app: &tauri::AppHandle, page: &str, hash: &str, bounds: Option<Bounds>, place: Option<Place>, max: bool) -> Option<WebviewWindow> {
     let label = format!("w{}", WIN_SEQ.fetch_add(1, Ordering::SeqCst) + 1);
     let set_hash = if hash.is_empty() { String::new() } else {
         format!("if(!location.hash)history.replaceState(null,'',location.pathname+location.search+'#'+{});", serde_json::to_string(hash).unwrap())
@@ -191,9 +219,22 @@ fn create_page(app: &tauri::AppHandle, page: &str, hash: &str, bounds: Option<Bo
     if let Some(bd) = &bounds {
         if bd.width >= 200.0 && bd.height >= 150.0 { b = b.inner_size(bd.width, bd.height).position(bd.x, bd.y); }
     }
+    let place = place.filter(|p| p.width >= 200.0 && p.height >= 150.0);
+    if let Some(p) = &place {
+        b = b.inner_size(p.width, p.height).position(p.x / p.mon.scale, p.y / p.mon.scale);
+        // Windows: nasce escondida e só aparece já no monitor certo (abaixo)
+        if cfg!(windows) { b = b.visible(false); }
+    }
     let w = b.build().ok()?;
     sh().order.lock().unwrap().push(label.clone());
-    sh().win.lock().unwrap().insert(label.clone(), WinSt { bounds, ..Default::default() });
+    sh().win.lock().unwrap().insert(label.clone(), WinSt { place: place.clone(), max, ..Default::default() });
+    // Windows: a posição lógica do construtor pode cair em outro monitor quando as escalas são diferentes; aqui vai em pixels
+    #[cfg(windows)]
+    if let Some(p) = &place {
+        let _ = w.set_position(tauri::PhysicalPosition::new(p.x.round() as i32, p.y.round() as i32));
+        let _ = w.set_size(tauri::PhysicalSize::new((p.width * p.mon.scale).round() as u32, (p.height * p.mon.scale).round() as u32));
+        let _ = w.show();
+    }
     if max { let _ = w.maximize(); }
     Some(w)
 }
@@ -488,11 +529,13 @@ pub(crate) fn open_session(app: &tauri::AppHandle) {
     if saved.is_empty() {
         create_window(app, "", None, true);
     } else {
+        let mons = monitors(app);
         for w in saved {
             let first = if w.active.is_empty() { w.tabs[0].clone() } else { w.active.clone() };
             let mut hash = format!("perfil={}&abas={}", enc(&first), w.tabs.iter().map(|t| enc(t)).collect::<Vec<_>>().join("|"));
             if !w.side.is_empty() { hash.push_str(&format!("&lado={}", w.side)); }
-            create_window(app, &hash, w.bounds, w.max);
+            let place = w.place.or_else(|| Place::from_old(w.bounds.as_ref()?, &mons)).and_then(|p| p.fit(&mons, w.max));
+            create_page(app, "index.html", &hash, None, place, w.max);
         }
     }
 }
@@ -523,7 +566,7 @@ pub fn run() {
             let app = w.app_handle();
             match ev {
                 WindowEvent::CloseRequested { api, .. } => on_close_requested(app, w.label(), api),
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) => { track_bounds(w); save_session(app); }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => { track_place(w); save_session(app); }
                 WindowEvent::Destroyed => {
                     let label = w.label().to_string();
                     sh().order.lock().unwrap().retain(|l| *l != label);
@@ -552,7 +595,7 @@ pub fn run() {
             }
             update::start(&h);
             // vindo do app antigo: a página migra.html grava os dados antes de o app abrir
-            if import { create_page(&h, "migra.html", "", None, true); } else { open_session(&h); }
+            if import { create_page(&h, "migra.html", "", None, None, true); } else { open_session(&h); }
             Ok(())
         })
         .build(tauri::generate_context!())
