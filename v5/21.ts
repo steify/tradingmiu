@@ -105,42 +105,80 @@ function escH(s?){ return String(s).replace(/[&<>"']/g, (c?) => ({"&":"&amp;", "
 function menuAt(b?, items?){ if (reopenSame(b)){ popClosed.el = null; return; } const r = b.getBoundingClientRect(); menu(r.left, r.bottom + 4, items); }
 
 /* ===== captura do gráfico (câmera): baixar imagem ou copiar para a área de transferência ===== */
-function chartShot(pane?){
-  pane = pane || panes[P.selected]; if (!pane || !pane.chart || !pane.bars.length) return null;
+const SHOT_FAM = "-apple-system,Segoe UI,Roboto,sans-serif";
+/* pixels do gráfico: inclui desenhos, rótulos e etiquetas (camada de cima), sem a mira */
+function shotSrc(pane?){
   const cy0 = pane._crossY; pane._crossY = null;   // sem o rótulo da mira na imagem
-  let src; try { src = pane.chart.takeScreenshot(true, false); } catch(e) { src = pane.chart.takeScreenshot(); }
-  pane._crossY = cy0;   // inclui desenhos, rótulos e etiquetas (camada de cima), sem a mira
-  const f = src.width / Math.max(1, pane.body.clientWidth), lk = lookOf(pane.i), inf = symInfo(pane.slot.symbol), b = pane.bars[pane.bars.length - 1], d = pane.dec || 2;
-  const tmp = document.createElement("canvas").getContext("2d"), fam = "-apple-system,Segoe UI,Roboto,sans-serif";
-  const up = b.close >= b.open, cU = up ? lk.up : lk.down, prev = pane.bars[pane.bars.length - 2], ch = prev ? b.close - prev.close : 0, pc = prev && prev.close ? ch / prev.close * 100 : 0;
-  /* cabeçalho como no TradingView: linha de crédito/data e, abaixo, ativo + OHLC + variação, quebrando linha quando não cabe */
-  const pad = 10 * f, W = src.width, LH = 20 * f;
-  const items: any[] = [{t:inf.name + (inf.kind === "P" ? " (P)" : "") + " · " + ivLabel(pane.slot.interval) + (inf.ex ? " · " + inf.ex : ""), c:"#e0e3eb", b:true}];
-  [["Abr", b.open], ["Máx.", b.high], ["Mín.", b.low], ["Fch", b.close]].forEach(([l, v]) => items.push({l:t(l), t:fmt(v, d), c:cU}));
-  items.push({t:(ch >= 0 ? "+" : "") + fmt(ch, d) + " (" + (ch >= 0 ? "+" : "") + fmt(pc, 2) + "%)", c:cU});
-  const fontOf = (it?) => (it.b ? "600 " + Math.round(14 * f) : Math.round(12.5 * f)) + "px " + fam;
-  const widthOf = (it?) => { tmp.font = fontOf(it); let w = tmp.measureText(it.t).width; if (it.l){ tmp.font = Math.round(12.5 * f) + "px " + fam; w += tmp.measureText(it.l).width + 3 * f; } return w; };
+  try { try { return pane.chart.takeScreenshot(true, false); } catch(e) { return pane.chart.takeScreenshot(); } }
+  finally { pane._crossY = cy0; }
+}
+/* textos do cabeçalho (ativo + OHLC + variação), quebrados em linhas que cabem em W; f = pixels da imagem por pixel da tela */
+function shotHead(pane?, f?, W?, pad?){
+  const lk = lookOf(pane.i), inf = symInfo(pane.slot.symbol), d = pane.dec || 2, b = pane.bars[pane.bars.length - 1];
+  const items: any[] = [{t:inf.name + (inf.kind === "P" ? " (P)" : "") + " · " + ivLabel(pane.slot.interval) + (inf.ex ? " · " + inf.ex : ""), c:pane.cell.classList.contains("lightbg") ? "#131722" : "#e0e3eb", b:true}];
+  if (b){
+    const cU = b.close >= b.open ? lk.up : lk.down, prev = pane.bars[pane.bars.length - 2], ch = prev ? b.close - prev.close : 0, pc = prev && prev.close ? ch / prev.close * 100 : 0;
+    [["Abr", b.open], ["Máx.", b.high], ["Mín.", b.low], ["Fch", b.close]].forEach(([l, v]) => items.push({l:t(l), t:fmt(v, d), c:cU}));
+    items.push({t:(ch >= 0 ? "+" : "") + fmt(ch, d) + " (" + (ch >= 0 ? "+" : "") + fmt(pc, 2) + "%)", c:cU});
+  }
+  const tmp = document.createElement("canvas").getContext("2d");
+  const widthOf = (it?) => { tmp.font = shotFont(it, f); let w = tmp.measureText(it.t).width; if (it.l){ tmp.font = shotFont({}, f); w += tmp.measureText(it.l).width + 3 * f; } return w; };
   const rows = [[]]; let x = pad;
   items.forEach((it?) => { const w = widthOf(it); if (x + w > W - pad && rows[rows.length - 1].length){ rows.push([]); x = pad; } rows[rows.length - 1].push({...it, x, w}); x += w + 10 * f; });
-  const top = 22 * f, H = Math.round(top + rows.length * LH + 6 * f);
-  const c = document.createElement("canvas"); c.width = W; c.height = src.height + H;
-  const g = c.getContext("2d"); g.fillStyle = lk.bg || "#151924"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, H);
+  return rows;
+}
+const shotFont = (it?, f?) => (it.b ? "600 " + Math.round(14 * f) : Math.round(12.5 * f)) + "px " + SHOT_FAM;
+/* escreve o cabeçalho em (x0, y0); halo = cor do contorno, para o texto que fica por cima das velas */
+function shotHeadDraw(g?, rows?, f?, LH?, x0?, y0?, halo?){
+  const put = (s?, x?, y?) => { if (halo){ g.strokeStyle = halo; g.lineWidth = 4 * f; g.lineJoin = "round"; g.strokeText(s, x, y); } g.fillText(s, x, y); };
   g.textBaseline = "middle";
-  g.font = Math.round(11.5 * f) + "px " + fam; g.fillStyle = "#787b86";
+  rows.forEach((r?, k?) => r.forEach((it?) => { const y = y0 + k * LH + LH / 2; let x = x0 + it.x;
+    if (it.l){ g.font = shotFont({}, f); g.fillStyle = "#868993"; put(it.l, x, y); x += g.measureText(it.l).width + 3 * f; }
+    g.font = shotFont(it, f); g.fillStyle = it.c; put(it.t, x, y); }));
+}
+function shotCredit(g?, f?, pad?, top?){
+  g.textBaseline = "middle"; g.font = Math.round(11.5 * f) + "px " + SHOT_FAM; g.fillStyle = "#787b86";
   g.fillText("TradingMiu · " + new Date().toLocaleString(LOCALE, {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}), pad, top / 2 + 3 * f);
-  rows.forEach((r?, k?) => r.forEach((it?) => { const y = top + k * LH + LH / 2; let x = it.x;
-    if (it.l){ g.font = Math.round(12.5 * f) + "px " + fam; g.fillStyle = "#868993"; g.fillText(it.l, x, y); x += g.measureText(it.l).width + 3 * f; }
-    g.font = fontOf(it); g.fillStyle = it.c; g.fillText(it.t, x, y); }));
+}
+function chartShot(pane?){
+  pane = pane || panes[P.selected]; if (!pane || !pane.chart || !pane.bars.length) return null;
+  const src = shotSrc(pane), f = src.width / Math.max(1, pane.body.clientWidth);
+  /* cabeçalho como no TradingView: linha de crédito/data e, abaixo, ativo + OHLC + variação, quebrando linha quando não cabe */
+  const pad = 10 * f, W = src.width, LH = 20 * f, rows = shotHead(pane, f, W, pad), top = 22 * f, H = Math.round(top + rows.length * LH + 6 * f);
+  const c = document.createElement("canvas"); c.width = W; c.height = src.height + H;
+  const g = c.getContext("2d"); g.fillStyle = lookOf(pane.i).bg || "#151924"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, H);
+  shotCredit(g, f, pad, top); shotHeadDraw(g, rows, f, LH, 0, top);
   return c;
 }
+/* a grade inteira, com cada gráfico no lugar e no tamanho em que está na tela e o cabeçalho por cima das velas, como no app.
+   Com um gráfico só (layout de 1 ou gráfico maximizado), é a imagem desse gráfico */
+function screenShot(){
+  if (visibleCount() < 2 || maxIdx != null) return chartShot(panes[maxIdx != null ? maxIdx : P.selected]);
+  const shots = allIdx().map((i?) => { const pn = panes[i]; return pn && pn.chart && pn.bars.length ? {pn, src:shotSrc(pn)} : {pn, src:null}; });
+  const first = shots.find((s?) => s.src); if (!first) return null;
+  const f0 = first.src.width / Math.max(1, first.pn.body.clientWidth), f = Math.abs(f0 - Math.round(f0)) < .02 ? Math.round(f0) : f0, G = grid.getBoundingClientRect(), px = (v?) => Math.round(v * f), top = px(26);
+  const c = document.createElement("canvas"); c.width = px(G.width); c.height = px(G.height) + top;
+  const g = c.getContext("2d"); g.fillStyle = "#151924"; g.fillRect(0, 0, c.width, top); g.fillStyle = "#2a2e39"; g.fillRect(0, top, c.width, c.height - top);   // o fundo da grade é a linha entre os gráficos
+  shotCredit(g, f, 10 * f, 20 * f);
+  shots.forEach(({pn, src}: any, i?) => {
+    const box = (el?) => { const r = el.getBoundingClientRect(), x = px(r.left - G.left), y = px(r.top - G.top); return [x, y + top, px(r.right - G.left) - x, px(r.bottom - G.top) - y]; };
+    const cell = cellAt(i), bg = lookOf(i).bg || "#151924", [x, y, w, h] = box(cell);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = bg; g.fillRect(x, y, w, h);
+    if (src){ const [bx, by] = box(pn.body); g.drawImage(src, bx, by); }   // sem esticar: a biblioteca arredonda o tamanho do gráfico em até 1 px
+    if (pn && pn.slot){ const pad = 8 * f; shotHeadDraw(g, shotHead(pn, f, w - px(64), pad), f, 18 * f, x, y + 4 * f, bg); }   // 64: a escala de preço
+    g.restore();
+  });
+  return c;
+}
+/* nome do arquivo: o ativo, ou a quantidade de gráficos quando a imagem é da grade (sem pane) */
 function shotName(pane?){ const d = new Date(), z = (n?) => String(n).padStart(2, "0");
-  return "TradingMiu_" + symInfo(pane.slot.symbol).name + "_" + ivLabel(pane.slot.interval) + "_" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "_" + z(d.getHours()) + "-" + z(d.getMinutes()) + ".png"; }
+  return "TradingMiu_" + (pane ? symInfo(pane.slot.symbol).name + "_" + ivLabel(pane.slot.interval) : "grade-" + visibleCount()) + "_" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "_" + z(d.getHours()) + "-" + z(d.getMinutes()) + ".png"; }
 function shotDownload(){
-  const pn = panes[P.selected], c = chartShot(pn); if (!c) return;
-  c.toBlob((bl?) => { const a = $("dlLink"); a.href = URL.createObjectURL(bl); a.download = shotName(pn); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
+  const c = screenShot(); if (!c) return; const name = shotName(visibleCount() < 2 || maxIdx != null ? panes[maxIdx != null ? maxIdx : P.selected] : null);
+  c.toBlob((bl?) => { const a = $("dlLink"); a.href = URL.createObjectURL(bl); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
 }
 function shotCopy(){
-  const c = chartShot(); if (!c) return;
+  const c = screenShot(); if (!c) return;
   c.toBlob(async (bl?) => {
     try { await navigator.clipboard.write([new ClipboardItem({"image/png":bl})]); toast(t("Captura do gráfico"), t("Imagem copiada para a área de transferência.")); }
     catch(e) { toast(t("Captura do gráfico"), t("Não foi possível copiar a imagem; use \"Baixar imagem\".")); }
