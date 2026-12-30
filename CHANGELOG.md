@@ -5,24 +5,14 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 
 ## 1.0.3 — 2026
 **Português**
-- Estratégias: a saída parcial fecha só a parte pedida, uma vez. Antes, ela fechava a posição inteira em pedaços.
-- Estratégias em Pine Script® v6: a margem padrão agora é de 100%, com chamada de margem, e uma ordem sem capital suficiente não abre. **Resultados de testes antigos podem mudar.** Para testar sem margem, use `margin_long = 0, margin_short = 0`.
-- Sessões e fuso horário: scripts com horário de sessão ou outro fuso agora seguem os dois, inclusive o horário de verão. O indicador Trading sessions foi corrigido.
-- Dados mensais: um script no gráfico diário não recebe mais o fechamento do mês antes da hora.
-- Corrigidos também: Performance, Pivot points standard, Seasonality e Fixed Range Volume Profile.
-- Editor Pine: revisão contra o manual da linguagem, com novas funções técnicas, de listas e de matrizes.
-- Linux (.deb): baixe e instale esta versão para atualizar.
-- Windows: o instalador ainda não tem certificado digital, por isso o Windows pode mostrar um aviso. Clique em "Mais informações" e depois em "Executar assim mesmo".
+- Estratégias: correções na saída parcial e na margem padrão, além de ajustes nas sessões e no fuso horário.
+- Indicadores: correção no funcionamento de alguns indicadores.
+- Editor Pine: correções em funções que não se comportavam corretamente no compilador.
 
 **English**
-- Strategies: a partial exit closes only the requested part, once. Before, it closed the whole position in pieces.
-- Pine Script® v6 strategies: the default margin is now 100%, with margin calls, and an order without enough funds does not open. **Results of earlier tests may change.** To test without margin, use `margin_long = 0, margin_short = 0`.
-- Sessions and time zones: scripts that use session hours or another time zone now follow both, including daylight saving time. The Trading sessions indicator was fixed.
-- Monthly data: a script on a daily chart no longer gets the month's close too early.
-- Also fixed: Performance, Pivot points standard, Seasonality and Fixed Range Volume Profile.
-- Pine editor: reviewed against the language manual, with new technical, array and matrix functions.
-- Linux (.deb): download and install this version to update.
-- Windows: the installer has no digital certificate yet, so Windows may show a warning. Click "More info", then "Run anyway".
+- Strategies: fixes to partial exits and the default margin, plus adjustments to sessions and time zones.
+- Indicators: fixes to how some indicators work.
+- Pine editor: fixes to functions that did not behave correctly in the compiler.
 
 ## 1.0.2 — 2026
 **Português**
