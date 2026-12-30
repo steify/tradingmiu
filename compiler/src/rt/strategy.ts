@@ -48,7 +48,7 @@ const CFG_NAMES = [
 
 const strip = (s, p) =>
   typeof s === 'string' && s.startsWith(p) ? s.slice(p.length) : s;
-function config(pos, named) {
+function config(pos, named, version = 6) {
   const a = args(pos, named, CFG_NAMES),
     g = (i, d) => (a[i] === undefined || isNa(a[i]) ? d : a[i]);
   return {
@@ -71,8 +71,10 @@ function config(pos, named) {
     commission_value: g(17, 0),
     process_orders_on_close: !!g(18, false),
     close_entries_rule: String(g(19, 'FIFO')).toUpperCase(),
-    margin_long: g(20, 100),
-    margin_short: g(21, 100),
+    /* margem padrão: 100% na v6, sem margem (0) até a v5 */
+    margin_long: g(20, version < 6 ? 0 : 100),
+    margin_short: g(21, version < 6 ? 0 : 100),
+    v5: version < 6,
     risk_free_rate: g(27, 2),
     max_lines_count: g(23, 50),
     max_labels_count: g(24, 50),
@@ -240,6 +242,9 @@ function closeTrade(B, R, t, qty, price, bar, exitId, comment) {
   }
   return qty;
 }
+/* de quais operações sai uma ordem de fechamento: na regra FIFO, sempre das mais antigas da posição, mesmo que o id seja de outra */
+const closeFrom = (B, trades) =>
+  B.cfg.close_entries_rule === 'ANY' ? trades : B.open;
 /* fecha qty (ou tudo) das operações escolhidas, na ordem da regra de fechamento */
 function closeQty(B, R, trades, qty, price, bar, exitId, comment) {
   let left = qty === undefined ? Infinity : qty,
@@ -353,10 +358,11 @@ function riskDay(B, R, bar) {
 function fill(B, R, o, price, bar) {
   if (stopped(B) && !(B.rk.halted === 'cl' && o.id === 'risk')) return false;
   const pos = posSize(B);
-  const px = slip(B, R, price, o.dir);
+  /* slippage só em ordens a mercado e stop: a limite executa no preço dela ou melhor */
+  const px = o.byLimit ? price : slip(B, R, price, o.dir);
   let did = false;
   if (o.kind === 'entry') {
-    const qty = o.qty;
+    let qty = o.qty;
     const allowed =
       B.allow === 'all' || (B.allow === 'long' ? o.dir > 0 : o.dir < 0);
     if (pos * o.dir < 0) {
@@ -364,12 +370,11 @@ function fill(B, R, o, price, bar) {
       did = true;
     }
     if (allowed) {
+      /* risk.max_position_size: a entrada é reduzida para caber no limite */
+      if (!isNa(B.maxPos))
+        qty = Math.min(qty, roundQty(R, B.maxPos - Math.abs(posSize(B))));
       const same = B.open.filter((t) => Math.sign(t.size) === o.dir).length;
-      if (
-        (pos * o.dir <= 0 || same < B.cfg.pyramiding) &&
-        qty > 0 &&
-        (isNa(B.maxPos) || Math.abs(posSize(B)) + qty <= B.maxPos)
-      ) {
+      if ((pos * o.dir <= 0 || same < B.cfg.pyramiding) && qty > 0) {
         openTrade(B, R, o, qty, px, bar);
         did = true;
       }
@@ -394,7 +399,9 @@ function fill(B, R, o, price, bar) {
         : o.qtyPct !== undefined && !isNa(o.qtyPct)
           ? roundQty(R, (tot * o.qtyPct) / 100)
           : tot;
-    if (q > 0) did = closeQty(B, R, tr, q, px, bar, o.exitId, o.comment) > 0;
+    if (q > 0)
+      did =
+        closeQty(B, R, closeFrom(B, tr), q, px, bar, o.exitId, o.comment) > 0;
   }
   if (did) {
     oca(B, o);
@@ -440,22 +447,16 @@ function exitLevels(B, R, x, t) {
     e = t.entry_price,
     d = long ? 1 : -1;
   const tk = (v) => Math.ceil(v - 1e-9);
+  /* preço absoluto e distância em ticks juntos: na v6 vale o que o preço alcança primeiro; até a v5, o absoluto */
+  const both = (abs, rel, near) =>
+    isNa(abs) ? rel : isNa(rel) || B.cfg.v5 ? abs : near(abs, rel);
+  const ticks = (v, sign) => (isNa(v) ? NA : e + sign * d * tk(v) * mt);
+  const nearUp = long ? Math.min : Math.max,
+    nearDn = long ? Math.max : Math.min;
   /* a saída de uma compra é uma venda: alvo (limite) para cima, stop para baixo; de uma venda, o contrário */
-  const tp = onTick(
-    R,
-    !isNa(x.limit) ? x.limit : !isNa(x.profit) ? e + d * tk(x.profit) * mt : NA,
-    long,
-  );
-  const sl = onTick(
-    R,
-    !isNa(x.stop) ? x.stop : !isNa(x.loss) ? e - d * tk(x.loss) * mt : NA,
-    !long,
-  );
-  const act = !isNa(x.trailPrice)
-    ? x.trailPrice
-    : !isNa(x.trailPoints)
-      ? e + d * tk(x.trailPoints) * mt
-      : NA;
+  const tp = onTick(R, both(x.limit, ticks(x.profit, 1), nearUp), long);
+  const sl = onTick(R, both(x.stop, ticks(x.loss, -1), nearDn), !long);
+  const act = both(x.trailPrice, ticks(x.trailPoints, 1), nearUp);
   return {
     tp,
     sl,
@@ -469,13 +470,72 @@ function exitTargets(B, x) {
     (t) => x.from === '' || isNa(x.from) || t.entry_id === x.from,
   );
 }
-/* quantidade que a saída fecha de uma operação (qty/qty_percent proporcional) */
-function exitQty(B, R, x, t, tot) {
-  if (x.qty !== undefined && !isNa(x.qty))
-    return Math.min(Math.abs(t.size), (x.qty * Math.abs(t.size)) / tot);
-  if (x.qtyPct !== undefined && !isNa(x.qtyPct))
-    return roundQty(R, (Math.abs(t.size) * x.qtyPct) / 100) || Math.abs(t.size);
-  return Math.abs(t.size);
+const hasLevels = (x) =>
+  [x.limit, x.profit, x.stop, x.loss].some((v) => !isNa(v)) ||
+  (!isNa(x.trailOffset) && !(isNa(x.trailPrice) && isNa(x.trailPoints)));
+const exitKey = (x) => x.id + '\u0000' + x.from;
+/* quantidade que a saída x fecha da operação t: a pedida (qty/qty_percent da entrada original), menos o que as saídas dadas antes
+   dela já reservaram. Cada saída executa uma vez só por operação. */
+function exitQty(B, R, x, t) {
+  let left = Math.abs(t.size);
+  for (const y of B.exits) {
+    const mine = y === x;
+    if ((t.exited && t.exited[exitKey(y)]) || !hasLevels(y)) {
+      if (mine) return 0;
+      continue;
+    }
+    const tr = exitTargets(B, y);
+    if (!tr.includes(t)) continue;
+    let q = left;
+    if (y.qty !== undefined && !isNa(y.qty)) {
+      const tot = tr.reduce((s, k) => s + k.entry_qty, 0);
+      q = (y.qty * t.entry_qty) / tot;
+    } else if (y.qtyPct !== undefined && !isNa(y.qtyPct))
+      q = roundQty(R, (t.entry_qty * y.qtyPct) / 100) || t.entry_qty;
+    q = Math.min(q, left);
+    if (mine) return q;
+    left -= q;
+    if (left <= 1e-12) return 0;
+  }
+  return 0;
+}
+
+/* margem exigida (0 = sem margem) pela posição atual */
+const marginRatio = (B) =>
+  (posSize(B) >= 0 ? B.cfg.margin_long : B.cfg.margin_short) / 100 || 0;
+/* chamada de margem: se o capital não cobre a margem no preço dado, fecha 4 vezes o que falta (contas do manual do Pine) */
+function marginCall(B, R, price, bar) {
+  const pos = posSize(B),
+    ratio = marginRatio(B);
+  if (!pos || !(ratio > 0)) return;
+  const free = equityAt(B, R, price) - Math.abs(pos) * price * pv(R) * ratio;
+  if (free >= 0) return;
+  const cover = roundQty(R, -free / ratio / (price * pv(R)));
+  if (!(cover > 0)) return;
+  closeQty(
+    B,
+    R,
+    B.open,
+    Math.min(cover * 4, Math.abs(pos)),
+    price,
+    bar,
+    'Margin call',
+    'Margin call',
+  );
+}
+/* há capital para a ordem? (a margem da posição que ela deixaria, no preço da ordem) */
+function affordable(B, R, o, price) {
+  const ratio = (o.dir > 0 ? B.cfg.margin_long : B.cfg.margin_short) / 100 || 0;
+  if (!(ratio > 0)) return true;
+  const pos = posSize(B),
+    same = pos * o.dir > 0 ? Math.abs(pos) : 0,
+    add =
+      o.kind === 'order' && pos * o.dir < 0
+        ? Math.max(0, o.qty - Math.abs(pos))
+        : o.qty;
+  if (!(add > 0)) return true;
+  const eq = equityAt(B, R, price);
+  return (same + add) * price * pv(R) * ratio <= eq * (1 + 1e-9);
 }
 
 /* percorre a vela: abertura, máxima/mínima (a mais próxima da abertura primeiro), a outra, fechamento */
@@ -495,6 +555,7 @@ function process(B, R, bar) {
     fill(B, R, o, o0, bar);
     eqPoint(B, R, o0, bar);
   }
+  marginCall(B, R, o0, bar);
   /* condicionais: em cada trecho do caminho, a que o preço alcança primeiro */
   for (let s = 0; s < 3; s++) {
     let a = s === 0 ? o0 : path[s];
@@ -537,6 +598,7 @@ function process(B, R, bar) {
             const need = l.need;
             consider(need, l.up, s === 0, (px) => {
               B.pend.splice(B.pend.indexOf(o), 1);
+              o.byLimit = true;
               fill(
                 B,
                 R,
@@ -550,18 +612,18 @@ function process(B, R, bar) {
       }
       for (const x of B.exits) {
         if (x.bar >= R.bi) continue;
-        const tr = exitTargets(B, x),
-          tot = tr.reduce((q, t) => q + Math.abs(t.size), 0);
-        for (const t of tr) {
+        for (const t of exitTargets(B, x)) {
+          const q = exitQty(B, R, x, t);
+          if (!(q > 0)) continue;
           const lv = exitLevels(B, R, x, t),
             done = (px, why) => {
-              const q = exitQty(B, R, x, t, tot);
-              closeTrade(
+              (t.exited || (t.exited = {}))[exitKey(x)] = true;
+              closeQty(
                 B,
                 R,
-                t,
+                closeFrom(B, [t]),
                 q,
-                slip(B, R, px, lv.long ? -1 : 1),
+                why === 'tp' ? px : slip(B, R, px, lv.long ? -1 : 1),
                 bar,
                 x.id,
                 why === 'tp'
@@ -601,6 +663,7 @@ function process(B, R, bar) {
       trailTo(B, a);
     }
     trailTo(B, b);
+    marginCall(B, R, b, bar);
     eqPoint(B, R, b, bar);
   }
   /* saídas sem operações abertas (já usadas) saem da lista */
@@ -702,6 +765,17 @@ function place(R, o) {
   o.stop = onTick(R, o.stop, o.dir > 0);
   o.limit = onTick(R, o.limit, o.dir < 0);
   if (stopped(B)) return;
+  /* sem capital para a margem, o corretor não aceita a ordem */
+  if (
+    (o.kind === 'entry' || o.kind === 'order') &&
+    !affordable(
+      B,
+      R,
+      o,
+      !isNa(o.limit) ? o.limit : !isNa(o.stop) ? o.stop : R.bar.close,
+    )
+  )
+    return;
   o.bar = R.bi;
   o.seq = ++B.oseq;
   o.market = isNa(o.stop) && isNa(o.limit);
@@ -720,7 +794,11 @@ function place(R, o) {
 }
 const F = Object.create(null);
 const def = (name, names, fn) => {
-  F[name] = (R, st, pos, named) => fn(R, ...args(pos, named, names));
+  /* "when" existe só até a v5: falso, o comando não faz nada */
+  F[name] = (R, st, pos, named) =>
+    named && 'when' in named && !named.when
+      ? undefined
+      : fn(R, ...args(pos, named, names));
 };
 
 def(
@@ -1022,6 +1100,15 @@ for (const kind of ['closedtrades', 'opentrades']) {
     });
 }
 
+/* média do resultado percentual das operações */
+const pctOf = (R, list) =>
+  list.length
+    ? list.reduce(
+        (s, t) =>
+          s + (100 * t.profit) / (t.entry_price * Math.abs(t.size) * pv(R)),
+        0,
+      ) / list.length
+    : NA;
 function V(R, name) {
   if (R === null) {
     const k = name.slice(9);
@@ -1084,8 +1171,37 @@ function V(R, name) {
       return B.heldL;
     case 'strategy.max_contracts_held_short':
       return B.heldS;
-    case 'strategy.margin_liquidation_price':
-      return NA;
+    case 'strategy.margin_liquidation_price': {
+      /* preço em que o capital fica igual à margem exigida */
+      const q = Math.abs(posSize(B)),
+        m = marginRatio(B);
+      if (!q || !(m > 0)) return NA;
+      const real = B.cfg.initial_capital + B.net,
+        e = avgPrice(B) * q * pv(R);
+      if (posSize(B) > 0)
+        return m >= 1 ? NA : Math.max(0, (e - real) / (q * pv(R) * (1 - m)));
+      return (real + e) / (q * pv(R) * (1 + m));
+    }
+    case 'strategy.opentrades.capital_held': {
+      const m = marginRatio(B);
+      return B.cfg.margin_long > 0 || B.cfg.margin_short > 0
+        ? Math.abs(posSize(B)) * c * pv(R) * m
+        : NA;
+    }
+    case 'strategy.avg_trade_percent':
+      return pctOf(R, B.closed);
+    case 'strategy.avg_winning_trade_percent':
+      return pctOf(
+        R,
+        B.closed.filter((t) => t.profit > 0),
+      );
+    case 'strategy.avg_losing_trade_percent':
+      return Math.abs(
+        pctOf(
+          R,
+          B.closed.filter((t) => t.profit < 0),
+        ),
+      );
     case 'strategy.avg_trade':
       return B.closed.length ? B.net / B.closed.length : NA;
     case 'strategy.avg_winning_trade':
