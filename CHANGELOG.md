@@ -6,13 +6,13 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 ## 1.0.4 — 2026
 **Português**
 - Captura de tela: correção no comportamento desta funcionalidade.
-- Janelas: no computador, cada janela reabre no monitor em que estava.
+- Janelas: correção no comportamento das janelas ao reabrir o app.
 - Visual: ajustes de padrões visuais no app.
 - Correções menores de bugs.
 
 **English**
 - Screenshot: fix to how this feature behaves.
-- Windows: on desktop, each window reopens on the monitor it was on.
+- Windows: fix to how windows behave when the app is reopened.
 - Look: adjustments to the app's visual standards.
 - Minor bug fixes.
 
