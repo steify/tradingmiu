@@ -11,6 +11,7 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Comunidade: tela de publicar scripts mais clara, com opção para atualizar um script já publicado, e página do script com o gráfico em tela larga.
 - Editor Pine: sugestões ao digitar, prévia das cores e, ao salvar um script, atualização em todos os gráficos que o usam.
 - Idiomas: textos que ainda apareciam em português foram traduzidos.
+- Visual: botões, cores e tamanhos de letra seguem o mesmo padrão em todas as telas.
 
 **English**
 - Alerts: RSI alerts show the correct last digit of the price. Before, a "1" appeared in its place.
@@ -19,6 +20,7 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Community: clearer screen for publishing scripts, with an option to update one already published, and a script page with a wide chart image.
 - Pine editor: suggestions as you type, color previews and, when you save a script, updates on every chart that uses it.
 - Languages: texts that still appeared in Portuguese are now translated.
+- Look: buttons, colors and font sizes follow the same standard on every screen.
 
 ## 1.0.3 — 2026
 **Português**
