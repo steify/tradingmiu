@@ -28,7 +28,7 @@ function pineProvider(pane?, used?){
         timezone:"Etc/UTC", session:"24x7", mintick:mt, minmove:1, pricescale:Math.round(1 / mt), pointvalue:1, volumetype:"base"}; },
     async getMarketData(tk?, tf?, limit?, s?, e?){
       const iv = pineToApp(tf), sym = pineSym(pane, tk); let bars;
-      if (sym !== pane.slot.symbol){ const d = symData(sym, iv || pane.slot.interval); used.push(d); await d.ready; bars = d.bars; }   // request.security de outro ativo
+      if (sym !== pane.slot.symbol){ const d = symData(sym, iv || pane.slot.interval); used.push(d); await d.ready; bars = rpBars(pane, sym, iv || pane.slot.interval, d.bars); }   // request.security de outro ativo
       else if (iv === pane.slot.interval || !iv) bars = pane.raw;
       else { const td = tfDataOf(pane, iv); await td.ready; bars = td.bars; }
       let out = conv(bars, iv || pane.slot.interval);

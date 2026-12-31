@@ -12,7 +12,7 @@ function openCtx(x?, y?, pane?, price?, drawing?){
   sep();
   if (price != null && pane.src){
     add(t("Copiar preço {0}", fmt(price, d)), () => { try { navigator.clipboard.writeText(price.toFixed(d)); toast(t("Preço copiado"), price.toFixed(d)); } catch(e) {} }, "copy-simple");
-    add(t("Criar alerta em {0}", fmt(price, d)), () => quickAlert(pane.slot.symbol, +price.toFixed(d)), "alarm");
+    if (!pane.rp) add(t("Criar alerta em {0}", fmt(price, d)), () => quickAlert(pane.slot.symbol, +price.toFixed(d)), "alarm");
     add(t("Desenhar linha horizontal em {0}", fmt(price, d)), () => pane.commit({id:uid(), type:"hline", p1:{t:0, p:price}, color:"#2962ff"}));
     sep();
   }
