@@ -169,6 +169,10 @@ function histGo(dir?){
   histSettle(); const sym = cur().symbol, h = histOf(sym), from = dir < 0 ? h.u : h.r, to = dir < 0 ? h.r : h.u; if (!from.length) return false;
   to.push(snap(sym)); store.drawings[drawKey(sym)] = JSON.parse(from.pop()); selDraw = null; objBar(null); save(); refreshDrawings(sym); histBtns(); return true;
 }
+/* desenhos que vieram de outra cópia (outra janela ou aparelho) entram também no que está guardado: desfazer aqui não os apaga */
+function histJoin(ops?){ Object.keys(HIST).forEach((sym?) => { const k = drawKey(sym), L = ops.filter((o?) => o.k === k); if (!L.length) return;
+    const fix = (s?) => { const a = {drawings:{[k]:JSON.parse(s)}}; tmMerge.apply(a, L); return JSON.stringify(a.drawings[k]); }; HIST[sym].u = HIST[sym].u.map(fix); HIST[sym].r = HIST[sym].r.map(fix); });
+  if (histArmed){ const k = drawKey(histArmed.sym), L = ops.filter((o?) => o.k === k); if (L.length){ const a = {drawings:{[k]:JSON.parse(histArmed.s)}}; tmMerge.apply(a, L); histArmed.s = JSON.stringify(a.drawings[k]); } } }
 function histBtns(){ const sym = typeof cur === "function" && P ? cur().symbol : null, h = sym ? histOf(sym) : {u:[], r:[]};
   const u = $("tUndo"), r = $("tRedo"); if (u) u.disabled = !h.u.length; if (r) r.disabled = !h.r.length; }
 document.addEventListener("keydown", (e?) => {
