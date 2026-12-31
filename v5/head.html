@@ -1199,7 +1199,6 @@ select,option,optgroup{background:var(--panel2);color:var(--text)}
 .cg-img{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#1e222d;border:1px solid #2a2e39}.cg-img img{width:100%;height:100%;object-fit:cover;display:block}
 .cg-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#787b86;background:linear-gradient(135deg,#131722,#1e2433);padding:12px;box-sizing:border-box;text-align:center}
 .cg-ph .ph{width:40px;height:40px;opacity:.7}.cg-ph b{font-size:14px;color:#b2b5be;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}.cg-ph.code{background:linear-gradient(135deg,#0d1b2e,#14243a)}.cg-ph.code .ph{color:#2962ff;opacity:1}
-.cg-ph.big{aspect-ratio:16/9;border-radius:8px}.cg-ph.big .ph{width:64px;height:64px}.cg-ph.big b{font-size:20px}.cg-ph small{font-size:12px}
 .cg-kind{position:absolute;top:8px;right:8px;background:rgba(19,23,34,.85);color:#d1d4dc;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:3px 7px;border-radius:4px}
 .cg-badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:3px 7px;border-radius:4px;background:#2a2e39;color:#d1d4dc}
 .cg-img .cg-badge{position:absolute;top:8px;left:8px}.cg-badge.up{background:#089981;color:#fff}.cg-badge.dn{background:#f23645;color:#fff}.cg-badge.edu{background:#7e57c2;color:#fff}.cg-badge.src{background:#e3effd;color:#1e53e5}
@@ -1212,13 +1211,12 @@ select,option,optgroup{background:var(--panel2);color:var(--text)}
 .com-boost{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;min-height:0;border-radius:14px;color:#b2b5be;font-size:12px}.com-boost .ph{width:16px;height:16px}.com-boost:hover{color:#fff;background:#2a2e39}
 .com-boost.on{color:#2962ff}.com-boost.big{border:1px solid #434651;padding:6px 12px;font-size:14px;gap:6px}.com-boost.big .ph{width:20px;height:20px}.com-boost.big.on{border-color:#2962ff;background:rgba(41,98,255,.12)}
 .sp{max-width:1100px;margin:0 auto}.sp-tag{display:flex;align-items:center;gap:10px;margin:6px 0 4px}.sp-tag .muted{font-size:12.5px}.sp h1{font-size:32px;margin:4px 0 12px;color:#fff;letter-spacing:-.3px;line-height:1.2}
-.sp-tabs{display:flex;align-items:center;gap:10px;margin:0 0 12px}.sp-fav{display:inline-flex;align-items:center;gap:6px;border-radius:18px;padding:6px 14px}.sp-fav .ph{width:17px;height:17px}.sp-fav.on{color:#f0b90b;border-color:#f0b90b}
+.sp-tabs{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .sp-media{border-radius:8px;overflow:hidden;border:1px solid #2a2e39;background:#131722}.sp-media img{display:block;width:100%;max-height:640px;object-fit:contain;background:#131722}
 pre.com-src.sp-media{max-height:640px;margin:0;padding:14px;font-size:12.5px;border-radius:8px}
 .sp-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 18px;padding-bottom:14px;border-bottom:1px solid #2a2e39}
-.sp-use{display:inline-flex;align-items:center;gap:6px;border-radius:18px;padding:7px 14px}.sp-use .ph{width:17px;height:17px}
 .sp-cm,.sp-uses{display:inline-flex;align-items:center;gap:5px;color:#b2b5be;text-decoration:none;font-size:14px;padding:6px 8px}.sp-cm .ph,.sp-uses .ph{width:19px;height:19px}
-.sp-author{display:flex;align-items:center;gap:10px}.sp-fol{border-radius:18px;padding:6px 16px}
+.sp-author{display:flex;align-items:center;gap:10px}
 .sp-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px}.sp-desc{font-size:15px;line-height:1.65;color:#d1d4dc}.sp-side{display:flex;flex-direction:column;gap:12px}
 .sp-own{display:flex;gap:6px;flex-wrap:wrap}.sp-info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border:1px solid #2a2e39;border-radius:8px;padding:10px}.sp-info div{display:flex;flex-direction:column;gap:2px;font-size:12px}.sp-info b{font-size:14px;color:#fff}
 .sp-side .note{font-size:12px;line-height:1.5}
@@ -1291,6 +1289,13 @@ body.com-open #app>header{visibility:hidden}
 .cn-ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2a2e39;flex:none}.cn-ic .ph{width:20px;height:20px}
 #siderail .note-rail-badge{position:absolute;top:2px;right:2px;background:#f6465d;color:#fff;border-radius:8px;font-size:9px;padding:0 4px;line-height:14px}
 @media (max-width:1100px){.cp-2col{grid-template-columns:200px minmax(0,1fr);gap:20px}.cp-side button{font-size:15px}}
+/* scripts e ideias publicados, como no TradingView: o gráfico na largura da página, as ações no centro logo abaixo e o texto numa coluna de leitura.
+   A altura tem limite para as ações ficarem perto; o corte dos cartões guarda a direita (velas recentes e escala de preço) */
+.sp{max-width:none}.cp-wrap:has(>.sp){padding-top:14px}.sp-cols,.sp .com-cms{max-width:1100px;margin-inline:auto}.sp-media img{max-height:max(420px,calc(100vh - 110px))}
+.sp-view.u-seg{margin:0}.sp-lab{font-size:var(--u-t2);font-weight:600;color:var(--u-ink)}pre.com-src.sp-media{max-height:max(320px,60vh)}
+.sp-acts{justify-content:center;gap:var(--u-s2) var(--u-s3);border-bottom:0;margin:var(--u-s4) 0 var(--u-s5);padding:0}.sp-acts>.cp-sp{flex:0 1 80px}.sp-acts .com-boost.big{height:var(--u-h2);padding:0 var(--u-s3);border-radius:var(--u-r1);border-color:var(--u-line);font-size:var(--u-t2)}
+.cp-2col:has(.cg-grid){max-width:none}.pf-grid,.cp-wrap .cg-grid{grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}.cg-img img{object-position:right center}
+@media (max-width:900px){.sp-tabs{flex-wrap:wrap}.sp-media img{max-height:none}.sp-acts>.cp-sp{flex-basis:100%}}
 /* 0.50.0 atualização: aviso na barra de título (verde-petróleo dos cartões de alerta), ponto nas Configurações, janela */
 .upd-pill{-webkit-app-region:no-drag;align-self:center;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;margin-right:8px;border-radius:4px;background:#0f3b3a;color:#22c3c9;border:1px solid rgba(34,195,201,.55);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .upd-pill:hover{background:#13504e;color:#5fe3e8}.upd-pill .ph{width:15px;height:15px}
