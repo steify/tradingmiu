@@ -91,19 +91,21 @@ function comPageHide(): void {
 function comPageClose(): void { comTab.open = false; comPageHide(); }
 const comPageIsOpen = () => { const b = comBox(); return !!b && b.style.display !== "none" && b.style.display !== ""; };
 
+/* botão da comunidade com o número de novidades */
+const comCnt = (b: string, n: number | string) => n ? b.replace(/<\/button>$/, '<i class="com-badge">' + n + "</i></button>") : b;
 function comRender(): void {
   const box = comBox(); if (!box) return;
   const M = !!window.TM_MOBILE, TABM = comTabMode();
   const nav: [string, string, string][] = [["ideas", t("Ideias"), "lightbulb"], ["scripts", t("Scripts"), "brackets-curly"], ["people", t("Pessoas"), "users"]];
   if (M) nav.push(["dm", t("Mensagens"), "chat-circle-dots"]);
-  const meBtn = comMe && comMe.handle ? '<button class="ghost cp-me" id="cpMeBtn" title="' + escH(t("Meu perfil")) + '">' + comAva(comMe, 28) + "</button>" : '<button class="ghost cp-me" id="cpMeBtn" title="' + escH(t("Meu perfil")) + '">' + ph("user-circle") + "</button>";
-  box.innerHTML = (TABM ? "" : '<div class="cp-top">' + (M ? '<button class="ghost com-x" id="comClose">' + ph("caret-left") + "</button>" : "") +
+  const meBtn = comMe && comMe.handle ? ui.icon("user-circle", t("Meu perfil"), { id: "cpMeBtn", cls: "cp-me" }).replace(ph("user-circle"), comAva(comMe, 28)) : ui.icon("user-circle", t("Meu perfil"), { id: "cpMeBtn", cls: "cp-me" });
+  box.innerHTML = (TABM ? "" : '<div class="cp-top">' + (M ? ui.icon("caret-left", t("Voltar"), { id: "comClose" }) : "") +
     '<span class="cp-brand">' + ph("users") + "<b>" + escH(t("Comunidade")) + "</b></span>" +
-    '<nav class="cp-nav">' + nav.map(([k, l, ic]) => '<button data-t="' + k + '" class="' + (comV.tab === k ? "on" : "") + '">' + ph(ic) + "<span>" + escH(l) + "</span>" + (k === "dm" && comUnread ? '<i class="com-badge">' + comUnread + "</i>" : "") + "</button>").join("") + "</nav>" +
+    '<nav class="cp-nav">' + nav.map(([k, l, ic]) => comCnt(ui.btn(l, { kind: "quiet", icon: ic, on: comV.tab === k, data: { t: k } }), k === "dm" ? comUnread : 0)).join("") + "</nav>" +
     '<span class="cp-sp"></span>' +
-    '<button class="ghost cp-ic" id="cpBell" title="' + escH(t("Notificações")) + '">' + ph("bell-simple") + (comNotes ? '<i class="com-badge">' + comNotes + "</i>" : "") + "</button>" +
-    (!M ? '<button class="ghost cp-ic" id="cpChat" title="' + escH(t("Mensagens")) + '">' + ph("chat-circle-dots") + (comUnread ? '<i class="com-badge">' + comUnread + "</i>" : "") + "</button>" : "") +
-    meBtn + (!M ? '<button class="ghost cp-ic" id="comClose" title="' + escH(t("Fechar a comunidade (voltar aos gráficos)")) + '">' + ph("x") + "</button>" : "") +
+    comCnt(ui.icon("bell-simple", t("Notificações"), { id: "cpBell", cls: "cp-ic" }), comNotes) +
+    (!M ? comCnt(ui.icon("chat-circle-dots", t("Mensagens"), { id: "cpChat", cls: "cp-ic" }), comUnread) : "") +
+    meBtn + (!M ? ui.icon("x", t("Fechar a comunidade (voltar aos gráficos)"), { id: "comClose" }) : "") +
     "</div>") + '<div class="cp-scroll com-body"><div class="cp-wrap"></div></div>';
   const body = box.querySelector(".cp-wrap") as HTMLElement;
   box.querySelectorAll(".cp-nav button").forEach((b) => ((b as HTMLElement).onclick = () => { comBack.length = 0; comGo({ tab: (b as HTMLElement).dataset.t as any, feedTab: "recent" }, false); }));
@@ -113,7 +115,7 @@ function comRender(): void {
   const mb = $("cpMeBtn"); if (mb) mb.onclick = () => comGo({ tab: "profile" });
   comSetTitle(comTitleOf(comV));
   if (!comLogged() && comV.tab === "notes"){ comNotesView(body).catch(comErr); return; }
-  if (!comLogged()){ body.innerHTML = '<div class="com-empty">' + ph("users") + "<p>" + escH(t("A comunidade do TradingMiu: ideias, scripts e conversa entre traders. Entre na sua conta para participar.")) + '</p><button class="active" id="comLogin">' + escH(t("Entrar")) + "</button></div>";
+  if (!comLogged()){ body.innerHTML = '<div class="com-empty">' + ph("users") + "<p>" + escH(t("A comunidade do TradingMiu: ideias, scripts e conversa entre traders. Entre na sua conta para participar.")) + '</p>' + ui.btn(t("Entrar"), { id: "comLogin", kind: "main" }) + "</div>";
     ($("comLogin") as HTMLElement).onclick = () => tmAuth.login(); return; }
   body.innerHTML = '<p class="note">' + escH(t("Carregando…")) + "</p>";
   const run = async () => {
@@ -125,7 +127,7 @@ function comRender(): void {
     if (comV.tab === "dm") return comV.handle ? comThread(body, comV.handle, () => comBackGo() || comGo({ tab: "dm" }, false)) : comConvs(body, (h) => comGo({ tab: "dm", handle: h }));
     if (comV.tab === "profile") return comV.sub === "edit" ? comProfileForm(body) : comProfile(body, comV.handle || comMe.handle);
   };
-  run().catch((e) => { body.innerHTML = '<p class="ts-err">' + escH(String(e && e.message || e)) + '</p><button id="comRetry">' + escH(t("Tentar de novo")) + "</button>"; const r = $("comRetry"); if (r) r.onclick = comRender; });
+  run().catch((e) => { body.innerHTML = '<p class="ts-err">' + escH(String(e && e.message || e)) + '</p>' + ui.btn(t("Tentar de novo"), { id: "comRetry" }); const r = $("comRetry"); if (r) r.onclick = comRender; });
   box.onclick = (e: MouseEvent) => { const a = (e.target as Element).closest("[data-h]") as HTMLElement | null; if (a && a.dataset.h && box.contains(a)){ e.preventDefault(); e.stopPropagation(); comGo({ tab: "profile", handle: a.dataset.h }); } };
 }
 function comTitleOf(v: ComView): string {
@@ -138,7 +140,7 @@ function comTitleOf(v: ComView): string {
 function comSubnav(body: HTMLElement): void {
   if (!comTabMode()) return;
   const cur = comV.tab === "ideas" && comV.feedTab === "following" ? "following" : comV.tab;
-  const item = (k: string, ic: string, l: string, n = 0) => '<button data-t="' + k + '" class="' + (cur === k ? "on" : "") + '">' + ph(ic) + "<span>" + escH(l) + "</span>" + (n ? '<i class="com-badge">' + (n > 99 ? "99+" : n) + "</i>" : "") + "</button>";
+  const item = (k: string, ic: string, l: string, n = 0) => comCnt(ui.btn(l, { kind: "quiet", icon: ic, on: cur === k, cls: "u-side", data: { t: k } }), n > 99 ? "99+" : n);
   const side = document.createElement("aside"); side.className = "cp-side";
   side.innerHTML = item("following", "check-circle", t("Seguindo")) + item("notes", "bell-simple", t("Notificações"), comNotes + comNewsUnread()) + item("dm", "chat-circle-dots", t("Bate-papos"), comUnread) + item("me", "user", t("Meus posts")) +
     "<h6>" + escH(t("Explorar mais")) + "</h6>" + item("ideas", "lightbulb", t("Ideias")) + item("scripts", "chart-line-up", t("Indicadores")) + item("people", "users", t("Pessoas"));
@@ -148,7 +150,7 @@ function comSubnav(body: HTMLElement): void {
   const main = document.createElement("div"); main.className = "cp-main"; while (body.firstChild) main.appendChild(body.firstChild);
   const wrap = document.createElement("div"); wrap.className = "cp-2col"; wrap.append(side, main); body.appendChild(wrap);
 }
-const comBackBtn = (fb: ComView) => { const b = document.createElement("button"); b.className = "ghost com-backb"; b.innerHTML = ph("caret-left") + escH(t("Voltar")); b.onclick = () => comBackGo() || comGo(fb, false); return b; };
+const comBackBtn = (fb: ComView) => ui.node(ui.btn(t("Voltar"), { kind: "quiet", sm: true, icon: "caret-left", cls: "com-backb" }), () => { comBackGo() || comGo(fb, false); });
 
 /* ---------- ideias ---------- */
 function comChartSym(): string { try { return String(P.slots[P.selected].symbol || ""); } catch (_) { return ""; } }
@@ -175,9 +177,9 @@ function comBindCards(root: HTMLElement): void {
 function comHead(title: string, sub?: string, right = ""): string { return '<div class="cp-head"><div><h1>' + escH(title) + "</h1>" + (sub ? '<p class="muted">' + escH(sub) + "</p>" : "") + "</div>" + right + "</div>"; }
 async function comFeed(body: HTMLElement): Promise<void> {
   const ft = comV.feedTab || "recent", sym = comChartSym();
-  body.innerHTML = comHead(t("Ideias da comunidade"), t("Análises e posts curtos de outros traders. Não é recomendação de investimento."), '<button class="active" id="comNew">' + ph("plus") + escH(t("Publicar ideia")) + "</button>") +
-    '<div class="cp-bar"><div class="cp-pills">' + [["recent", t("Recentes")], ["following", t("Seguindo")], ["popular", t("Populares")]].map(([k, l]) => '<button data-f="' + k + '" class="' + (ft === k ? "on" : "") + '">' + escH(l) + "</button>").join("") +
-    '</div><label class="com-chk"><input type="checkbox" id="comSymOnly"' + (comV.symOnly ? " checked" : "") + "> " + escH(t("Só do ativo do gráfico ({0})", sym.replace(/^[A-Z0-9_]+:/, "") || "—")) + '</label></div><div class="cg-grid"><p class="note">' + escH(t("Carregando…")) + "</p></div>";
+  body.innerHTML = comHead(t("Ideias da comunidade"), t("Análises e posts curtos de outros traders. Não é recomendação de investimento."), ui.btn(t("Publicar ideia"), { id: "comNew", kind: "main", icon: "plus" })) +
+    '<div class="cp-bar">' + ui.seg([["recent", t("Recentes")], ["following", t("Seguindo")], ["popular", t("Populares")]], ft, { key: "f" }) +
+    ui.check(t("Só do ativo do gráfico ({0})", sym.replace(/^[A-Z0-9_]+:/, "") || "—"), { id: "comSymOnly", on: !!comV.symOnly }) + '</div><div class="cg-grid"><p class="note">' + escH(t("Carregando…")) + "</p></div>";
   comSubnav(body);
   body.querySelectorAll("[data-f]").forEach((b) => ((b as HTMLElement).onclick = () => comGo({ ...comV, feedTab: (b as HTMLElement).dataset.f }, false)));
   ($("comNew") as HTMLElement).onclick = () => comGo({ tab: "ideas", sub: "new" });
@@ -186,7 +188,7 @@ async function comFeed(body: HTMLElement): Promise<void> {
   const L: any[] = await comApi(qs(""));
   const list = body.querySelector(".cg-grid") as HTMLElement;
   list.innerHTML = L.length ? L.map(comPostCard).join("") : '<p class="note">' + escH(ft === "following" ? t("Ninguém que você segue publicou ainda. Siga traders pelo perfil deles.") : t("Nenhuma publicação ainda. Seja o primeiro!")) + "</p>";
-  if (L.length >= 20) { const more = document.createElement("button"); more.className = "com-more"; more.textContent = t("Carregar mais"); list.after(more);
+  if (L.length >= 20) { const more = ui.node(ui.btn(t("Carregar mais"), { full: true, cls: "com-more" })); list.after(more);
     let off = L.length, last = L[L.length - 1].at;
     more.onclick = async () => { const N: any[] = await comApi(qs(ft === "popular" ? "&offset=" + off : "&before=" + encodeURIComponent(last)));
       list.insertAdjacentHTML("beforeend", N.map(comPostCard).join("")); comBindCards(list); off += N.length; if (N.length) last = N[N.length - 1].at; if (N.length < 20) more.remove(); }; }
@@ -223,16 +225,16 @@ function comComposer(body: HTMLElement): void {
   const draw = () => {
     body.innerHTML = '<div class="com-form cp-narrow"></div>';
     const f = body.querySelector(".com-form") as HTMLElement; f.before(comBackBtn({ tab: "ideas" }));
-    f.innerHTML = "<h2>" + escH(t("Nova publicação")) + '</h2><div class="cp-pills">' + [["idea", t("Ideia")], ["mind", t("Mind (post curto)")]].map(([k, l]) => '<button data-k="' + k + '" class="' + (kind === k ? "on" : "") + '">' + escH(l) + "</button>").join("") + "</div>" +
-      (kind === "idea" ? '<input id="cpTitle" maxlength="140" placeholder="' + escH(t("Título da ideia")) + '">' +
-        '<div class="com-row"><span class="tr-tag">' + escH(sym.replace(/^[A-Z0-9_]+:/, "") || "—") + '</span><span class="tr-tag">' + escH(TFMAP[iv] || iv || "") + '</span><div class="seg com-bias-seg">' + Object.entries(COM_BIAS).map(([k, [l, c]]) => '<button data-b="' + k + '" class="' + c + (bias === k ? " on" : "") + '">' + escH(t(l)) + "</button>").join("") + "</div></div>" : "") +
-      '<textarea id="cpBody" rows="' + (kind === "idea" ? 9 : 4) + '" maxlength="20000" placeholder="' + escH(kind === "idea" ? t("Explique a ideia: o que você vê no gráfico, entrada, alvos, invalidação…") : t("O que está pensando sobre o mercado?")) + '"></textarea>' +
-      "<h5>" + escH(t("Imagem")) + '</h5><div id="cpImgBox"></div>' +
+    f.innerHTML = "<h2>" + escH(t("Nova publicação")) + '</h2>' + ui.seg([["idea", t("Ideia")], ["mind", t("Mind (post curto)")]], kind, { key: "k" }) +
+      (kind === "idea" ? ui.field(t("Título"), ui.input({ id: "cpTitle", ph: t("Título da ideia"), attrs: { maxlength: 140 } })) +
+        '<div class="com-row">' + ui.tag(sym.replace(/^[A-Z0-9_]+:/, "") || "—") + (TFMAP[iv] || iv ? ui.tag(TFMAP[iv] || iv) : "") + ui.seg(Object.entries(COM_BIAS).map(([k, [l]]) => [k, t(l)] as [string, string]), bias, { key: "b" }) + "</div>" : "") +
+      ui.field(kind === "idea" ? t("Descrição") : t("Mind (post curto)"), ui.area({ id: "cpBody", ph: kind === "idea" ? t("Explique a ideia: o que você vê no gráfico, entrada, alvos, invalidação…") : t("O que está pensando sobre o mercado?"), attrs: { rows: kind === "idea" ? 9 : 4, maxlength: 20000 } })) +
+      '<div class="u-f"><span class="u-lab">' + escH(t("Imagem")) + '</span><div id="cpImgBox"></div></div>' +
       '<p class="note">' + escH(t("Publicações são públicas para quem tem conta no TradingMiu. Não é recomendação de investimento: escreva com responsabilidade.")) + "</p>" +
       '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "cpNo", kind: "quiet" }) + ui.btn(t("Publicar"), { id: "cpGo", kind: "main" }) + "</div>";
     const pick = comImgPicker($("cpImgBox") as HTMLElement, kind === "idea" ? "chart" : "none");
     body.querySelectorAll("[data-k]").forEach((b) => ((b as HTMLElement).onclick = () => { kind = (b as HTMLElement).dataset.k; draw(); }));
-    body.querySelectorAll("[data-b]").forEach((b) => ((b as HTMLElement).onclick = () => { bias = (b as HTMLElement).dataset.b; body.querySelectorAll("[data-b]").forEach((x) => x.classList.toggle("on", x === b)); }));
+    body.querySelectorAll("[data-b]").forEach((b) => ((b as HTMLElement).onclick = () => { bias = (b as HTMLElement).dataset.b; ui.segSet(b.parentElement as HTMLElement, b); }));
     ($("cpNo") as HTMLElement).onclick = () => comBackGo() || comGo({ tab: "ideas" }, false);
     ($("cpGo") as HTMLElement).onclick = async () => { const go = $("cpGo") as HTMLButtonElement; go.disabled = true;
       try { const image = (await pick()) || undefined;
@@ -254,7 +256,7 @@ async function comComments(box: HTMLElement, tp: string, id: string, ownerMine: 
 }
 function comReport(type: string, id: string): void {
   const { body, close } = railModal("comRep", t("Denunciar"), "min(420px, 94vw)");
-  body.innerHTML = '<p class="note">' + escH(t("Conte o motivo (spam, golpe, ofensa, conteúdo ilegal…). A equipe analisa as denúncias.")) + '</p><textarea id="crTxt" rows="3" maxlength="500" style="width:100%;box-sizing:border-box"></textarea><p class="btns" style="gap:8px"><button id="crNo">' + escH(t("Cancelar")) + '</button><button class="active" id="crGo">' + escH(t("Enviar denúncia")) + "</button></p>";
+  body.innerHTML = '<p class="note">' + escH(t("Conte o motivo (spam, golpe, ofensa, conteúdo ilegal…). A equipe analisa as denúncias.")) + '</p>' + ui.area({ id: "crTxt", attrs: { rows: 3, maxlength: 500, "aria-label": t("Denunciar") } }) + '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "crNo", kind: "quiet" }) + ui.btn(t("Enviar denúncia"), { id: "crGo", kind: "main" }) + "</div>";
   ($("crNo") as HTMLElement).onclick = close;
   ($("crGo") as HTMLElement).onclick = async () => { try { await comApi("/report", "POST", { type, id, reason: ($("crTxt") as HTMLTextAreaElement).value }); close(); toast(t("Comunidade"), t("Denúncia enviada. Obrigado!")); } catch (e) { comErr(e); } };
 }
@@ -280,8 +282,8 @@ async function comPostView(body: HTMLElement, id: string): Promise<void> {
   own.querySelectorAll("[data-x]").forEach((bt) => ((bt as HTMLElement).onclick = () => { const x = (bt as HTMLElement).dataset.x;
     if (x === "rep") comReport("post", p.id);
     if (x === "del") confirmBox(t("Excluir publicação"), t("Excluir esta publicação?"), t("Excluir"), async () => { await comApi("/posts/" + p.id, "DELETE"); comBack.length = 0; comGo({ tab: "ideas" }, false); });
-    if (x === "edit"){ const d = body.querySelector(".sp-desc") as HTMLElement; d.outerHTML = '<div class="sp-desc"><textarea class="com-edit" rows="10">' + escH(p.body) + '</textarea><p class="btns"><button class="active" id="cpSave">' + escH(t("Salvar")) + "</button></p></div>";
-      ($("cpSave") as HTMLElement).onclick = async () => { try { await comApi("/posts/" + p.id, "PUT", { title: p.title, body: (body.querySelector(".com-edit") as HTMLTextAreaElement).value }); comRender(); } catch (e) { comErr(e); } }; } }));
+    if (x === "edit"){ const d = body.querySelector(".sp-desc") as HTMLElement; d.outerHTML = '<div class="sp-desc com-edit">' + ui.area({ value: p.body, attrs: { rows: 10, "aria-label": t("Descrição") } }) + '<div class="cp-foot">' + ui.btn(t("Salvar"), { id: "cpSave", kind: "main" }) + "</div></div>";
+      ($("cpSave") as HTMLElement).onclick = async () => { try { await comApi("/posts/" + p.id, "PUT", { title: p.title, body: (body.querySelector(".com-edit textarea") as HTMLTextAreaElement).value }); comRender(); } catch (e) { comErr(e); } }; } }));
   comBindCards(body); comBindFollow(body);
   await comComments(body.querySelector(".com-cms") as HTMLElement, "post", p.id, !!p.mine);
 }
@@ -295,9 +297,9 @@ function comScriptCard(s: any): string {
     '<div class="cg-b"><h4>' + escH(s.title) + '</h4><div class="cg-ex">' + comText(ex) + "</div>" +
     comFoot(s, "script") + "</div></div>"; }
 async function comScripts(body: HTMLElement): Promise<void> {
-  body.innerHTML = comHead(t("Indicadores e estratégias"), t("Scripts Pine publicados por usuários (terceiros), com o código aberto."), '<button class="active" id="csPub">' + ph("plus") + escH(t("Publicar script")) + "</button>") +
-    '<div class="cp-bar"><div class="cp-pills">' + [["popular", t("Populares")], ["recent", t("Recentes")], ["fav", t("Meus favoritos")]].map(([k, l]) => '<button data-s="' + k + '" class="' + (comSort() === k ? "on" : "") + '">' + escH(l) + "</button>").join("") +
-    '</div><input type="search" id="csQ" placeholder="' + escH(t("Buscar scripts ou autores")) + '" value="' + escH(comV.q || "") + '"></div>' +
+  body.innerHTML = comHead(t("Indicadores e estratégias"), t("Scripts Pine publicados por usuários (terceiros), com o código aberto."), ui.btn(t("Publicar script"), { id: "csPub", kind: "main", icon: "plus" })) +
+    '<div class="cp-bar">' + ui.seg([["popular", t("Populares")], ["recent", t("Recentes")], ["fav", t("Meus favoritos")]], comSort(), { key: "s" }) +
+    ui.input({ id: "csQ", type: "search", icon: "magnifying-glass", ph: t("Buscar scripts ou autores"), value: comV.q || "", cls: "cp-q", attrs: { "aria-label": t("Buscar scripts ou autores") } }) + "</div>" +
     '<p class="note">' + escH(t("O TradingMiu não revisa nem garante esses códigos: confira o código antes de usar.")) + '</p><div class="cg-grid"></div>';
   comSubnav(body);
   const list = body.querySelector(".cg-grid") as HTMLElement, q = $("csQ") as HTMLInputElement;
@@ -394,7 +396,7 @@ function comPublish(body: HTMLElement, edit?: any): void {
 /* ---------- pessoas e notificações ---------- */
 async function comPeople(body: HTMLElement): Promise<void> {
   body.innerHTML = comHead(t("Pessoas"), t("Todo trader com conta no TradingMiu tem perfil público: siga, adicione como amigo ou mande mensagem.")) +
-    '<div class="cp-bar"><input type="search" id="cuQ" placeholder="' + escH(t("Buscar por @apelido ou nome")) + '" value="' + escH(comV.q || "") + '"></div><div class="cu-friends"></div><div class="cu-list"></div>';
+    '<div class="cp-bar">' + ui.input({ id: "cuQ", type: "search", icon: "magnifying-glass", ph: t("Buscar por @apelido ou nome"), value: comV.q || "", cls: "cp-q", attrs: { "aria-label": t("Buscar por @apelido ou nome") } }) + '</div><div class="cu-friends"></div><div class="cu-list"></div>';
   comSubnav(body);
   const list = body.querySelector(".cu-list") as HTMLElement, q = $("cuQ") as HTMLInputElement;
   const row = (u: any, extra = "") => '<div class="cu-row" data-h="' + escH(u.handle) + '">' + comAva(u, 40) + '<div class="grow"><b>' + escH(u.name || u.handle) + "</b>" + (u.staff ? ' <span class="com-staff">' + escH(t("Equipe")) + "</span>" : "") + ' <span class="com-h">@' + escH(u.handle) + "</span>" + (u.bio ? '<div class="muted">' + escH(u.bio) + "</div>" : "") + "</div>" + extra + "</div>";
@@ -402,8 +404,8 @@ async function comPeople(body: HTMLElement): Promise<void> {
     list.innerHTML = "<h3>" + escH(q.value.trim() ? t("Resultados") : t("Traders na comunidade")) + "</h3>" + (L.length ? L.map((u) => row(u, '<span class="muted">' + escH(t("{0} seguidores", u.followers)) + "</span>")).join("") : '<p class="note">' + escH(t("Ninguém encontrado.")) + "</p>"); };
   let tq: any = 0; q.oninput = () => { clearTimeout(tq); tq = setTimeout(load, 300); };
   const F: any[] = await comApi("/friends").catch(() => []), fb = body.querySelector(".cu-friends") as HTMLElement;
-  if (F.length) fb.innerHTML = "<h3>" + escH(t("Amigos")) + "</h3>" + F.map((u) => row(u, u.status === "ok" ? '<button class="ghost" data-msg="' + escH(u.handle) + '" title="' + escH(t("Mensagem")) + '">' + ph("envelope-simple") + "</button>"
-    : u.sentByMe ? '<span class="muted">' + escH(t("Pedido enviado")) + "</span>" : '<button class="active" data-acc="' + escH(u.handle) + '">' + escH(t("Aceitar")) + '</button><button data-dec="' + escH(u.handle) + '">' + escH(t("Recusar")) + "</button>")).join("");
+  if (F.length) fb.innerHTML = "<h3>" + escH(t("Amigos")) + "</h3>" + F.map((u) => row(u, u.status === "ok" ? ui.icon("envelope-simple", t("Mensagem"), { data: { msg: u.handle } })
+    : u.sentByMe ? '<span class="muted">' + escH(t("Pedido enviado")) + "</span>" : ui.btn(t("Aceitar"), { kind: "main", sm: true, data: { acc: u.handle } }) + ui.btn(t("Recusar"), { sm: true, data: { dec: u.handle } }))).join("");
   fb.querySelectorAll("[data-msg]").forEach((b) => ((b as HTMLElement).onclick = (e) => { e.stopPropagation(); chatOpen((b as HTMLElement).dataset.msg); }));
   fb.querySelectorAll("[data-acc],[data-dec]").forEach((b) => ((b as HTMLElement).onclick = async (e) => { e.stopPropagation(); const h = (b as HTMLElement).dataset.acc || (b as HTMLElement).dataset.dec;
     try { await comApi("/u/" + encodeURIComponent(h) + "/friend", (b as HTMLElement).dataset.acc ? "POST" : "DELETE", (b as HTMLElement).dataset.acc ? {} : undefined); comRender(); } catch (er) { comErr(er); } }));
@@ -420,7 +422,7 @@ async function comNotesView(body: HTMLElement): Promise<void> {
   const seen = +store.newsSeen || 0;
   let L: any[] = nf === "news" ? NW : nf === "comment" ? N.filter((n) => n.kind === "comment") : N.concat(NW);
   L = L.slice().sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  const pills = [["all", t("Todos")], ["comment", t("Comentários")], ["news", t("Anúncios do app")]];
+  const pills: [string, string][] = [["all", t("Todos")], ["comment", t("Comentários")], ["news", t("Anúncios do app") + (comNewsUnread() ? " (" + comNewsUnread() + ")" : "")]];
   const logo = '<span class="cn-logo">' + ((window as any).tmLogo ? (window as any).tmLogo("N") : ph("megaphone")) + "</span>";
   const row = (n: any) => {
     if (n.news){ const isNew = n.nid > seen;
@@ -429,8 +431,8 @@ async function comNotesView(body: HTMLElement): Promise<void> {
     const thumb = n.hasImage && n.targetId ? '<img class="cn-th" loading="lazy" src="' + escH(comImgUrl(n.targetType === "script" ? "scripts" : "posts", n.targetId)) + '" alt="">' : "";
     return '<div class="cn-row' + (n.readAt ? "" : " new") + '" data-k="' + escH(n.kind) + '" data-tt="' + escH(n.targetType || "") + '" data-tid="' + escH(n.targetId || "") + '" data-hh="' + escH(n.handle || "") + '">' + (n.handle ? comAva(n, 44) : '<span class="cn-ic">' + ph(k[0]) + "</span>") +
       '<div class="grow"><div><b>' + escH(n.handle || "?") + "</b> " + escH(verb) + "</div>" + (n.title ? '<div class="cn-tt">' + escH(n.title) + "</div>" : "") + '<div class="muted">' + comAgo(n.at) + "</div>" +
-      (n.kind === "friend_req" ? '<div class="cn-btns"><button class="active" data-acc="' + escH(n.handle) + '">' + escH(t("Aceitar")) + '</button><button data-dec="' + escH(n.handle) + '">' + escH(t("Recusar")) + "</button></div>" : "") + "</div>" + thumb + "</div>"; };
-  body.innerHTML = '<div class="cp-pills cn-pills">' + pills.map(([k, l]) => '<button data-nf="' + k + '" class="' + (nf === k ? "on" : "") + '">' + escH(l) + (k === "news" && comNewsUnread() ? ' <i class="com-badge">' + comNewsUnread() + "</i>" : "") + "</button>").join("") + '</div><div class="cn-list">' +
+      (n.kind === "friend_req" ? '<div class="cn-btns">' + ui.btn(t("Aceitar"), { kind: "main", sm: true, data: { acc: n.handle } }) + ui.btn(t("Recusar"), { sm: true, data: { dec: n.handle } }) + "</div>" : "") + "</div>" + thumb + "</div>"; };
+  body.innerHTML = '<div class="cp-bar">' + ui.seg(pills, nf, { key: "nf" }) + '</div><div class="cn-list">' +
     (L.length ? L.map(row).join("") : '<p class="note">' + escH(!comLogged() && nf !== "news" ? t("Entre na sua conta para ver as notificações da comunidade.") : t("Nada por aqui ainda.")) + "</p>") + "</div>";
   body.querySelectorAll("[data-nf]").forEach((b) => ((b as HTMLElement).onclick = () => comGo({ ...comV, q: (b as HTMLElement).dataset.nf }, false)));
   body.querySelectorAll(".cn-row").forEach((r) => ((r as HTMLElement).onclick = (e) => { if ((e.target as Element).closest("button,a")) return; const d = (r as HTMLElement).dataset;
@@ -448,7 +450,7 @@ async function comNotesView(body: HTMLElement): Promise<void> {
 async function comConvs(body: HTMLElement, open: (h: string) => void): Promise<void> {
   const [L, F]: any[] = await Promise.all([comApi("/dm"), comApi("/friends").catch(() => [])]);
   const fr = F.filter((f: any) => f.status === "ok" && !L.some((c: any) => c.handle === f.handle));
-  body.innerHTML = '<div class="com-bar"><input id="cdTo" placeholder="' + escH(t("Nova conversa: @apelido")) + '"><button class="active" id="cdGo">' + ph("paper-plane-tilt") + "</button></div>" +
+  body.innerHTML = '<div class="com-bar">' + ui.input({ id: "cdTo", ph: t("Nova conversa: @apelido"), attrs: { "aria-label": t("Nova conversa: @apelido") } }) + ui.icon("paper-plane-tilt", t("Enviar"), { id: "cdGo", kind: "main" }) + "</div>" +
     (L.length ? L.map((c: any) => '<div class="com-conv' + (c.unread ? " unread" : "") + '" data-c="' + escH(c.handle) + '">' + comAva(c, 36) + '<div class="grow"><b>' + escH(c.name || c.handle) + '</b> <span class="com-h">@' + escH(c.handle) + '</span><div class="muted">' + (c.lastMine ? escH(t("Você")) + ": " : "") + escH(c.last) + '</div></div><div class="com-cr"><span class="muted">' + comAgo(c.at) + "</span>" + (c.unread ? '<i class="com-badge">' + (Number(c.unread) || 0) + "</i>" : "") + "</div></div>").join("")
       : '<p class="note">' + escH(t("Nenhuma conversa ainda. Abra o perfil de alguém e toque em Mensagem, ou digite o @apelido acima.")) + "</p>") +
     (fr.length ? "<h5>" + escH(t("Amigos")) + "</h5>" + fr.map((f: any) => '<div class="com-conv" data-c="' + escH(f.handle) + '">' + comAva(f, 30) + '<div class="grow"><b>' + escH(f.name || f.handle) + '</b> <span class="com-h">@' + escH(f.handle) + "</span></div></div>").join("") : "");
@@ -459,8 +461,8 @@ async function comConvs(body: HTMLElement, open: (h: string) => void): Promise<v
 async function comThread(body: HTMLElement, h: string, back: () => void): Promise<void> {
   clearInterval(comDmPoll); comDmPoll = 0;
   const d = await comApi("/dm/" + encodeURIComponent(h));
-  body.innerHTML = '<div class="com-thead"><button class="ghost" id="cdBk">' + ph("caret-left") + "</button>" + comWho(d.with) + '</div><div class="com-msgs"></div>' +
-    (d.canDm ? '<div class="com-cin"><textarea rows="2" maxlength="2000" placeholder="' + escH(t("Mensagem…")) + '"></textarea><button class="active">' + ph("paper-plane-tilt") + "</button></div>" : '<p class="note">' + escH(t("Esta pessoa não recebe mensagens suas (privacidade ou bloqueio). Amigos sempre podem conversar.")) + "</p>");
+  body.innerHTML = '<div class="com-thead">' + ui.icon("caret-left", t("Voltar"), { id: "cdBk", sm: true }) + comWho(d.with) + '</div><div class="com-msgs"></div>' +
+    (d.canDm ? '<div class="com-cin">' + ui.area({ ph: t("Mensagem…"), attrs: { rows: 2, maxlength: 2000, "aria-label": t("Mensagem…") } }) + ui.icon("paper-plane-tilt", t("Enviar"), { kind: "main" }) + "</div>" : '<p class="note">' + escH(t("Esta pessoa não recebe mensagens suas (privacidade ou bloqueio). Amigos sempre podem conversar.")) + "</p>");
   ($("cdBk") as HTMLElement).onclick = back;
   const box = body.querySelector(".com-msgs") as HTMLElement; let first = true;
   const paint = (M: any[]) => { const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -477,10 +479,10 @@ async function comThread(body: HTMLElement, h: string, back: () => void): Promis
 }
 function chatRender(): void {
   const pn = $("comPane"); if (!pn) return;
-  pn.innerHTML = '<div class="rp-head"><h3>' + escH(t("Mensagens")) + '</h3><button class="rd-x" aria-label="' + escH(t("Fechar")) + '">' + ph("x") + '</button></div><div class="com-body chat-body"></div>';
+  pn.innerHTML = ui.head(t("Mensagens"), ui.icon("x", t("Fechar"), { cls: "rd-x" })) + '<div class="com-body chat-body"></div>';
   (pn.querySelector(".rd-x") as HTMLElement).onclick = () => { if (store.sideTab === "comPane"){ store.sideOpen = false; syncSide(); save(); } };
   const body = pn.querySelector(".chat-body") as HTMLElement;
-  if (!comLogged()){ body.innerHTML = '<div class="com-empty">' + ph("chat-circle-dots") + "<p>" + escH(t("Entre na sua conta para conversar com outros traders.")) + '</p><button class="active" id="chLogin">' + escH(t("Entrar")) + "</button></div>"; ($("chLogin") as HTMLElement).onclick = () => tmAuth.login(); return; }
+  if (!comLogged()){ body.innerHTML = '<div class="com-empty">' + ph("chat-circle-dots") + "<p>" + escH(t("Entre na sua conta para conversar com outros traders.")) + '</p>' + ui.btn(t("Entrar"), { id: "chLogin", kind: "main" }) + "</div>"; ($("chLogin") as HTMLElement).onclick = () => tmAuth.login(); return; }
   body.innerHTML = '<p class="note">' + escH(t("Carregando…")) + "</p>";
   const p = chatV.handle ? comThread(body, chatV.handle, () => { chatV = {}; chatRender(); }) : comConvs(body, (h) => { chatV = { handle: h }; chatRender(); });
   p.catch((e) => { body.innerHTML = '<p class="ts-err">' + escH(String(e && e.message || e)) + "</p>"; });
@@ -524,18 +526,18 @@ async function comProfile(body: HTMLElement, h: string): Promise<void> {
   const p = await comApi("/u/" + encodeURIComponent(h)), tab = comV.sub || "ideas";
   const LINKS: Record<string, [string, (v: string) => string]> = { x: ["X", (v) => "https://x.com/" + v], youtube: ["YouTube", (v) => "https://youtube.com/@" + v], instagram: ["Instagram", (v) => "https://instagram.com/" + v], telegram: ["Telegram", (v) => "https://t.me/" + v], tradingview: ["TradingView", (v) => "https://www.tradingview.com/u/" + v + "/"], site: ["Site", (v) => v] };
   const links = Object.entries(p.links || {}).map(([k, v]) => { const L = LINKS[k]; if (!L) return ""; const url = /^https:/.test(String(v)) ? String(v) : L[1](String(v)); return '<a href="' + escH(url) + '" target="_blank" rel="noopener nofollow">' + escH(L[0]) + "</a>"; }).filter(Boolean).join(" · ");
-  const FR: Record<string, [string, string, string]> = { none: [t("Adicionar amigo"), "user-plus", ""], sent: [t("Pedido enviado"), "user-plus", "sent"], received: [t("Aceitar amizade"), "user-check", "recv"], friends: [t("Amigos"), "user-check", "ok"] };
+  const FR: Record<string, [string, string]> = { none: [t("Adicionar amigo"), "user-plus"], sent: [t("Pedido enviado"), "user-plus"], received: [t("Aceitar amizade"), "user-check"], friends: [t("Amigos"), "user-check"] };
   const fr = FR[p.friend || "none"] || FR.none;
-  const actions = p.isMe ? '<button class="pf-cfg" id="pfEdit">' + ph("gear") + escH(t("Editar perfil")) + '</button><button class="pf-cfg" id="pfNew">' + ph("plus") + escH(t("Publicar")) + "</button>"
-    : '<button class="' + (p.isFollowing ? "pf-cfg" : "active pf-main") + '" id="pfFol">' + escH(p.isFollowing ? t("Seguindo") : t("Seguir")) + '</button><button class="pf-cfg pf-fr ' + fr[2] + '" id="pfFr">' + ph(fr[1]) + escH(fr[0]) + "</button>" +
-      (p.canDm ? '<button class="pf-cfg pf-ic" id="pfMsg" title="' + escH(t("Mensagem")) + '">' + ph("envelope-simple") + "</button>" : "") + '<button class="pf-cfg pf-ic" id="pfMore">' + ph("dots-three") + "</button>";
+  const actions = p.isMe ? ui.btn(t("Editar perfil"), { id: "pfEdit", icon: "gear" }) + ui.btn(t("Publicar"), { id: "pfNew", kind: "main", icon: "plus" })
+    : ui.btn(p.isFollowing ? t("Seguindo") : t("Seguir"), { id: "pfFol", kind: p.isFollowing ? "plain" : "main", icon: p.isFollowing ? "check" : undefined }) + ui.btn(fr[0], { id: "pfFr", icon: fr[1] }) +
+      (p.canDm ? ui.icon("envelope-simple", t("Mensagem"), { id: "pfMsg", kind: "plain" }) : "") + ui.icon("dots-three", t("Mais"), { id: "pfMore", kind: "plain" });
   body.innerHTML = '<div class="pf-top"><div class="pf-ava">' + comAva(p, 168) + '</div><div class="pf-main-col"><div class="pf-name"><h1>' + escH(p.handle) + "</h1>" + (p.staff ? '<span class="pf-badge">' + escH(t("Equipe")) + "</span>" : "") + (p.name && p.name !== p.handle ? '<span class="muted pf-real">' + escH(p.name) + "</span>" : "") + "</div>" +
     '<div class="pf-cnt"><div><span>' + escH(t("Seguidores")) + "</span><b>" + (Number(p.followers) || 0) + "</b></div><div><span>" + escH(t("Seguindo")) + "</span><b>" + (Number(p.following) || 0) + "</b></div><div><span>" + escH(t("Amigos")) + "</span><b>" + (Number(p.friends) || 0) + "</b></div><div><span>" + escH(t("Ideias")) + "</span><b>" + (Number(p.ideas) || 0) + "</b></div><div><span>" + escH(t("Scripts")) + "</span><b>" + (Number(p.scripts) || 0) + "</b></div></div>" +
-    (p.bio ? '<div class="pf-bio">' + comText(p.bio) + (p.isMe ? ' <button class="ghost pf-pen" id="pfPen" title="' + escH(t("Editar bio")) + '">' + ph("pencil-simple") + "</button>" : "") + "</div>"
-      : p.isMe ? '<div class="pf-bio muted">' + escH(t("Escreva uma bio para os outros traders conhecerem você.")) + ' <button class="ghost pf-pen" id="pfPen">' + ph("pencil-simple") + "</button></div>" : "") +
+    (p.bio ? '<div class="pf-bio">' + comText(p.bio) + (p.isMe ? " " + ui.icon("pencil-simple", t("Editar bio"), { id: "pfPen", sm: true }) : "") + "</div>"
+      : p.isMe ? '<div class="pf-bio muted">' + escH(t("Escreva uma bio para os outros traders conhecerem você.")) + " " + ui.icon("pencil-simple", t("Editar bio"), { id: "pfPen", sm: true }) + "</div>" : "") +
     '<div class="pf-join">' + ph("calendar") + escH(t("Entrou em {0}", comDate(p.joined))) + (links ? '<span class="pf-links">' + links + "</span>" : "") + "</div></div>" +
     '<div class="pf-act">' + actions + "</div></div>" +
-    '<div class="pf-tabs">' + [["ideas", t("Ideias")], ["minds", "Minds"], ["scripts", t("Scripts")]].map(([k, l]) => '<button data-pt="' + k + '" class="' + (tab === k ? "on" : "") + '">' + escH(l) + "</button>").join("") + '</div><div class="pf-list"></div>';
+    ui.tabs([["ideas", t("Ideias")], ["minds", "Minds"], ["scripts", t("Scripts")]], tab, { cls: "pf-tabs" }) + '<div class="pf-list"></div>';
   if (comBack.length) body.prepend(comBackBtn({ tab: "ideas" }));
   const ed = $("pfEdit"); if (ed) ed.onclick = () => comGo({ tab: "profile", sub: "edit" });
   const pen = $("pfPen"); if (pen) pen.onclick = () => comGo({ tab: "profile", sub: "edit" });
@@ -549,11 +551,11 @@ async function comProfile(body: HTMLElement, h: string): Promise<void> {
     else go("POST"); };
   const ms = $("pfMsg"); if (ms) ms.onclick = () => chatOpen(p.handle);
   const mo = $("pfMore"); if (mo) mo.onclick = () => menuAt(mo, [[p.blocked ? t("Desbloquear") : t("Bloquear"), async () => { await comApi("/u/" + encodeURIComponent(p.handle) + "/block", p.blocked ? "DELETE" : "POST", p.blocked ? undefined : {}); comRender(); }], [t("Denunciar perfil"), () => comReport("user", p.id)]]);
-  body.querySelectorAll("[data-pt]").forEach((b) => ((b as HTMLElement).onclick = () => comGo({ ...comV, handle: p.handle, sub: (b as HTMLElement).dataset.pt }, false)));
+  body.querySelectorAll(".pf-tabs [data-tab]").forEach((b) => ((b as HTMLElement).onclick = () => comGo({ ...comV, handle: p.handle, sub: (b as HTMLElement).dataset.tab }, false)));
   const box = body.querySelector(".pf-list") as HTMLElement;
-  const empty = (ic: string, h: string, msg: string, btn: string, go: () => void) => { box.innerHTML = '<div class="pf-empty">' + ph(ic) + "<b>" + escH(h) + "</b><p>" + escH(msg) + '</p><button class="pf-light">' + escH(btn) + "</button></div>"; (box.querySelector("button") as HTMLElement).onclick = go; };
+  const empty = (ic: string, h: string, msg: string, btn: string, go: () => void) => { box.innerHTML = ui.empty(ic, h, msg, ui.btn(btn, { kind: p.isMe ? "main" : "plain" })); (box.querySelector("button") as HTMLElement).onclick = go; };
   if (tab === "scripts"){
-    box.innerHTML = '<div class="pf-sh"><h2>' + escH(t("Indicadores e estratégias")) + '</h2><span class="cp-sp"></span><label class="pf-q">' + ph("magnifying-glass") + '<input type="search" placeholder="' + escH(t("Pesquisar")) + '"></label></div><div class="cg-grid pf-grid"></div>';
+    box.innerHTML = '<div class="pf-sh"><h2>' + escH(t("Indicadores e estratégias")) + '</h2><span class="cp-sp"></span>' + ui.input({ type: "search", icon: "magnifying-glass", ph: t("Pesquisar"), cls: "cp-q", attrs: { "aria-label": t("Pesquisar") } }) + '</div><div class="cg-grid pf-grid"></div>';
     const grid = box.querySelector(".cg-grid") as HTMLElement, q = box.querySelector("input") as HTMLInputElement;
     const L: any[] = await comApi("/scripts?sort=recent&limit=100&handle=" + encodeURIComponent(p.handle));
     const draw = () => { const f = q.value.trim().toLowerCase(), M = L.filter((x) => !f || (x.title + " " + (x.excerpt || "")).toLowerCase().includes(f));
@@ -570,10 +572,10 @@ async function comProfile(body: HTMLElement, h: string): Promise<void> {
 function comProfileForm(body: HTMLElement): void {
   const m = comMe || {}, L = m.links || {};
   body.innerHTML = '<div class="com-form cp-narrow"><h2>' + escH(t("Editar perfil")) + "</h2>" +
-    '<label class="bot-mini">' + escH(t("Apelido")) + '<div class="bot-in"><span>@</span><input id="pfH" maxlength="20" value="' + escH(m.handle || "") + '"></div></label>' +
-    '<label class="bot-mini">' + escH(t("Bio")) + '<textarea id="pfB" rows="4" maxlength="500" placeholder="' + escH(t("Conte quem você é, como opera, mercados que acompanha…")) + '">' + escH(m.bio || "") + "</textarea></label>" +
-    "<h5>" + escH(t("Links")) + '</h5><div class="bot-grid">' + [["x", "X (@usuário)"], ["youtube", "YouTube (@canal)"], ["instagram", "Instagram"], ["telegram", "Telegram"], ["tradingview", "TradingView"], ["site", t("Site (https://…)")]].map(([k, l]) => '<label class="bot-mini">' + escH(l) + '<input data-l="' + k + '" value="' + escH(L[k] || "") + '"></label>').join("") + "</div>" +
-    '<label class="bot-mini">' + escH(t("Quem pode me mandar mensagem")) + '<select id="pfDm">' + [["all", t("Todos")], ["following", t("Só quem eu sigo (e amigos)")], ["none", t("Só amigos (e quem eu já escrevi)")]].map(([k, l]) => '<option value="' + k + '"' + ((m.dm || "all") === k ? " selected" : "") + ">" + escH(l) + "</option>").join("") + "</select></label>" +
+    ui.field(t("Apelido"), ui.input({ id: "pfH", lead: "@", value: m.handle || "", cls: "pf-h", attrs: { maxlength: 20 } })) +
+    ui.field(t("Bio"), ui.area({ id: "pfB", value: m.bio || "", ph: t("Conte quem você é, como opera, mercados que acompanha…"), attrs: { rows: 4, maxlength: 500 } })) +
+    ui.sec(t("Links")) + '<div class="bot-grid">' + [["x", "X (@usuário)"], ["youtube", "YouTube (@canal)"], ["instagram", "Instagram"], ["telegram", "Telegram"], ["tradingview", "TradingView"], ["site", t("Site (https://…)")]].map(([k, l]) => ui.field(l, ui.input({ value: L[k] || "", data: { l: k } }))).join("") + "</div>" +
+    ui.field(t("Quem pode me mandar mensagem"), ui.select([["all", t("Todos")], ["following", t("Só quem eu sigo (e amigos)")], ["none", t("Só amigos (e quem eu já escrevi)")]], { id: "pfDm", value: m.dm || "all" })) +
     '<p class="note">' + escH(t("Nome e foto vêm da sua conta (Configurações › Perfil).")) + "</p>" +
     '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "pfNo", kind: "quiet" }) + ui.btn(t("Salvar"), { id: "pfGo", kind: "main" }) + "</div></div>";
   ($("pfNo") as HTMLElement).onclick = () => comBackGo() || comGo({ tab: "profile" }, false);
@@ -657,6 +659,7 @@ function comSyncRail(): void { comPagePlace(); const nt = comPageIsOpen() && com
 /* ---------- Android ---------- */
 function comOpenMobile(tab: ComView["tab"], v?: ComView): void {
   let ov = $("comMobile"); if (!ov){ ov = document.createElement("div"); ov.id = "comMobile"; ov.className = "com-page"; document.body.appendChild(ov); }
+  const mn = $("mNav"); if (mn && mn.offsetHeight) ov.style.bottom = mn.offsetHeight + "px";   /* encosta na barra de baixo */
   ov.style.display = "flex"; comBack.length = 0; comV = v || { tab, feedTab: "recent" }; comMe = null; comRender();
 }
 function comCloseMobile(): void { const ov = $("comMobile"); if (ov) ov.style.display = "none"; clearInterval(comDmPoll); }

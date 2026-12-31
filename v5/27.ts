@@ -83,12 +83,12 @@ function stRender(){
   const dfmt = ms => ms ? new Date(ms).toLocaleDateString(LOCALE, {day:"numeric", month:"short", year:"numeric"}) : "";
   const h = stSt.h || store.stH || 360; el.style.height = stSt.open ? h + "px" : "38px";
   el.innerHTML = '<div class="stdrag" title="' + t("Arraste para ajustar a altura") + '"></div>' +
-    '<div class="sthead"><button class="stname">' + ph("chart-line-up") + " " + escH(title) + (L.length > 1 ? " " + ph("caret-down") : "") + '</button>' +
-    '<span class="stseg"><button data-v="m" class="' + (stSt.view === "m" ? "on" : "") + '" title="' + t("Métricas") + '">' + ph("chart-line") + '</button><button data-v="l" class="' + (stSt.view === "l" ? "on" : "") + '" title="' + t("Lista de negociações") + '">' + ph("list-bullets") + "</button></span>" +
+    '<div class="sthead">' + ui.btn(title, {kind:"quiet", sm:true, icon:"chart-line-up", tail:L.length > 1 ? "caret-down" : undefined, cls:"stname"}) +
+    '<span class="stseg">' + ui.icon("chart-line", t("Métricas"), {sm:true, on:stSt.view === "m", data:{v:"m"}}) + ui.icon("list-bullets", t("Lista de negociações"), {sm:true, on:stSt.view === "l", data:{v:"l"}}) + "</span>" +
     '<span class="stinfo">' + ph("calendar") + " " + dfmt(d0) + " — " + dfmt(d1) + "</span>" +
     '<span class="stinfo">' + ph("currency-circle-dollar") + " " + pineVol(st.cap) + " USDT</span>" +
-    '<button class="stprops ghost" title="' + t("Propriedades da estratégia") + '">' + ph("gear") + "</button>" +
-    '<span style="flex:1"></span><button class="stcsv ghost" title="' + t("Exportar negociações (CSV)") + '">' + ph("download-simple") + '</button><button class="stmin ghost" title="' + (stSt.open ? t("Recolher") : t("Expandir")) + '">' + ph(stSt.open ? "caret-down" : "caret-up") + "</button></div>" +
+    ui.icon("gear", t("Propriedades da estratégia"), {sm:true, cls:"stprops"}) +
+    '<span style="flex:1"></span>' + ui.icon("download-simple", t("Exportar negociações (CSV)"), {sm:true, cls:"stcsv"}) + ui.icon(stSt.open ? "caret-down" : "caret-up", stSt.open ? t("Recolher") : t("Expandir"), {sm:true, cls:"stmin"}) + "</div>" +
     '<div class="stbody"></div>';
   const body = el.querySelector(".stbody"); body.hidden = !stSt.open;
   if (stSt.open){ if (stSt.view === "l") stList(body, st, c); else stMetrics(body, st, c); }
@@ -114,11 +114,11 @@ function stMetrics(body, st, c){
     stKV(t("Drawdown máximo"), stCur(st.dd) + " " + '<small>' + stFmt(st.ddPct) + "%</small>") +
     stKV(t("Negociações lucrativas"), stFmt(pw) + "% <small>" + st.wins.length + "/" + st.cl.length + "</small>") +
     stKV(t("Fator de lucro"), st.pf === Infinity ? "∞" : stFmt(st.pf, 3)) + "</div>" +
-    '<h3>' + t("Desempenho") + '</h3><div class="stleg"><label><i style="background:#089981"></i>' + t("L&P acumulado") + ' <b class="' + (st.net >= 0 ? "up" : "dn") + '">' + stFmt(st.net) + '</b></label><label class="stbh"><input type="checkbox"' + (stSt.bh ? " checked" : "") + '> <i style="background:#787b86"></i>' + t("Buy & hold") + " <b>" + stFmt(st.bh) + "</b></label></div><div class=\"stchart\"></div>" +
+    '<h3>' + t("Desempenho") + '</h3><div class="stleg"><label><i style="background:#089981"></i>' + t("L&P acumulado") + ' <b class="' + (st.net >= 0 ? "up" : "dn") + '">' + stFmt(st.net) + '</b></label>' + ui.check(t("Buy & hold"), {cls:"stbh", on:!!stSt.bh}) + '<label><i style="background:#787b86"></i><b>' + stFmt(st.bh) + "</b></label></div><div class=\"stchart\"></div>" +
     '<h3>' + t("Análise de desempenho") + '</h3><div class="stgrid">' +
     stKV(t("Lucro bruto"), stCur(st.gp) + " " + stPct(st.gp / st.cap * 100)) + stKV(t("Prejuízo bruto"), stCur(st.gl) + " " + stPct(st.gl / st.cap * 100)) +
     stKV(t("Fator de lucro"), st.pf === Infinity ? "∞" : stFmt(st.pf, 3)) + stKV(t("Taxa de comissão"), stFmt(st.gp + st.gl ? st.comm / (st.gp + st.gl) * 100 : 0) + "%") + "</div>" +
-    '<div class="stsub"><b>' + t("Lucros e prejuízos") + '</b><span class="stseg2"><button data-g="sig" class="' + (stSt.g !== "side" ? "on" : "") + '">' + t("Por sinais") + '</button><button data-g="side" class="' + (stSt.g === "side" ? "on" : "") + '">' + t("Por lado") + "</button></span></div>" +
+    '<div class="stsub"><b>' + t("Lucros e prejuízos") + '</b>' + ui.seg([["sig", t("Por sinais")], ["side", t("Por lado")]], stSt.g === "side" ? "side" : "sig", {key:"g", cls:"stseg2"}) + "</div>" +
     '<div class="stbars"></div>' +
     '<h3>' + t("Análise de negociações") + '</h3><div class="stgrid">' +
     stKV(t("Expectativa"), stCur(st.expect) + " " + stPct(st.expectPct), t("Resultado médio por negociação")) + stKV(t("Maior lucro"), stCur(st.maxW)) + stKV(t("Maior perda"), stCur(st.maxL)) +
@@ -130,7 +130,7 @@ function stMetrics(body, st, c){
     '<h3>' + t("Distribuição dos retornos") + '</h3><div class="sthist"></div>';
   const bw = body.querySelector(".stbars"), paintBars = () => { const g = stSt.g === "side" ? [[t("Comprado"), st.long], [t("Vendido"), st.short]] : Object.entries(st.bySig);
     const all = [[t("Todos os sinais"), st.net]].concat(g), mx = Math.max(1e-9, ...all.map(x => Math.abs(x[1]))); bw.innerHTML = all.map(([k, v]) => stBarRow(k, v, mx)).join(""); };
-  paintBars(); body.querySelectorAll(".stseg2 button").forEach(b => b.onclick = () => { stSt.g = b.dataset.g; body.querySelectorAll(".stseg2 button").forEach(x => x.classList.toggle("on", x === b)); paintBars(); });
+  paintBars(); body.querySelectorAll(".stseg2 button").forEach(b => b.onclick = () => { stSt.g = b.dataset.g; ui.segSet(b.parentElement, b); paintBars(); });
   body.querySelector(".stbh input").onchange = e => { stSt.bh = e.target.checked; stRender(); };
   /* curva de L&P acumulado (área verde/vermelha em relação a zero) e buy & hold */
   const ce = body.querySelector(".stchart");

@@ -274,7 +274,7 @@ function renderAbout(pn?){
       const lnkS = (u: string) => { const m = /^https:\/\/(?:www\.)?(.*\/)([^/]+)\/?$/.exec(u) || ["", "", u]; return '<a href="' + escH(u) + '" title="' + escH(u) + '" target="_blank" rel="noopener"><i>' + escH(m[1]) + '</i>' + escH(m[2]) + '</a>'; };
       const row = (ic?, lab?, html?) => '<div class="ab-row">' + ph(ic) + '<span class="ab-l">' + escH(lab) + '</span><span class="ab-v">' + html + '</span></div>';
       pn.innerHTML = ui.sec("TradingMiu") + '<div class="note">' + escH(t("Versão {0}", window.TM_VER || "")) + '</div>' +
-        ui.sec(t("Downloads")) + '<div class="note" id="pubDl">' + escH(t("Carregando…")) + '</div><p class="btns" style="margin-top:10px"><a class="active" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:6px;text-decoration:none" href="/downloads" target="_blank" rel="noopener">' + escH(t("Página de downloads")) + '</a></p>' +
+        ui.sec(t("Downloads")) + '<div class="note" id="pubDl">' + escH(t("Carregando…")) + '</div><p class="btns" style="margin-top:10px">' + ui.btn(t("Página de downloads"), {id:"abDl", icon:"download-simple"}) + '</p>' +
         /* contatos */
         ui.sec(t("Contatos")) + '' +
         '<div class="ab-sub">Steify</div>' + row("github-logo", "GitHub", lnkS(L.steifyGithub)) + row("globe-simple", t("Site"), lnk(L.steifySite, L.steifySite.replace("https://", ""))) +
@@ -291,6 +291,7 @@ function renderAbout(pn?){
       pn.querySelectorAll(".ab-copy").forEach((b?) => b.onclick = () => donCopy(b.dataset.addr));
       pn.querySelectorAll(".ab-key").forEach((b?) => b.onclick = () => { const o = b.classList.toggle("open"); if (o) b.textContent = b.dataset.addr; else b.innerHTML = donShort(b.dataset.addr); b.setAttribute("aria-expanded", String(o)); });
       pn.querySelectorAll(".ab-qr").forEach((b?) => b.onclick = () => donQR(b.dataset.qr, b.dataset.addr, b.dataset.pix === "1"));
+      const dl = pn.querySelector("#abDl"); if (dl) dl.onclick = () => window.open("https://tradingmiu.steify.com/downloads", "_blank", "noopener");
       const ar = pn.querySelector("#abReport"); if (ar) ar.onclick = () => { const m = $("appCfgModal"); if (m) m.remove(); openReport(); };
       const api = (window.tmAuth && tmAuth.api) || (location.origin === "https://tradingmiu.steify.com" ? "/api" : "https://tradingmiu.steify.com/api");
       fetch(api + "/app/downloads").then((r?) => r.json()).then((j?) => {
