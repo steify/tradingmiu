@@ -3,6 +3,21 @@
 O que muda em cada versão do TradingMiu (Windows, macOS, Linux, Android e web), da mais nova para a mais antiga.
 What changes in each TradingMiu version (Windows, macOS, Linux, Android and web), newest first.
 
+## 1.0.5 — 2026
+**Português**
+- Replay de barras: nova função para voltar no tempo e ver o gráfico avançar vela a vela.
+- Alertas, desenhos e listas: correção na sincronização entre janelas e aparelhos.
+- Celular: voltar agora leva à lista de ativos.
+- Agentes de IA (computador): agora também comandam gráficos, layouts, indicadores, desenhos e listas, sem enviar ordens.
+- Correções menores de bugs.
+
+**English**
+- Bar replay: new feature to go back in time and watch the chart move forward candle by candle.
+- Alerts, drawings and lists: fix to syncing between windows and devices.
+- Phone: going back now takes you to the asset list.
+- AI agents (desktop): they can now also control charts, layouts, indicators, drawings and lists, without sending orders.
+- Minor bug fixes.
+
 ## 1.0.4 — 2026
 **Português**
 - Captura de tela: correção no comportamento desta funcionalidade.
