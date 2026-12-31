@@ -42,7 +42,7 @@ android {
         release { minifyEnabled false }
         debug { if (System.getenv('TM_KEYSTORE_FILE')) signingConfig signingConfigs.tm }
     }
-    // distribuição direta (APK com atualização própria) e Google Play (AAB sem instalador externo)
+    // distribuição direta (APK com atualização própria e Android Auto) e Google Play (AAB sem instalador externo nem Android Auto)
     flavorDimensions 'distribution'
     productFlavors {
         direct {
@@ -80,10 +80,11 @@ gradle.taskGraph.whenReady { graph ->
 }
 
 dependencies {
-    implementation 'androidx.car.app:app:1.7.0'
-    implementation 'androidx.car.app:app-projected:1.7.0'
-    implementation 'androidx.media:media:1.7.0'
-    implementation 'androidx.core:core:1.13.1'   // notificações em formato de mensagem (Android Auto)   // necessário para o app aparecer no Android Auto (celular)
+    // Android Auto: só no APK direto (o Google Play recusou a categoria usada no carro)
+    directImplementation 'androidx.car.app:app:1.7.0'
+    directImplementation 'androidx.car.app:app-projected:1.7.0'   // necessário para o app aparecer no Android Auto (celular)
+    directImplementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'   // notificações push dos alertas na nuvem
 }

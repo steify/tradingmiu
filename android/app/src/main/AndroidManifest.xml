@@ -25,22 +25,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: lista de cotações no painel do carro -->
-        <service android:name=".CarService" android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <!-- POI (pontos de interesse): categoria mais antiga e aceita por todo Android Auto, com lista simples (ListTemplate);
-                     a IOT só existe a partir do nível 5 do Android for Cars e não aparecia em alguns carros -->
-                <category android:name="androidx.car.app.category.POI" />
-            </intent-filter>
-        </service>
-        <!-- 0.54.0: cotações como "app de mídia" — é o tipo que o Android Auto mostra quando o app não veio da Play Store
-             (com "Fontes desconhecidas" ligado); o CarService acima só aparece se instalado pela Play -->
-        <!-- 0.54.4: figuras dos cartões de cotação para o Android Auto (só PNGs da pasta cache/car) -->
-        <provider android:name=".CarIconProvider" android:authorities="com.miu.tradingmiu.caricons" android:exported="true" />
-        <service android:name=".QuotesMediaService" android:exported="true">
-            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
-        </service>
         <!-- push dos alertas na nuvem (Firebase Cloud Messaging) -->
         <receiver android:name=".ReadReceiver" android:exported="false" />
         <service android:name=".PushService" android:exported="false">
@@ -53,7 +37,5 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
-        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
     </application>
 </manifest>

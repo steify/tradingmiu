@@ -1,5 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- só a distribuição direta (APK fora da loja) instala atualizações baixadas do servidor -->
+<!-- só na distribuição direta (APK fora da loja): atualizações baixadas do servidor e Android Auto.
+     O Google Play recusou o app pela categoria do Android Auto, então a variante play sai sem nada do carro -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <!-- Android Auto: lista de cotações no painel do carro -->
+        <service android:name=".CarService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <!-- POI (pontos de interesse): categoria mais antiga e aceita por todo Android Auto, com lista simples (ListTemplate);
+                     a IOT só existe a partir do nível 5 do Android for Cars e não aparecia em alguns carros -->
+                <category android:name="androidx.car.app.category.POI" />
+            </intent-filter>
+        </service>
+        <!-- 0.54.0: cotações como "app de mídia" — é o tipo que o Android Auto mostra quando o app não veio da Play Store
+             (com "Fontes desconhecidas" ligado); o CarService acima só aparece se instalado pela Play -->
+        <!-- 0.54.4: figuras dos cartões de cotação para o Android Auto (só PNGs da pasta cache/car) -->
+        <provider android:name=".CarIconProvider" android:authorities="com.miu.tradingmiu.caricons" android:exported="true" />
+        <service android:name=".QuotesMediaService" android:exported="true">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+    </application>
 </manifest>

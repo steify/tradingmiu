@@ -2,7 +2,6 @@ package com.miu.tradingmiu;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
@@ -216,8 +215,9 @@ public class MainActivity extends Activity {
         } catch (Exception e) { }
     }
 
-    /** Funções chamadas pelo JavaScript. */
-    class Bridge {
+    /** Funções chamadas pelo JavaScript. As do Android Auto vêm da CarBridge, que na variante play é vazia. */
+    class Bridge extends CarBridge {
+        Bridge() { super(MainActivity.this); }
         /** idioma escolhido no app: notificações, Android Auto e diálogos nativos usam o mesmo (0.55.6) */
         @JavascriptInterface public void setLang(String l) {
             if (l == null || !l.matches("[A-Za-z-]{2,8}")) return;
@@ -256,26 +256,6 @@ public class MainActivity extends Activity {
         /** Manter a tela ligada enquanto o app estiver aberto (opção nas configurações). */
         /* login social: abre a página do provedor no navegador (o Google não aceita login dentro de WebView) */
         /** push disponível neste APK? (precisa do google-services.json na hora de gerar o APK) */
-        /* 0.47.1 — Android Auto: diagnóstico (app do Android Auto instalado? versão? serviço do TradingMiu ativo?) e atalhos */
-        @JavascriptInterface public String autoDiag() {
-            try {
-                org.json.JSONObject o = new org.json.JSONObject(); android.content.pm.PackageManager pm = getPackageManager();
-                try { android.content.pm.PackageInfo pi = pm.getPackageInfo("com.google.android.projection.gearhead", 0); o.put("aa", true); o.put("aaVer", pi.versionName); }
-                catch (android.content.pm.PackageManager.NameNotFoundException e) { o.put("aa", false); }
-                android.content.ComponentName cn = new android.content.ComponentName(MainActivity.this, CarService.class);
-                int st = pm.getComponentEnabledSetting(cn); o.put("svc", st != android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
-                String inst = null; try { inst = android.os.Build.VERSION.SDK_INT >= 30 ? pm.getInstallSourceInfo(getPackageName()).getInstallingPackageName() : pm.getInstallerPackageName(getPackageName()); } catch (Exception ignored) {}
-                o.put("installer", inst == null ? "" : inst); o.put("sdk", android.os.Build.VERSION.SDK_INT);
-                o.put("lastCar", getSharedPreferences("tm", MODE_PRIVATE).getLong("car_last", 0));
-                return o.toString();
-            } catch (Exception e) { return "{}"; }
-        }
-        @JavascriptInterface public boolean openAndroidAuto() {
-            try { Intent i = new Intent("com.google.android.projection.gearhead.SETTINGS"); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); return true; } catch (Exception e1) {
-              try { Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.projection.gearhead"); if (i == null) return false; i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); return true; } catch (Exception e2) { return false; } }
-        }
-        /** mensagem de teste (aparece no Android Auto se o celular estiver conectado ao carro) */
-        @JavascriptInterface public boolean autoTest(String title, String body) { return PushService.show(MainActivity.this, title, body); }
         @JavascriptInterface public boolean pushAvailable() { return pushReady(MainActivity.this); }
         /** diagnóstico do push: notificação local (sem servidor), canal bloqueado?, otimização de bateria, último push recebido */
         @JavascriptInterface public boolean pushLocalTest(String title, String body) { return PushService.show(MainActivity.this, title, body); }
@@ -337,7 +317,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setKeepScreenOn(final boolean on) {
             runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
         }
-        /** Lista exibida no Android Auto. */
         /** vibração curta e firme ao girar as rodas e ao abrir a mira */
         /** Som de alerta pelo volume de mídia (arquivo de www/sounds). */
         @JavascriptInterface public boolean playSound(String file, float vol, int times) { return SoundPlayer.play(MainActivity.this, file, vol, times); }
@@ -408,13 +387,6 @@ public class MainActivity extends Activity {
                 Intent it = new Intent(Intent.ACTION_SEND); it.setType("image/png"); it.putExtra(Intent.EXTRA_STREAM, u); it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 runOnUiThread(() -> startActivity(Intent.createChooser(it, "TradingMiu")));
             } catch (Exception e) { }
-        }
-        /* 0.54.4: exibição no carro: "grid" (cartões coloridos) ou "list" */
-        @JavascriptInterface public String getCarStyle() { return getSharedPreferences("car", MODE_PRIVATE).getString("style", "grid"); }
-        @JavascriptInterface public void setCarStyle(String v) { getSharedPreferences("car", MODE_PRIVATE).edit().putString("style", "list".equals(v) ? "list" : "grid").apply(); }
-        @JavascriptInterface public void setCarList(String json) {
-            SharedPreferences p = getSharedPreferences("car", MODE_PRIVATE);
-            p.edit().putString("list", json).apply();
         }
     }
 }
