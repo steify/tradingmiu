@@ -134,7 +134,7 @@
   function pnPushToggle(){ store.pinePush = !store.pinePush; if (typeof syncSide === "function") syncSide(); save(); paintPush(); }
   function paintPush(){ const b = $("pnPush"); if (b){ b.classList.toggle("on", !!store.pinePush); b.title = t("Manter aberto junto com os outros painéis"); b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(!!store.pinePush)); } }
   { const head = document.querySelector("#pinePane .pn-head"), more = $("pnMore");
-    if (head && more && !$("pnPush")){ const b = document.createElement("button"); b.id = "pnPush"; b.innerHTML = ph("sidebar-simple"); b.onclick = pnPushToggle; head.insertBefore(b, more); paintPush(); } }
+    if (head && more && !$("pnPush")){ const b = ui.node(ui.icon("sidebar-simple", t("Manter aberto junto com os outros painéis"), {id:"pnPush", sm:true})); b.onclick = pnPushToggle; head.insertBefore(b, more); paintPush(); } }
 
   /* ---------- console: recolher e ajustar a altura ---------- */
   function pnConsoleToggle(){ store.pnConMin = !store.pnConMin; save(); paintConsole(); }
@@ -143,7 +143,7 @@
     bot.style.flex = store.pnConMin ? "0 0 32px" : (store.pnConH ? "0 0 " + store.pnConH + "px" : "");
     const b = $("pnConMin"); if (b){ b.innerHTML = ph(store.pnConMin ? "caret-up" : "caret-down"); b.title = store.pnConMin ? t("Expandir o console") : t("Recolher o console"); } }
   { const bot: any = document.querySelector("#pinePane .pn-bot"), tabs = bot && bot.querySelector(".pn-tabs");
-    if (bot && tabs && !$("pnConMin")){ const sp = document.createElement("span"); sp.style.flex = "1"; const b = document.createElement("button"); b.id = "pnConMin"; b.className = "pn-conbtn"; b.onclick = pnConsoleToggle;
+    if (bot && tabs && !$("pnConMin")){ const sp = document.createElement("span"); sp.style.flex = "1"; const b = ui.node(ui.icon("caret-down", t("Recolher o console"), {id:"pnConMin", sm:true})); b.onclick = pnConsoleToggle;
       tabs.append(sp, b); const dr = document.createElement("div"); dr.className = "pn-condrag"; dr.title = t("Arraste para ajustar a altura"); bot.prepend(dr);
       dr.addEventListener("pointerdown", (e?) => { e.preventDefault(); dr.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = bot.offsetHeight, pane = $("pinePane");
         const mv = (ev?) => { const nh = Math.max(32, Math.min(pane.clientHeight - 160, h0 + (y0 - ev.clientY))); store.pnConMin = nh < 50; store.pnConH = store.pnConMin ? store.pnConH : nh; bot.style.flex = "0 0 " + nh + "px"; bot.classList.toggle("min", store.pnConMin); };

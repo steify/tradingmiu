@@ -4,8 +4,7 @@
 function buildProfiles(){
   const box = $("profList"); box.innerHTML = "";
   Object.keys(store.profiles).sort((a?, b?) => a.localeCompare(b, LOCALE)).forEach((n?) => {
-    const b = document.createElement("button"); b.className = "item" + (n === profileName ? " active" : ""); b.textContent = n + (TABS.some((k?) => lay(k) === n) && n !== profileName ? " ·" : "");
-    b.addEventListener("click", () => { closePops(); openTab(n); }); box.appendChild(b);
+    box.appendChild(ui.node(ui.btn(n + (TABS.some((k?) => lay(k) === n) && n !== profileName ? " ·" : ""), {kind:"quiet", full:true, on:n === profileName, cls:"u-side"}), () => { closePops(); openTab(n); }));
   });
 }
 /* ----------------------------------------------------------------------

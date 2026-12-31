@@ -157,8 +157,8 @@ function drawFilters(){
       runSearch(true); $("srchIn").focus(); }); }
   const srcs = [...new Set(srchPool.map(srcOf))].filter((x?) => x && x !== "—").sort();
   if (srchSrc && !srcs.includes(srchSrc)) srcs.unshift(srchSrc);
-  fb.innerHTML = '<div class="row">' + CATS.map(([k, l]) => '<button data-cat="' + k + '"' + (srchCat === k ? ' class="on"' : "") + ">" + t(l) + "</button>").join("") + "</div>" +
-    (srcs.length > 1 || srchSrc ? '<div class="row src">' + srcs.map((x?) => '<button data-src="' + x + '"' + (srchSrc === x ? ' class="on"' : "") + ">" + x + "</button>").join("") + "</div>" : "");
+  fb.innerHTML = '<div class="row">' + CATS.map(([k, l]) => ui.btn(t(l), {kind:"quiet", sm:true, on:srchCat === k, data:{cat:k}})).join("") + "</div>" +
+    (srcs.length > 1 || srchSrc ? '<div class="row src">' + srcs.map((x?) => ui.btn(x, {kind:"quiet", sm:true, on:srchSrc === x, data:{src:x}})).join("") + "</div>" : "");
 }
 let srchPool = [];
 const modalOpen = () => ui.isOpen() || !!document.querySelector(".modal.open");

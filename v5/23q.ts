@@ -20,7 +20,7 @@ let pnCur = null;   // {id, name, src, kind:"mine"|"std"|"ex"|"new"}
 function pnLoad(it?){ if (it && it.kind === "mine" && window.pnTouchRecent) pnTouchRecent(it.id); setTimeout(() => { if (typeof legMarksAll === "function") legMarksAll(); }, 0); pnCur = it; store.pineCur = it.kind === "mine" ? it.id : null; store.pineDraft = it.kind === "mine" ? null : {name:it.name, src:it.src, kind:it.kind}; $("pnCode").value = it.src || ""; pnGutter(); pnHead(); pinePanelRefresh(); save(); }
 function pnDirty(){ if (!pnCur) return false; if (pnCur.kind !== "mine") return true; const s = pnScripts().find((x?) => x.id === pnCur.id); return !s || s.src !== $("pnCode").value; }
 function pnHead(){ const b = $("pnName"); if (!b) return; b.querySelector("span").textContent = pnCur ? pnCur.name : t("Sem título"); b.classList.toggle("dirty", pnDirty() && pnCur && pnCur.kind === "mine");
-  const onChart = pnOnChart(); $("pnAdd").textContent = onChart.length ? t("Atualizar no gráfico") : t("Adicionar ao gráfico"); }
+  const onChart = pnOnChart(); $("pnAdd").querySelector("span").textContent = onChart.length ? t("Atualizar no gráfico") : t("Adicionar ao gráfico"); }
 /* cores do código Pine por tipo de elemento (como o editor do TradingView): comentários, textos, números, palavras-chave,
    funções, constantes (format.price, color.red…), tipos e cores #rrggbb (com um filete da própria cor embaixo) */
 const PN_KW = new Set("if else for to by in while switch var varip import export method type and or not break continue return as".split(" "));

@@ -5,8 +5,8 @@ body{font-size:var(--u-t2)}
 #app{height:100dvh}
 /* telas: lista (início) e gráfico */
 #main{position:relative}
-body.m-list #center{display:none} body.m-chart aside{display:none}
-aside{position:absolute;inset:0;border:0;z-index:5}
+body.m-list #center{display:none} body.m-chart #aside{display:none}
+#aside{position:absolute;inset:0;border:0;z-index:5}
 aside .side-body{width:100%!important;border:0}
 aside.collapsed .side-body{display:flex}
 .tabpane{display:none!important} .tabpane.on{display:flex!important}
@@ -220,7 +220,7 @@ body.m-alerts .foot{display:none!important}
 #main{overflow:hidden}
 
 /* 0.10: deslize acompanhando o dedo e animação do logo a cada volta */
-body.m-drag #center, body.m-drag aside{display:flex!important;will-change:transform}
+body.m-drag #center, body.m-drag #aside{display:flex!important;will-change:transform}
 #mEdge{position:fixed;top:0;bottom:0;width:64px;z-index:30;pointer-events:none;opacity:0;transform:scaleX(.4)}
 #mEdge.l{left:0;transform-origin:left center;background:radial-gradient(ellipse 100% 55% at 0 50%,rgba(91,97,234,.6),rgba(91,97,234,0) 100%)}
 #mEdge.r{right:0;transform-origin:right center;background:radial-gradient(ellipse 100% 55% at 100% 50%,rgba(91,97,234,.6),rgba(91,97,234,0) 100%)}
@@ -297,3 +297,4 @@ input, textarea, select, [contenteditable="true"], [contenteditable=""], input *
 
 /* 0.46.7: avisos no topo, por cima das janelas que sobem de baixo */
 #toasts{top:calc(env(safe-area-inset-top,0px) + 8px)!important;bottom:auto!important;left:8px!important;right:8px!important;z-index:2147483000!important}
+#trType>button.u-tab.u-tab.u-tab.u-tab{padding:0 5px;font-size:var(--u-t1)}
