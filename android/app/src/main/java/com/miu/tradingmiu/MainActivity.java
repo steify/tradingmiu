@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(0xFF000000);
         root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         /* não desenhar por baixo da barra de status (hora/notificações) nem da barra de navegação/teclado */
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int il, it, ir, ib, ime = 0;
@@ -187,8 +188,12 @@ public class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(@androidx.annotation.NonNull android.content.res.Configuration nc) { super.onConfigurationChanged(nc); applyLayout(); }
 
+    /** Voltar: a página decide (fecha o que está aberto, gráfico → lista); sem nada para voltar, sai do app.
+        O Android 16 não chama mais onBackPressed (targetSdk 36): do Android 13 em diante o aviso vem do OnBackInvokedDispatcher. */
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() {
+    @Override public void onBackPressed() { goBack(); }
+    @SuppressWarnings("deprecation")
+    private void goBack() {
         web.evaluateJavascript("window.tmBack ? tmBack() : false", v -> { if (!"true".equals(v)) MainActivity.super.onBackPressed(); });
     }
 
