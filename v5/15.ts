@@ -102,10 +102,11 @@ function listMenu(){
 }
 function askDeleteList(n?){
   if (Object.keys(store.lists).length < 2){ toast(t("Listas"), t("É preciso manter pelo menos uma lista.")); return; }
-  confirmBox(t("Excluir a lista \"{0}\"?", n), t("A lista e as seções dela serão apagadas. Os ativos continuam disponíveis nas outras listas."), t("Excluir"), () => {
-    delete store.lists[n]; delete store.closedSecs[n];
-    if (store.activeList === n) useList(Object.keys(store.lists)[0]); else { save(); }
-  });
+  confirmBox(t("Excluir a lista \"{0}\"?", n), t("A lista e as seções dela serão apagadas. Os ativos continuam disponíveis nas outras listas."), t("Excluir"), () => dropList(n));
+}
+function dropList(n){
+  delete store.lists[n]; delete store.closedSecs[n];
+  if (store.activeList === n) useList(Object.keys(store.lists)[0]); else { save(); }
 }
 function exportList(){
   const txt = currentList().join(","), a = $("dlLink");

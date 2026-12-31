@@ -13,7 +13,7 @@ const part = p => {
   /* o emissor do TypeScript põe espaço depois dos comentários-marcador (/*@@PMC@@*\/ ""): volta ao formato que o build procura */
   return r.outputText.replace(/^"use strict";\n/, '').replace(/\nexport \{\};\n?$/, '\n').replace(/(\/\*@@[A-Z]+@@\*\/)[ \t]+/g, '$1');
 };
-const parts = 'i18n-es i18n-de i18n-fr i18n-it i18n-pl i18n-tr i18n-ru i18n-id i18n-ms i18n-vi i18n-ja i18n-ko i18n-zh-CN i18n-zh-TW i18n-th i18n-ar i18n-he i18n-nl i18n-sv i18n-uk i18n-fil i18n-hi i18n-ur i18n-fa i18n i18n-ui icons ds 00 01 02 03 04 23 23ex 24 25 05 06 07 22 22b 22c 22d 22e 22f 22g 22h 08 08r 09 10 11 12 admin 13 13b 14 15 16 17 17b 18 19 20 21 21b 23p 23q 23r 23s 23t 23u 26 27 28 29 30 31 32 33 34 35 36 37'.split(' ');
+const parts = 'i18n-es i18n-de i18n-fr i18n-it i18n-pl i18n-tr i18n-ru i18n-id i18n-ms i18n-vi i18n-ja i18n-ko i18n-zh-CN i18n-zh-TW i18n-th i18n-ar i18n-he i18n-nl i18n-sv i18n-uk i18n-fil i18n-hi i18n-ur i18n-fa i18n i18n-ui icons ds 00 01 02 03 04 23 23ex 24 25 05 06 07 22 22b 22c 22d 22e 22f 22g 22h 08 08r 09 10 11 12 admin 13 13b 14 15 16 17 17b 18 19 20 21 21b 23p 23q 23r 23s 23t 23u 26 27 28 29 30 31 32 33 34 35 35b 36 37'.split(' ');
 const { loadMap, phMarkup } = require('./phosphor');
 const phMap = loadMap(path.join(d, 'vendor/phosphor'));
 const toastBundle = require('esbuild').buildSync({

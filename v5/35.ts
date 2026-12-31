@@ -4,7 +4,7 @@
      O processo principal repassa cada chamada para cá (tmMcp.call).
    - Nuvem: /api/mcp com token pessoal (alertas e listas da conta) — criado aqui nas Configurações.
    Regra: nada de ordens e nenhum acesso às chaves das corretoras.
-   Desenhos, listas e imagem do gráfico.
+   Desenhos, listas e imagem do gráfico. O catálogo de comandos do app (layouts, indicadores, Pine…) fica em 35b.ts.
    ====================================================================== */
 const MCP_POINTS: any = {type:"array", minItems:1, maxItems:50, items:{type:"object", required:["price"], properties:{time:{description:"Milissegundos (como em get_candles) ou data ISO; padrão: última vela", type:["number", "string"]}, price:{type:"number"}}}};
 const MCP_STYLE: any = {text:{type:"string", maxLength:500}, color:{type:"string", description:"#rrggbb"}, width:{type:"number", minimum:1, maximum:4}, dash:{type:"string", enum:["solid", "dashed", "dotted"]}, fill_opacity:{type:"number", minimum:0, maximum:1}};
@@ -190,7 +190,7 @@ function mcpCfgBox(pn: HTMLElement): void {
   box.id = "mcpBox";
   const code = (id: string, lab: string, rows: number) => ui.field(lab, ui.area({ id, attrs: { rows, readonly: "readonly", class: "code sens" } }));
   box.innerHTML = ui.sec(t("Agentes de IA (MCP)")) + '<div class="note">' +
-    escH(t("Permite que assistentes como o Claude vejam seus gráficos, criem desenhos e alertas e organizem suas listas no TradingMiu. Eles não enviam ordens e não têm acesso às chaves das corretoras.")) + "</div>" +
+    escH(t("Permite que assistentes como o Claude vejam seus gráficos, criem desenhos e alertas e organizem suas listas no TradingMiu. Eles não enviam ordens e não têm acesso às chaves das corretoras.")) + (local ? " " + escH(t("No computador, eles também podem comandar o app: layouts, indicadores, scripts, alertas e listas, inclusive excluir.")) : "") + "</div>" +
     (local ? ui.toggle(t("Ligar o servidor MCP neste computador"), { id: "mcpOn" }) +
       '<div id="mcpLoc" style="display:none">' + ui.field(t("Porta"), ui.input({ id: "mcpPort", type: "number", attrs: { min: 1024, max: 65535 } }), { row: true }) + '<div class="note" id="mcpStat"></div>' +
       code("mcpCmd", t("Comando para o Claude Code"), 3) + code("mcpJson", t("Claude Desktop (claude_desktop_config.json)"), 5) +
