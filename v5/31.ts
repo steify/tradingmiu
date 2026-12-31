@@ -245,8 +245,8 @@ function comComposer(body: HTMLElement): void {
 async function comComments(box: HTMLElement, tp: string, id: string, ownerMine: boolean): Promise<void> {
   const L: any[] = await comApi("/" + tp + "/" + id + "/comments");
   box.innerHTML = "<h3>" + escH(t("Comentários")) + " <span class=\"muted\">" + L.length + "</span></h3>" +
-    '<div class="com-cin"><textarea rows="2" maxlength="2000" placeholder="' + escH(t("Escreva um comentário…")) + '"></textarea><button class="active">' + ph("paper-plane-tilt") + "</button></div>" +
-    L.map((c) => '<div class="com-cm">' + comWho(c) + '<span class="muted">' + comAgo(c.at) + "</span>" + (c.mine || ownerMine || (tmAuth.isAdmin && tmAuth.isAdmin()) ? '<button class="ghost com-del" data-dc="' + escH(c.id) + '" title="' + escH(t("Excluir")) + '">' + ph("trash") + "</button>" : '<button class="ghost com-del" data-rc="' + escH(c.id) + '" title="' + escH(t("Denunciar")) + '">' + ph("flag") + "</button>") + '<div class="com-txt">' + comText(c.body) + "</div></div>").join("");
+    '<div class="com-cin">' + ui.area({ ph: t("Escreva um comentário…"), attrs: { rows: 2, maxlength: 2000, "aria-label": t("Escreva um comentário…") } }) + ui.icon("paper-plane-tilt", t("Enviar"), { kind: "main" }) + "</div>" +
+    L.map((c) => '<div class="com-cm">' + comWho(c) + '<span class="muted">' + comAgo(c.at) + "</span>" + (c.mine || ownerMine || (tmAuth.isAdmin && tmAuth.isAdmin()) ? ui.icon("trash", t("Excluir"), { sm: true, cls: "com-del", data: { dc: c.id } }) : ui.icon("flag", t("Denunciar"), { sm: true, cls: "com-del", data: { rc: c.id } })) + '<div class="com-txt">' + comText(c.body) + "</div></div>").join("");
   const ta = box.querySelector(".com-cin textarea") as HTMLTextAreaElement;
   (box.querySelector(".com-cin button") as HTMLElement).onclick = async () => { if (!ta.value.trim()) return; try { await comApi("/" + tp + "/" + id + "/comments", "POST", { body: ta.value }); comComments(box, tp, id, ownerMine); } catch (e) { comErr(e); } };
   box.querySelectorAll("[data-dc]").forEach((b) => ((b as HTMLElement).onclick = () => confirmBox(t("Excluir comentário"), t("Excluir este comentário?"), t("Excluir"), async () => { await comApi("/comments/" + (b as HTMLElement).dataset.dc, "DELETE"); comComments(box, tp, id, ownerMine); })));
@@ -276,7 +276,7 @@ async function comPostView(body: HTMLElement, id: string): Promise<void> {
     '<section class="com-cms" id="cms"></section></article>';
   body.prepend(comBackBtn({ tab: "ideas" }));
   const own = body.querySelector(".sp-own") as HTMLElement, adm = tmAuth.isAdmin && tmAuth.isAdmin();
-  own.innerHTML = (p.mine ? '<button data-x="edit">' + ph("pencil-simple") + escH(t("Editar")) + '</button><button data-x="del">' + ph("trash") + escH(t("Excluir")) + "</button>" : '<button data-x="rep">' + ph("flag") + escH(t("Denunciar")) + "</button>") + (adm && !p.mine ? '<button data-x="del">' + escH(t("Remover (moderação)")) + "</button>" : "");
+  own.innerHTML = (p.mine ? ui.btn(t("Editar"), { icon: "pencil-simple", sm: true, data: { x: "edit" } }) + ui.btn(t("Excluir"), { icon: "trash", kind: "bad", sm: true, data: { x: "del" } }) : ui.btn(t("Denunciar"), { icon: "flag", kind: "quiet", sm: true, data: { x: "rep" } })) + (adm && !p.mine ? ui.btn(t("Remover (moderação)"), { kind: "bad", sm: true, data: { x: "del" } }) : "");
   own.querySelectorAll("[data-x]").forEach((bt) => ((bt as HTMLElement).onclick = () => { const x = (bt as HTMLElement).dataset.x;
     if (x === "rep") comReport("post", p.id);
     if (x === "del") confirmBox(t("Excluir publicação"), t("Excluir esta publicação?"), t("Excluir"), async () => { await comApi("/posts/" + p.id, "DELETE"); comBack.length = 0; comGo({ tab: "ideas" }, false); });
@@ -317,11 +317,15 @@ async function comAddToChart(s: any): Promise<void> {
   cur().inds.push({ type: "pine", params: { src: full.source, inputs: {}, _title: (typeof pnTitleOf === "function" && pnTitleOf(full.source)) || full.title, sid: "com:" + full.id, com: { id: full.id, h: full.handle, v: full.version } }, hidden: false });
   applyInds(); comApi("/scripts/" + escH(full.id) + "/use", "POST", {}).catch(() => {}); toast(t("Comunidade"), t("\"{0}\" (de @{1}) adicionado ao gráfico.", full.title, full.handle));
 }
+/* código-fonte como no editor Pine: números de linha e as cores do próprio editor (pnHlHtml em 23q.ts, classe pn-src em head.html) */
+function comCode(src: string, hidden = false): string {
+  const code = String(src || "").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  return '<div class="sp-code" dir="ltr" tabindex="0" role="region" aria-label="' + escH(t("Código-fonte")) + '"' + (hidden ? " hidden" : "") + '><pre class="sp-gut" aria-hidden="true">' + code.split("\n").map((_, i) => i + 1).join("\n") + '</pre><pre class="pn-src">' + (typeof pnHlHtml === "function" ? pnHlHtml(code) : escH(code)) + "</pre></div>"; }
 async function comScriptView(body: HTMLElement, id: string): Promise<void> {
   const s = await comApi("/scripts/" + id);
   body.innerHTML = '<article class="sp"><div class="sp-tag"><span class="cg-badge src">' + escH(t("Script de código aberto")) + '</span><span class="com-3p">' + escH(t("Terceiros")) + '</span><span class="muted">' + comAgo(s.upd || s.at) + (s.version > 1 ? " · v" + s.version : "") + "</span></div>" +
     '<h1>' + escH(s.title) + '</h1><div class="sp-tabs">' + (s.hasImage ? ui.seg([["chart", t("Gráfico")], ["src", t("Código-fonte")]], "chart", { id: "csView", cls: "sp-view" }) : '<b class="sp-lab">' + escH(t("Código-fonte")) + "</b>") + '<span class="cp-sp"></span>' + ui.btn(s.fav ? t("Nos favoritos") : t("Adicionar aos favoritos"), { id: "csFav", icon: "star", on: !!s.fav }) + "</div>" +
-    (s.hasImage ? '<div class="sp-media"><img src="' + escH(comImgUrl("scripts", s.id) + "?v=" + s.version) + '" alt="' + escH(t("Gráfico")) + '"></div>' : "") + '<pre class="com-src sp-media" dir="ltr"' + (s.hasImage ? " hidden" : "") + ">" + escH(s.source) + "</pre>" +
+    (s.hasImage ? '<div class="sp-media"><img src="' + escH(comImgUrl("scripts", s.id) + "?v=" + s.version) + '" alt="' + escH(t("Gráfico")) + '"></div>' : "") + comCode(s.source, s.hasImage) +
     comAuthorBar(s, "script", !window.TM_NO_PINE ? ui.btn(t("Usar no gráfico"), { id: "csAdd", icon: "chart-line-up", kind: "main" }) : "") +
     '<div class="sp-cols"><div class="sp-desc com-txt">' + comText(s.description) + '</div><aside class="sp-side"><div class="sp-own"></div>' +
       '<div class="sp-info"><div><span class="muted">' + escH(t("Tipo")) + "</span><b>" + escH(s.kind === "strategy" ? t("Estratégia") : t("Indicador")) + '</b></div><div><span class="muted">' + escH(t("Versão")) + "</span><b>v" + (Number(s.version) || 0) + '</b></div><div><span class="muted">' + escH(t("Favoritos")) + "</span><b>" + (Number(s.favs) || 0) + "</b></div></div>" +
@@ -329,7 +333,7 @@ async function comScriptView(body: HTMLElement, id: string): Promise<void> {
     '<section class="com-cms" id="cms"></section></article>';
   body.prepend(comBackBtn({ tab: "scripts" }));
   const vw = $("csView"); if (vw) vw.onclick = (e) => { const b = (e.target as Element).closest<HTMLElement>("[data-v]"); if (!b) return; ui.segSet(vw, b); const src = b.dataset.v === "src";
-    (body.querySelector("pre.com-src") as HTMLElement).hidden = !src; (body.querySelector("div.sp-media") as HTMLElement).hidden = src; };
+    (body.querySelector(".sp-code") as HTMLElement).hidden = !src; (body.querySelector("div.sp-media") as HTMLElement).hidden = src; };
   const add = $("csAdd"); if (add) add.onclick = () => comAddToChart(s).then(() => comPageClose()).catch(comErr);
   ($("csFav") as HTMLElement).onclick = async () => { try { const r = await comApi("/scripts/" + escH(s.id) + "/favorite", s.fav ? "DELETE" : "POST", s.fav ? undefined : {}); s.fav = r.fav;
     const fb = $("csFav") as HTMLElement; fb.classList.toggle("on", r.fav); fb.setAttribute("aria-pressed", String(!!r.fav)); (fb.querySelector("span") as HTMLElement).textContent = r.fav ? t("Nos favoritos") : t("Adicionar aos favoritos");
