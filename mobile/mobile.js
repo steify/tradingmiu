@@ -391,8 +391,7 @@
     if (document.querySelector(".pop.open")){ closePops(); return true; }
     if (window.tmCom && tmCom.isMobileOpen && tmCom.isMobileOpen()){ if (!comBackGo()) comCloseMobile(); return true; }   // Comunidade em tela cheia: página anterior ou fecha
     if (document.body.classList.contains("m-draw")){ document.body.classList.remove("m-draw"); $("mDraw").classList.remove("on"); setTool("cursor"); return true; }
-    if (store.mScreen === "chart"){ show("list"); return true; }
-    if (store.mScreen === "alerts"){ show("list"); return true; }
+    if (store.mScreen !== "list"){ show("list"); return true; }   // qualquer tela volta para a lista; só a lista sai do app
     return false;
   };
   /* Android Auto: a lista aberta no celular é a que aparece no carro */
@@ -460,7 +459,7 @@
     eb = null;
     if (e.touches.length === 1 && isEdge(e.touches[0].clientX) && !e.target.closest(".tm-sl")){
       const c = e.touches[0], b = document.body.classList;
-      if (overlay() || b.contains("m-draw") || b.contains("m-full") || store.mScreen === "alerts"){ sw = null; eb = {x:c.clientX, y:c.clientY}; return; }
+      if (overlay() || b.contains("m-draw") || b.contains("m-full") || !/^(chart|list)$/.test(store.mScreen)){ sw = null; eb = {x:c.clientX, y:c.clientY}; return; }
       if (store.mScreen === "chart"){ sw = {x:c.clientX, y:c.clientY, t:Date.now(), on:false, dead:false, back:true}; return; }
     }
     if (e.touches.length !== 1 || !e.target.closest("#mNav,#mBar,aside")) { sw = null; return; }
@@ -585,7 +584,7 @@
      Uma entrada extra no histórico segura o primeiro voltar enquanto há para onde voltar dentro do app */
   if (!window.TmAndroid){
     let armed = false;
-    const arm = () => { if (!armed && /^(chart|alerts)$/.test(store.mScreen)){ armed = true; history.pushState(null, ""); } };
+    const arm = () => { if (!armed && store.mScreen !== "list"){ armed = true; history.pushState(null, ""); } };
     const _showH = show; show = function(s){ _showH(s); arm(); };
     window.addEventListener("popstate", () => { if (!armed) return; armed = false; if (tmBack()) arm(); else history.back(); });
   }
