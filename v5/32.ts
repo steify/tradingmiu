@@ -46,6 +46,7 @@ function qsCommands(){
   add(t("Ações"), t("Buscar ativo"), () => openSearch(""), "magnifying-glass");
   add(t("Ações"), t("Comparar ou adicionar ativo"), () => $("cmpBtn").click(), "plus-circle");
   add(t("Ações"), t("Criar alerta"), () => $("alertBtn").click(), "alarm");
+  add(t("Ações"), t("Replay de barras"), () => rpToggle(), "rewind");
   add(t("Ações"), t("Modelos de indicadores"), () => $("tplBtn").click(), "layout");
   add(t("Ações"), t("Captura do gráfico"), () => $("camBtn").click(), "camera");
   add(t("Ações"), t("Janela em tela cheia"), () => $("bFull").click(), "corners-out");

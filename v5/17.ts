@@ -204,7 +204,7 @@ function notify(title?, text?, noTg?, a?){
 /* alertas vindos dos indicadores (enquanto o app estiver aberto) */
 const indFired = new Map();
 function notifyInd(pane?, text?, title?, noTg?, p?){
-  if (!IS_LEADER) return;
+  if (!IS_LEADER || (pane && pane.rp)) return;   /* replay: vela passada não dispara alerta de verdade */
   if (p && p.alertsOn && !p.alertId && indAlertsSync()) save();   /* alerta ligado antes da lista de alertas: entra nela agora */
   const a = p && p.alertId ? store.alerts.find((x?) => String(x.id) === String(p.alertId)) : null;
   if (p && (!a || !a.active || alertExpired(a))) return;
@@ -361,9 +361,9 @@ function openAlertDlg(pre?){
 /* Alt+A: alerta de preço no gráfico ativo (como no TradingView) */
 document.addEventListener("keydown", (e?) => {
   if (!e.altKey || e.ctrlKey || e.metaKey || (e.key || "").toLowerCase() !== "a" || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
-  e.preventDefault(); const pn = panes[P.selected]; openAlertDlg({symbol:cur().symbol, price:pn && pn.bars.length ? +pn.bars[pn.bars.length - 1].close.toFixed(pn.dec) : ""});
+  e.preventDefault(); const pn = panes[P.selected]; openAlertDlg({symbol:cur().symbol, price:pn && pn.bars.length ? +rpLivePx(pn).toFixed(pn.dec) : ""});
 });
-function alertNew(): void { const pn = panes[P.selected]; openAlertDlg({symbol:cur().symbol, price:pn && pn.bars.length ? +pn.bars[pn.bars.length - 1].close.toFixed(pn.dec) : ""}); }
+function alertNew(): void { const pn = panes[P.selected]; openAlertDlg({symbol:cur().symbol, price:pn && pn.bars.length ? +rpLivePx(pn).toFixed(pn.dec) : ""}); }
 /* avisos deste aparelho e do Telegram */
 function alertPrefs(): void {
   const n = store.notify;

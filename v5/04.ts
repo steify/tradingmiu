@@ -161,7 +161,8 @@ class TfData { [k: string]: any;
   closes(){ return this.bars.map((b?) => b.c); }
 }
 const TFD = new Map();   // compartilhado entre gráficos do mesmo ativo: evita baixar o mesmo histórico várias vezes
-function tfDataOf(pane?, tf?){
+function tfDataOf(pane?, tf?){ return pane.rp ? rpTf(pane, tf) : tfDataLive(pane, tf); }
+function tfDataLive(pane?, tf?){
   pane.tfd = pane.tfd || {}; const own = pane.tfd[tf]; if (own && !own.stopped){ own.used = Date.now(); return own; }
   const k = pane.src.src + "|" + pane.src.s + "|" + tf, hit = TFD.get(k);
   let td = hit && Date.now() - hit.t < 120000 && !hit.td.stopped ? hit.td : null;
@@ -471,7 +472,7 @@ CUSTOM.rsibands = {
         up(sTop, st.top); up(sBot, st.bot); if (p.rsilvls){ st.ob.forEach((v?, k?) => up(obS[k], v)); st.os.forEach((v?, k?) => up(osS[k], v)); } if (st.mid) up(midS, st.mid);
         if (ctx.layer.fills[0]){ ctx.layer.fills[0].up = st.top; ctx.layer.fills[0].dn = st.bot; } ctx.layer.update();
       }
-      if (Date.now() - lastLines > 2000){ lastLines = Date.now(); drawLevelLines(); }
+      if (pane.rp || Date.now() - lastLines > 2000){ lastLines = Date.now(); drawLevelLines(); }
       if (n > 0 && p.alertBands){
         const c0 = pane.raw[n - 1].c, c1 = close, key = pane.raw[n].t;
         [["OB", st.top], ["OS", st.bot]].forEach(([nm, v]) => {
@@ -537,11 +538,11 @@ class Countdown { [k: string]: any;
       const lh = Math.round(fs * (1 + 5 / 12)) + 2, top = Math.round(y - lh / 2), W = mediaSize.width;
       /* preço e contagem num retângulo só (sem a emenda/linha entre os dois); contagem logo abaixo do preço,
          em fonte mais leve: preço em negrito, tempo normal */
-      const h = lk.countdown ? fs : 0;
+      const cdOn = lk.countdown && !this.pane.rp, h = cdOn ? fs : 0;   /* no replay não há contagem para o fechamento */
       ctx.fillStyle = this.color(); ctx.fillRect(0, top, W, lh + h);
       ctx.fillStyle = "#fff"; ctx.font = "600 " + fs + "px " + fam; ctx.textBaseline = "middle"; ctx.textAlign = "left";
       ctx.fillText(this.pane.series.priceFormatter().format(b.close), tx, top + lh / 2 + .5);
-      if (lk.countdown){
+      if (cdOn){
         ctx.fillStyle = "rgba(255,255,255,.82)"; ctx.font = "400 " + (fs - 1) + "px " + fam; ctx.textAlign = "center";
         ctx.fillText(this.text(), W / 2, top + lh + h / 2 - 1.5);
       }
@@ -554,7 +555,7 @@ class Countdown { [k: string]: any;
   /* Heikin Ashi com "preços reais na escala": o rótulo do último preço usa a vela real */
   last(){ const pn = this.pane, b = pn.bars; if (!b || !b.length) return null; const x = b[b.length - 1];
     if (pn.slot.style === "ha" && lookOf(pn.i).haReal && pn.raw && pn.raw.length){ const r = pn.raw[pn.raw.length - 1]; return Object.assign({}, x, {open:r.o, high:r.h, low:r.l, close:r.c}); } return x; }
-  visible(){ const lk = lookOf(this.pane.i); return !!(lk.countdown && lk.lastLabel && this.last() && this.pane.raw.length); }
+  visible(){ const lk = lookOf(this.pane.i); return !!(lk.countdown && !this.pane.rp && lk.lastLabel && this.last() && this.pane.raw.length); }
   y(){ const b = this.last(); const y = b ? this.pane.series.priceToCoordinate(b.close) : null; return y == null ? -100 : y + 17; }
   color(){ const b = this.last(), lk = lookOf(this.pane.i); return b && b.close >= b.open ? lk.up : lk.down; }
   text(){

@@ -1285,6 +1285,13 @@ a.upd-row{box-sizing:border-box;text-decoration:none}a.upd-row:hover{background:
 .upd-prog{height:6px;border-radius:3px;background:#2a2e39;overflow:hidden;margin:10px 0}.upd-prog i{display:block;height:100%;background:#22c3c9;transition:width .3s}
 .pick-bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;background:#1e222d;border:1px solid var(--u-accent);color:#fff;border-radius:6px;padding:6px 8px 6px 12px;font-size:var(--u-t2);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 .pick-bar .ph{width:17px;height:17px;color:var(--u-link)}.pick-bar button{min-height:0;padding:3px 10px}.chart-cell.picking .chart,.picking .chart{cursor:crosshair}
+/* replay de barras: faixa de controles embaixo do gráfico (não cobre velas nem escalas) */
+.rpbar{flex:0 0 auto;display:flex;align-items:center;gap:2px;height:36px;padding:0 6px;background:var(--panel);border-top:1px solid var(--u-accent);color:#d1d4dc;font-size:var(--u-t2);white-space:nowrap;overflow:hidden;z-index:7}
+.rpbar .rp-n{display:inline-flex;align-items:center;gap:5px;color:var(--u-link);font-weight:600;margin-right:4px}.rpbar .rp-n .ph{width:16px;height:16px}
+.rpbar .rp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#9598a1;padding:0 6px;font-variant-numeric:tabular-nums}
+.rpbar button{flex:0 0 auto}
+.rpbar{container-type:inline-size}@container (max-width:440px){.rpbar .rp-n span,.rpbar .rp-t span{display:none}.rpbar .rp-t{padding:0 2px}}
+@media (max-width:1280px){#rpBtn span{display:none}}@media (max-width:1140px){header #alertBtn{font-size:0;gap:0;padding:0 6px}header #rpBtn{padding:0 6px}}
 .alc .withtm{display:flex;align-items:baseline;gap:8px}.alc .withtm .tm{margin-left:auto;flex:none;color:var(--muted);font-size:var(--u-t1);font-weight:400}
 /*@@DS@@*/
 </style>
