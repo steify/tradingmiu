@@ -37,7 +37,7 @@ declare const tmCom: any;                 /* v5/31.ts */
 declare const tmUpd: any;                 /* v5/19.ts (atualização) */
 declare const Pineapple: any;           /* compilador Pine embutido (tools/bundle-pineapple.js) */
 /* partes que se publicam em window e são chamadas sem o "window." em outras partes */
-declare const tmAdmin: any, pnTouchRecent: any, pnSnapshot: any, pnSynErr: any, pnNameMenu: any, pineLibSrc: any;
+declare const tmAdmin: any, pnTouchRecent: any, pnSnapshot: any, pnSynErr: any, pnSynOf: any, pnNameMenu: any, pineLibSrc: any;
 declare function tmQuietApply(d: unknown): boolean;
 /* a migração deixou propriedades livres em window e no DOM (o código era JavaScript: e.target, querySelector e childNodes
    sem conversão). Aperte parte a parte. */

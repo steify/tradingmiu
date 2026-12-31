@@ -587,11 +587,11 @@ aside.pine-over #pinePane{position:absolute;top:0;bottom:0;right:var(--railw,46p
 #pinePane .pn-gut{margin:0;padding:8px 6px 72px 4px;min-width:30px;text-align:right;color:#4a4f5c;font:12px/18px ui-monospace,Consolas,Menlo,monospace;overflow:hidden;user-select:none;background:#0c0e13}
 #pinePane .pn-hlw{flex:1;position:relative;display:flex;min-width:0}
 /* folga de 72px no fim do realce e da numeração: o textarea tem barras de rolagem (17px no Windows) e o <pre> não; sem a folga o <pre> parava de rolar antes e o texto colorido ficava deslocado uma linha do texto real (via o cursor numa linha e editava outra) */
-#pnHl{position:absolute;inset:0;margin:0;padding:8px 72px 72px 8px;font:12px/18px ui-monospace,Consolas,Menlo,monospace;tab-size:4;white-space:pre;overflow:hidden;pointer-events:none;color:#d1d4dc}
+#pnHl{position:absolute;inset:0;margin:0;padding:8px 72px 72px 8px;font:12px/18px "TM Editor Pine",ui-monospace,Consolas,Menlo,monospace;tab-size:4;white-space:pre;overflow:hidden;pointer-events:none;color:#d1d4dc}
 #pinePane .pn-hlw textarea{color:transparent;caret-color:#d1d4dc;position:relative}
 #pinePane .pn-hlw textarea::selection{background:rgba(41,98,255,.35);color:transparent}
-/* 0.53.9: cores do editor do TradingView (tema escuro) */#pnHl .c{color:#808080}#pnHl .s{color:#388e3c}#pnHl .n{color:#f57f17}#pnHl .k{color:#42bda8}#pnHl .f{color:#5b9cf6}#pnHl .b{color:#5b9cf6}#pnHl .u{color:#3179f5}#pnHl .q{color:#f77c80}#pnHl .y{color:#42bda8}#pnHl .a{color:#dbdbdb}#pnHl .x{color:#f57f17}
-#pinePane textarea{flex:1;margin:0;border:0;border-radius:0;resize:none;padding:8px;background:transparent;color:#d1d4dc;font:12px/18px ui-monospace,Consolas,Menlo,monospace;tab-size:4;outline:none;white-space:pre;overflow:auto}
+/* 0.53.9: cores do editor do TradingView (tema escuro) */:is(#pnHl,.pnhist .pane .cd,.pn-src) .c{color:#808080}:is(#pnHl,.pnhist .pane .cd,.pn-src) .s{color:#388e3c}:is(#pnHl,.pnhist .pane .cd,.pn-src) .n{color:#f57f17}:is(#pnHl,.pnhist .pane .cd,.pn-src) :is(.k,.y){color:#42bda8}:is(#pnHl,.pnhist .pane .cd,.pn-src) :is(.f,.b){color:#5b9cf6}:is(#pnHl,.pnhist .pane .cd,.pn-src) .u{color:#3179f5}:is(#pnHl,.pnhist .pane .cd,.pn-src) :is(.q,.t){color:#f77c80}:is(#pnHl,.pnhist .pane .cd,.pn-src) .a{color:#dbdbdb}:is(#pnHl,.pnhist .pane .cd,.pn-src) .x{color:#f57f17}
+#pinePane textarea{flex:1;margin:0;border:0;border-radius:0;resize:none;padding:8px;background:transparent;color:#d1d4dc;font:12px/18px "TM Editor Pine",ui-monospace,Consolas,Menlo,monospace;tab-size:4;outline:none;white-space:pre;overflow:auto}
 #pinePane .pn-run{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--border)}#pinePane .pn-state{color:#868993;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pinePane .pn-bot{flex:1 1 45%;min-height:90px;display:flex;flex-direction:column;min-width:0}
 #pinePane .pn-tabs{display:flex;gap:2px;padding:4px 6px 0}#pinePane .pn-tabs button{background:none;border-color:transparent;color:#868993;height:26px;padding:0 8px}#pinePane .pn-tabs button.on{color:#d1d4dc;border-bottom:2px solid #2962ff;border-radius:0}
@@ -722,6 +722,18 @@ aside.pine-over #pinePane{position:absolute;top:0;bottom:0;right:var(--railw,46p
 .legend .ind .lmk{display:inline-flex;gap:3px;margin:0 0 0 -2px !important;vertical-align:middle}.legend .ind .lmk span{margin:0 !important}.legend .ind:hover .lmk{display:none}.legend .ind .lmk[hidden]{display:none}.legend .ind .lm{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:rgba(38,166,154,.18);color:#26a69a}.legend .ind .lm svg{width:13px;height:13px}.legend .ind .lm.ed{background:rgba(41,98,255,.18);color:#5b8cff}
 /* com alerta no indicador, a marca do editor { } fica com a mesma cor do alarme */.legend .ind .lm.al+.lm.ed{background:rgba(38,166,154,.18);color:#26a69a}
 /* editor Pine: paleta, console, erros, histórico */
+/* fonte do editor: Cascadia Mono com um espaço antes das cores predefinidas, onde entra o quadradinho (tools/fonte-editor.py) */
+@font-face{font-family:"TM Editor Pine";src:url(data:font/woff2;base64,@@EDFONT@@) format("woff2")}
+.pn-src{font-family:"TM Editor Pine",ui-monospace,Consolas,Menlo,monospace}.edfont :is(#pnHl,.pnhist .pane .cd,.pn-src) .cw{position:relative}
+.edfont :is(#pnHl,.pnhist .pane .cd,.pn-src) .cw::before{content:"";position:absolute;left:.18ch;top:50%;width:1.12ch;height:1.12ch;transform:translateY(-50%);box-sizing:border-box;border-radius:2px;background:var(--c);border:1px solid rgba(255,255,255,.4)}
+.pn-mir{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre;tab-size:4;font:12px/18px "TM Editor Pine",ui-monospace,Consolas,Menlo,monospace}
+.pnac{position:fixed;z-index:200;min-width:220px;max-width:min(480px,94vw);background:#1e222d;border:1px solid #363a45;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#d1d4dc;font:12.5px/18px "TM Editor Pine",ui-monospace,Consolas,Menlo,monospace;overflow:hidden;direction:ltr;text-align:left}
+.pnac .sg{padding:6px 10px;color:#868993;max-height:66px;overflow:auto;overflow-wrap:anywhere}.pnac .sg b{color:#fff}.pnac .sg+.ls{border-top:1px solid #363a45}
+.pnac .ls{max-height:236px;overflow:auto;padding:4px}
+.pnac .it{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:4px;cursor:pointer;white-space:nowrap}.pnac .it:hover{background:#262b38}.pnac .it.on{background:#2f3a57;color:#fff}
+.pnac .it svg.ph{width:14px;height:14px;flex:none;color:#868993}.pnac .it.k-fn svg.ph{color:#5b9cf6}.pnac .it.k-const svg.ph{color:#f77c80}.pnac .it.k-key svg.ph{color:#42bda8}
+.pnac .it .sw{width:13px;height:13px;flex:none;border-radius:2px;border:1px solid rgba(255,255,255,.4);box-sizing:border-box}
+.pnac .it small{color:#787b86;margin-left:auto;padding-left:14px;overflow:hidden;text-overflow:ellipsis;font-size:11px}
 .pnpal{position:fixed;z-index:200;background:#1e222d;border:1px solid #363a45;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);padding:8px;display:flex;flex-direction:column;max-height:60vh}
 .pnpal input{background:#131722;border:1px solid #2962ff;border-radius:5px;color:#e0e3eb;font-size:14px;padding:6px 8px;outline:none}
 .pnpal .lst{overflow:auto;margin-top:6px}.pnpal .lst button{display:flex;width:100%;justify-content:space-between;gap:12px;background:none;border:0;color:#d1d4dc;padding:5px 8px;border-radius:4px;text-align:left;height:auto;font-size:13.5px}
@@ -752,13 +764,13 @@ aside.pine-over #pinePane{position:absolute;top:0;bottom:0;right:var(--railw,46p
 .pnhist .hcols{flex:1;min-width:0;display:grid;min-height:0}.pnhist .hcols.two{grid-template-columns:1fr 1fr}.pnhist .hcols.one{grid-template-columns:1fr}
 .pnhist .hcol{display:flex;flex-direction:column;min-width:0;min-height:0}.pnhist .hcols.two .hcol+.hcol{border-left:1px solid #2a2e39}
 .pnhist .hh2{padding:10px 14px 8px 60px;font-weight:600;color:#d1d4dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pnhist .pane{flex:1;overflow:auto;min-height:0;font:13px/22px ui-monospace,Consolas,"Cascadia Mono",monospace;color:#dbdbdb;padding-bottom:12px}
+.pnhist .pane{flex:1;overflow:auto;min-height:0;font:13px/22px "TM Editor Pine",ui-monospace,Consolas,"Cascadia Mono",monospace;color:#dbdbdb;padding-bottom:12px}
 .pnhist .pane .r{display:flex;white-space:pre;min-width:max-content}.pnhist .pane .r i{position:sticky;left:0;flex:none;width:44px;text-align:right;color:#5d606b;font-style:normal;padding-right:6px;background:#0f1218;z-index:1}
 .pnhist .pane .r b{flex:none;width:16px;color:#787b86;font-weight:400;text-align:center}.pnhist .pane .r .cd{padding-right:24px}
 .pnhist .pane .r.del{background:rgba(242,54,69,.18)}.pnhist .pane .r.del i{background:#2b1519}.pnhist .pane .r.del b{color:#f7525f}
 .pnhist .pane .r.add{background:rgba(8,153,129,.2)}.pnhist .pane .r.add i{background:#0e2924}.pnhist .pane .r.add b{color:#22ab94}
 .pnhist .pane .r.pad{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,255,255,.025) 6px 12px)}
-.pnhist .pane .cd span{all:unset}.pnhist .pane .cd .c{color:#808080}.pnhist .pane .cd .s{color:#388e3c}.pnhist .pane .cd .n{color:#f57f17}.pnhist .pane .cd .k,.pnhist .pane .cd .y{color:#42bda8}.pnhist .pane .cd .f,.pnhist .pane .cd .b{color:#5b9cf6}.pnhist .pane .cd .u{color:#3179f5}.pnhist .pane .cd .q{color:#f77c80}.pnhist .pane .cd .a{color:#dbdbdb}.pnhist .pane .cd .x{color:#f57f17}
+.pnhist .pane .cd span{all:unset}
 .pnhist .hruler{width:14px;flex:none;position:relative;border-left:1px solid #2a2e39;cursor:pointer;background:#131722}.pnhist .hruler span{position:absolute;left:2px;right:2px}.pnhist .hruler .del{background:#f23645}.pnhist .hruler .add{background:#089981}.pnhist .hruler .chg{background:linear-gradient(90deg,#f23645 50%,#089981 50%)}.pnhist .hruler .view{left:0;right:0;background:rgba(255,255,255,.12);pointer-events:none}
 .pnhist .btns{padding:12px 18px;border-top:1px solid #2a2e39;margin:0;gap:10px}.pnhist .btns button{height:42px;padding:0 18px;font-size:15px}.pnhist .btns .rest{background:#f0f3fa;color:#131722;border-color:#f0f3fa}.pnhist .btns .rest:disabled{opacity:.45}
 .ast{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;line-height:17px;margin-right:4px}.ast.on{color:#22ab94;background:rgba(34,171,148,.12)}.ast.off{color:#ff9800;background:rgba(255,152,0,.12);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}

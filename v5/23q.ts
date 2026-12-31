@@ -11,6 +11,7 @@ const pnHash = (s?) => { let x = 0x811c9dc5; s = String(s || ""); for (let i = 0
 function pineStdSync(p?){ const sid = p && p.sid; if (!sid || !String(sid).startsWith("std:")) return false; const n = String(sid).slice(4), cur = PINE_STD[n];
   if (cur == null || p.src === cur) return false; const h = pnHash(p.src), ok = p._stdH ? h === p._stdH : (PINE_STD_PREV[n] || []).includes(h);
   if (!ok) return false; p.src = cur; p._stdH = pnHash(cur); return true; }
+const PINE_REF: any = /*@@PINEREF@@*/{};   // funções, constantes e cores que o compilador conhece (tools/pine-ref.js)
 const PINE_ALIAS: any = /*@@PINEALIAS@@*/{};   // outros nomes (português) de cada indicador padrão, só para a busca
 const PINE_LIBS: any = /*@@PINELIBS@@*/{};   // bibliotecas embutidas: "TradingView/ta" → código (pine/lib)
 const pnScripts = () => Array.isArray(store.pineScripts) ? store.pineScripts : (store.pineScripts = []);
@@ -26,13 +27,19 @@ const PN_KW = new Set("if else for to by in while switch var varip import export
 const PN_LIT = new Set("true false na".split(" "));
 const PN_TY = new Set("int float bool string color line label box table array map matrix linefill polyline chart.point series simple const input".split(" "));
 const PN_NS = /^(ta|math|str|color|request|strategy|input|array|map|matrix|line|label|box|table|timeframe|syminfo|barstate|chart|runtime|log|ticker|session|plot|hline|format|display|location|shape|size|position|text|font|xloc|yloc|extend|scale|order|alert|currency|dayofweek|barmerge|adjustment|earnings|dividends|splits|polyline|linefill)$/;
+/* cor predefinida (color.aqua…): a v5 do Pine tem três tons próprios */
+const pnColor = (n?, src?) => (/^\s*\/\/@version=[1-5]\b/m.test(String(src || "").slice(0, 4000)) && PINE_REF.col5 && PINE_REF.col5[n]) || (PINE_REF.col || {})[n];
+const PN_COLRE = new RegExp("(^|[^\\w.])color\\.(" + Object.keys(PINE_REF.col || {x:1}).join("|") + ")(?!\\w)", "g");
+/* a fonte do editor abre um espaço antes das cores predefinidas (tools/fonte-editor.py); o quadradinho só aparece com ela pronta */
+if (document.fonts && document.fonts.load) document.fonts.load('13px "TM Editor Pine"', "color.red").then((f?) => { if (!f.length) return;
+  const x = document.createElement("canvas").getContext("2d"); x.font = '100px "TM Editor Pine"'; if (x.measureText("color.red").width > x.measureText("color.rex").width + 50) document.documentElement.classList.add("edfont"); }).catch(() => {});
 /* funções do próprio script (nome( … ) =>): azul mais forte, como no TradingView */
 let pnUserFnSrc = "", pnUserFnSet = new Set();
 const pnUserFns = (src?) => { if (src === pnUserFnSrc) return pnUserFnSet; pnUserFnSrc = src; const re = /^[ \t]*(?:export[ \t]+)?(?:method[ \t]+)?([A-Za-z_]\w*)[ \t]*\([^\n]*\)[ \t]*=>/gm, set = new Set(); let m; while ((m = re.exec(src))) set.add(m[1]); return (pnUserFnSet = set); };
-let pnUserFnCtx = null;   // nomes do script inteiro quando as linhas são coloridas uma a uma (histórico de versões)
+let pnVerCtx = null, pnUserFnCtx = null;   // nomes do script inteiro quando as linhas são coloridas uma a uma (histórico de versões)
 function pnHlHtml(src?){
-  const ufn = pnUserFnCtx || pnUserFns(src);
-  const out = [], esc = (s?) => s.replace(/[&<>]/g, (c?) => ({"&":"&amp;", "<":"&lt;", ">":"&gt;"})[c]), re = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b)|(\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)(\s*(?:<[\w.<>, ]*>\s*)?\()?|([^\w"'#/\n]+|\n|.)/g;
+  const ufn = pnUserFnCtx || pnUserFns(src), vsrc = pnVerCtx == null ? src : pnVerCtx;
+  const out = [], esc = (s?) => s.replace(/[&<>]/g, (c?) => ({"&":"&amp;", "<":"&lt;", ">":"&gt;"})[c]).replace(PN_COLRE, (m?, a?, n?) => a + '<span class="cw" style="--c:' + pnColor(n, vsrc) + '">color.' + n + "</span>"), re = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b)|(\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)|([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)(\s*(?:<[\w.<>, ]*>\s*)?\()?|([^\w"'#/\n]+|\n|.)/g;
   let m; while ((m = re.exec(src))){
     if (m[1]) out.push('<span class="c">' + esc(m[1]) + "</span>");
     else if (m[2]) out.push('<span class="s">' + esc(m[2]) + "</span>");
@@ -40,7 +47,7 @@ function pnHlHtml(src?){
     else if (m[4]) out.push('<span class="n">' + m[4] + "</span>");
     else if (m[5]){ const w = m[5], ns = w.split(".")[0], call = !!m[6];
       const arg = !call && /^\s*=(?!=)/.test(src.slice(re.lastIndex, re.lastIndex + 8));
-      const cl = PN_KW.has(w) ? "k" : PN_LIT.has(w) ? "b" : call ? (ufn.has(w) ? "u" : PN_TY.has(w) ? "y" : "f") : ufn.has(w) && /^\s*\(/.test(src.slice(re.lastIndex, re.lastIndex + 4)) ? "u" : arg ? "a" : PN_TY.has(w) ? "y" : w.includes(".") && PN_NS.test(ns) ? "q" : /^(close|open|high|low|volume|time|time_close|bar_index|hl2|hlc3|ohlc4|hlcc4|last_bar_index|last_bar_time|timenow)$/.test(w) ? "q" : "a";
+      const cl = PN_KW.has(w) ? "k" : w === "true" || w === "false" ? "t" : PN_LIT.has(w) ? "b" : call ? (ufn.has(w) ? "u" : PN_TY.has(w) ? "y" : "f") : ufn.has(w) && /^\s*\(/.test(src.slice(re.lastIndex, re.lastIndex + 4)) ? "u" : arg ? "a" : PN_TY.has(w) ? "y" : w.includes(".") && PN_NS.test(ns) ? "q" : /^(close|open|high|low|volume|time|time_close|bar_index|hl2|hlc3|ohlc4|hlcc4|last_bar_index|last_bar_time|timenow)$/.test(w) ? "q" : "a";
       out.push('<span class="' + cl + '">' + esc(w) + "</span>" + (m[6] ? m[6].split(/([A-Za-z_]\w*)/).map((x?, i?) => i % 2 ? '<span class="y">' + x + "</span>" : esc(x)).join("") : "")); }
     else out.push(esc(m[7]));
   }
@@ -52,18 +59,51 @@ function pnGutter(){ pnHl(); const ta = $("pnCode"), n = ta.value.split("\n").le
 function pnOnChart(){ const sl = cur(); if (!sl || !pnCur) return []; return (sl.inds || []).filter((ind?) => ind.type === "pine" && ind.params && ind.params.sid && ind.params.sid === pnSid()); }
 const pnSid = () => pnCur ? (pnCur.kind === "mine" ? pnCur.id : pnCur.kind + ":" + pnCur.name) : null;
 function pnSave(asNew?){ const src = $("pnCode").value; if (!src.trim()) return;
-  const doSave = (name?) => { const L = pnScripts(); let s = !asNew && pnCur && pnCur.kind === "mine" ? L.find((x?) => x.id === pnCur.id) : null;
+  const doSave = (name?) => { const L = pnScripts(); let s = !asNew && pnCur && pnCur.kind === "mine" ? L.find((x?) => x.id === pnCur.id) : null; const was = s ? s.src : null;
     if (s){ s.src = src; s.updated = Date.now(); if (name) s.name = name; }
     else { s = {id:"ps" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:name || pnTitleOf(src) || t("Meu script"), src, updated:Date.now()}; L.unshift(s);
       /* o que estava no gráfico como padrão/exemplo passa a apontar para o script salvo */
       const old = pnSid(); allIdx().forEach((i?) => (P.slots[i].inds || []).forEach((ind?) => { if (ind.type === "pine" && ind.params.sid === old) ind.params.sid = s.id; })); }
     if (window.pnSnapshot) pnSnapshot(s); if (window.pnTouchRecent) pnTouchRecent(s.id);   /* versão guardada no histórico */
-    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; save(); pnHead(); toast(t("Pine Script"), t("Script salvo: {0}", s.name)); };
+    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; save(); pnHead();
+    pnSyncCharts(s, was).then((r?) => toast(t("Pine Script"), t("Script salvo: {0}", s.name) + (r.err ? " · " + t("O código tem um erro: os gráficos continuam com a versão anterior.") : r.n > 1 ? " · " + t("Atualizado em {0} gráficos", r.n) : ""))); };
   if (asNew || !pnCur || pnCur.kind !== "mine") ask(t("Nome do script"), pnTitleOf(src) || (pnCur && pnCur.name) || "").then((n?) => { if (n) doSave(n); });
   else doSave(); }
-/* adicionar ao gráfico ativo — ou atualizar o código dos que já estão nele */
+/* as entradas ficam guardadas pela ordem no código (in_0, in_1…): quando o código muda, cada valor do usuário segue a entrada de
+   mesmo tipo, grupo e título. Entrada só renomeada fica na mesma posição; entrada que saiu do código perde o valor. */
+function pnMapInputs(vals?, A?, B?){
+  const key = (L?) => { const n = {}, ks = L.map((m?) => { const k = JSON.stringify([m.type, m.group || "", m.title || m.name || ""]); n[k] = (n[k] || 0) + 1; return k + n[k]; }); return ks; };
+  const ka = key(A), kb = key(B), out: any = {};
+  A.forEach((a?, i?) => { if (!vals || !(a.id in vals)) return; let j = kb.indexOf(ka[i]);
+    if (j < 0){ j = B.findIndex((b?) => b.id === a.id); if (j < 0 || B[j].type !== a.type || ka.includes(kb[j])) return; }
+    const b = B[j], v = vals[a.id]; if (b.options && b.options.length && b.type !== "source" && !b.options.includes(v)) return; out[b.id] = v; });
+  return out; }
+/* script próprio salvo: todos os gráficos que o usam (de todos os layouts) passam a rodar o código novo, com as configurações de
+   cada um. was = código anterior (para as configurações padrão e os modelos guardados do script). Alertas já criados seguem com a
+   cópia deles, como no TradingView. Devolve {n: gráficos com o script, err: erro de sintaxe — aí nada muda} */
+async function pnSyncCharts(s?, was?, other?){
+  if (!s || !s.src) return {n:0}; const err = window.pnSynOf && pnSynOf(s.src); if (err) return {n:0, err};
+  const src = s.src, metas = new Map(), meta = async (x?) => { if (!metas.has(x)){ let m = null; try { m = await pineInputsMeta(x); } catch(e) {} metas.set(x, m); } return metas.get(x); };
+  const map = async (vals?, from?) => { if (!vals || !Object.keys(vals).length || !from || from === src) return vals; const a = await meta(from), b = await meta(src); return a && b ? pnMapInputs(vals, a, b) : vals; };
+  let n = 0; const redo = new Set<number>(), profs = new Set<any>(Object.values(store.profiles || {})); profs.add(P); const jobs = [];
+  profs.forEach((pf?) => { const vis = pf && LAYOUTS[pf.layout] ? LAYOUTS[pf.layout].cells.length : 0; ((pf && pf.slots) || []).forEach((sl?, i?) => {
+    const L = (sl.inds || []).filter((x?) => x.type === "pine" && x.params && x.params.sid === s.id); if (!L.length) return; if (i < vis) n++;
+    L.forEach((ind?) => { if (ind.params.src !== src){ jobs.push(ind); if (pf === P && i < vis) redo.add(i); } }); }); });
+  for (const ind of jobs){ const p = ind.params, inp = await map(p.inputs || {}, p.src); p.inputs = inp; p.src = src; p._title = pnTitleOf(src) || s.name; p._stdH = null; delete p._inTxt; }
+  if (!other && was && was !== src){ const d = store.pineDef; if (d && d[s.id]) d[s.id] = await map(d[s.id], was);
+    for (const x of (store.pineTpl && store.pineTpl[s.id]) || []) x.v = await map(x.v || {}, was); }
+  redo.forEach((i?) => { const p = panes[i]; if (p && p.bars.length){ p.buildInds(); p.updLegend(); } fillHead(i); });
+  if (jobs.length){ syncTop(); if (typeof stRefresh === "function") stRefresh(); setTimeout(pinePanelRefresh, 400); }
+  if (jobs.length || !other) save();
+  return {n}; }
+/* outra janela do app salvou scripts: os gráficos desta também passam para o código novo, e o editor aberto nele, se não havia mudança */
+function pnSyncOther(old?){ pnScripts().forEach((s?) => { const o = old.get(s.id); if (!o || o.updated === s.updated) return;
+  const ta = $("pnCode"); if (ta && pnCur && pnCur.kind === "mine" && pnCur.id === s.id && ta.value === o.src && s.src !== o.src){ pnCur.src = ta.value = s.src; pnGutter(); pnHead(); }
+  pnSyncCharts(s, o.src, true); }); }
+/* adicionar ao gráfico ativo — ou atualizar o código dos que já estão nele (script próprio: salva e atualiza em todos os gráficos) */
 function pnAddToChart(){ const src = $("pnCode").value; if (!src.trim()) return; if (!pnCur) pnCur = {kind:"new", name:pnTitleOf(src) || t("Sem título"), src};
   const sl = cur(), title = pnTitleOf(src) || pnCur.name, on = pnOnChart();
+  if (on.length && pnCur.kind === "mine" && !(window.pnSynOf && pnSynOf(src))){ $("pnState").textContent = t("Rodando…"); pnSave(false); setTimeout(pinePanelRefresh, 400); return; }
   if (on.length) on.forEach((ind?) => { ind.params.src = src; ind.params._title = title; ind.params.inputs = ind.params.inputs || {}; ind.params._stdH = null; });
   else sl.inds.push({type:"pine", params:{src, inputs:{}, _title:title, sid:pnSid(), alertsOn:false}, hidden:false});
   applyInds(); pnHead(); $("pnState").textContent = t("Rodando…"); setTimeout(pinePanelRefresh, 400); }
