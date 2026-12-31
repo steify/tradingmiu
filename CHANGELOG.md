@@ -3,6 +3,17 @@
 O que muda em cada versão do TradingMiu (Windows, macOS, Linux, Android e web), da mais nova para a mais antiga.
 What changes in each TradingMiu version (Windows, macOS, Linux, Android and web), newest first.
 
+## 1.0.4 — 2026
+**Português**
+- Alertas: o preço sai com o último dígito certo nos alertas de RSI. Antes, aparecia um "1" no lugar dele.
+- Captura de tela: com vários gráficos abertos, a imagem traz a grade inteira.
+- Janelas: no computador, cada janela reabre no monitor em que estava.
+
+**English**
+- Alerts: RSI alerts show the correct last digit of the price. Before, a "1" appeared in its place.
+- Screenshot: with several charts open, the image includes the whole grid.
+- Windows: on desktop, each window reopens on the monitor it was on.
+
 ## 1.0.3 — 2026
 **Português**
 - Estratégias: correções na saída parcial e na margem padrão, além de ajustes nas sessões e no fuso horário.
