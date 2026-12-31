@@ -65,7 +65,7 @@ function pnSave(asNew?){ const src = $("pnCode").value; if (!src.trim()) return;
       /* o que estava no gráfico como padrão/exemplo passa a apontar para o script salvo */
       const old = pnSid(); allIdx().forEach((i?) => (P.slots[i].inds || []).forEach((ind?) => { if (ind.type === "pine" && ind.params.sid === old) ind.params.sid = s.id; })); }
     if (window.pnSnapshot) pnSnapshot(s); if (window.pnTouchRecent) pnTouchRecent(s.id);   /* versão guardada no histórico */
-    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; save(); saveNow(); pnHead(); pnTell(s, was);
+    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; pnWrite(); pnHead(); pnTell(s, was);
     pnSyncCharts(s, was).then((r?) => toast(t("Pine Script"), t("Script salvo: {0}", s.name) + (r.err ? " · " + t("O código tem um erro: os gráficos continuam com a versão anterior.") : r.n > 1 ? " · " + t("Atualizado em {0} gráficos", r.n) : ""))); };
   if (asNew || !pnCur || pnCur.kind !== "mine") ask(t("Nome do script"), pnTitleOf(src) || (pnCur && pnCur.name) || "").then((n?) => { if (n) doSave(n); });
   else doSave(); }
@@ -106,26 +106,29 @@ async function pnSyncCharts(s?, was?, other?){
    outra acabou de salvar. Por isso o script vai também por um canal direto, e ao juntar os estados fica sempre a versão mais nova
    (a exclusão guarda o horário em pineDel, para o script não voltar). */
 const pnBC: BroadcastChannel | null = (() => { try { const c = new BroadcastChannel("tm-pine"); c.onmessage = (ev?) => { const d = ev.data || {};
-  if (window.tmAuth && (tmAuth.blocked || (tmAuth.epoch || "0") !== d.epoch)) return;   /* outra conta, ou conta ainda sendo conferida */
-  const old = pnKeep(); if (d.del){ (store.pineDel || (store.pineDel = {}))[d.del] = d.at; } if (pnMerge(d.s ? [d.s] : [])) save(); pnSyncOther(old); }; return c; } catch(e) { return null; } })();
+  pnGot(d, 0); }; return c; } catch(e) { return null; } })();
+function pnGot(d?, n?){
+  if (window.tmAuth && tmAuth.blocked){ if (n < 120) setTimeout(() => pnGot(d, n + 1), 500); return; }   /* conta ainda sendo conferida: espera */
+  if (window.tmAuth && (tmAuth.epoch || "0") !== d.epoch) return;   /* outra conta */
+  const old = pnKeep(); if (pnMerge({pineScripts:d.s ? [d.s] : [], pineDel:d.del ? {[d.del]:d.at} : {}})) save(); pnSyncOther(old); }
+/* grava já; com a conta sendo conferida a gravação é recusada, então tenta de novo até valer */
+function pnWrite(n = 0){ save(); saveNow(); if (!allowStoreWrite() && n < 120) setTimeout(() => pnWrite(n + 1), 500); }
 function pnPost(m?){ if (pnBC) try { pnBC.postMessage(JSON.parse(JSON.stringify(Object.assign({epoch:(window.tmAuth && tmAuth.epoch) || "0"}, m)))); } catch(e) {} }
 const pnWas = new Map<string, any>();   /* código que cada script tinha antes da última gravação, e quando */
 const pnSaved = new Map<string, number>();
 function pnTell(s?, was?){ pnSaved.set(s.id, Date.now()); if (was && was !== s.src) pnWas.set(s.id, {src:was, t:Date.now()}); pnPost({s}); }
-function pnDelete(id?){ const at = Date.now(); (store.pineDel || (store.pineDel = {}))[id] = at; pnMerge([]); save(); saveNow(); pnPost({del:id, at}); }
+function pnDelete(id?){ const at = Date.now(); (store.pineDel || (store.pineDel = {}))[id] = at; store.pineScripts = pnScripts().filter((s?) => s.id !== id); pnWrite(); pnPost({del:id, at}); }
 const pnKeep = () => ({L:pnScripts().slice(), at:new Map<string, any>(pnScripts().map((s?) => [s.id, {src:s.src, updated:s.updated}])), del:store.pineDel, def:store.pineDef, tpl:store.pineTpl});
 /* junta scripts ao estado desta janela; devolve true se algo mudou */
-function pnMerge(L?){ let ch = false; const mine = pnScripts();
-  L.forEach((s?) => { const i = mine.findIndex((x?) => x.id === s.id); if (i < 0){ if (!((store.pineDel || {})[s.id] >= (+s.updated || 0))){ mine.unshift(s); ch = true; } } else if ((+s.updated || 0) > (+mine[i].updated || 0)){ mine[i] = s; ch = true; } });
-  const D = store.pineDel || {}, keep = mine.filter((s?) => !(D[s.id] >= (+s.updated || 0))); if (keep.length !== mine.length){ store.pineScripts = keep; ch = true; }
-  return ch; }
+const pnMerge = (from?) => window.tmAcct.joinPine(store, from).changed;
 /* o estado acabou de ser relido porque outra janela gravou: o que esta tinha de mais novo volta para ele */
-function pnRejoin(old?){ const D = old.del || {}, F = store.pineDel || {}; let ch = false;
-  Object.keys(D).forEach((k?) => { if (!(F[k] >= D[k])){ (store.pineDel || (store.pineDel = {}))[k] = D[k]; ch = true; } });
+function pnRejoin(old?){ let ch = pnMerge({pineScripts:old.L, pineDel:old.del});
   /* padrões e modelos do script que esta janela acabou de salvar (as entradas mudaram de lugar junto com o código) */
   pnSaved.forEach((at?, id?) => { if (Date.now() - at > 15000) return; [["pineDef", old.def], ["pineTpl", old.tpl]].forEach(([k, o]: any) => { if (!o || !o[id]) return;
     const f = store[k] || (store[k] = {}); if (JSON.stringify(f[id]) !== JSON.stringify(o[id])){ f[id] = o[id]; ch = true; } }); });
-  if (pnMerge(old.L)) ch = true; if (ch) save(); pnSyncOther(old); }
+  if (ch) save(); pnSyncOther(old); }
+/* ao abrir: script que estava mais novo neste aparelho do que na cópia da conta */
+setTimeout(async () => { const W = store.pineLate; if (!W) return; delete store.pineLate; for (const id of Object.keys(W)){ const s = pnScripts().find((x?) => x.id === id); if (s) await pnSyncCharts(s, W[id], true); } save(); }, 1500);
 /* os gráficos desta janela (e os layouts fechados) passam para o código novo, e também o editor aberto nele, se não havia mudança */
 function pnSyncOther(old?){ pnScripts().forEach((s?) => { const o = old.at.get(s.id);
   if (o && o.src !== s.src) pnWas.set(s.id, {src:o.src, t:Date.now()});
