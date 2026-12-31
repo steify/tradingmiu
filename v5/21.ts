@@ -173,16 +173,30 @@ function screenShot(){
 /* nome do arquivo: o ativo, ou a quantidade de gráficos quando a imagem é da grade (sem pane) */
 function shotName(pane?){ const d = new Date(), z = (n?) => String(n).padStart(2, "0");
   return "TradingMiu_" + (pane ? symInfo(pane.slot.symbol).name + "_" + ivLabel(pane.slot.interval) : "grade-" + visibleCount()) + "_" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "_" + z(d.getHours()) + "-" + z(d.getMinutes()) + ".png"; }
-function shotDownload(){
-  const c = screenShot(); if (!c) return; const name = shotName(visibleCount() < 2 || maxIdx != null ? panes[maxIdx != null ? maxIdx : P.selected] : null);
-  c.toBlob((bl?) => { const a = $("dlLink"); a.href = URL.createObjectURL(bl); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
+/* PNG pronto na hora, dentro do próprio clique: o toBlob só entrega quando a página fica ociosa, o que demora com os gráficos
+   andando, e aí o navegador pode não aceitar mais o download ou a cópia como pedido da pessoa */
+function shotBlob(c?){ const b = atob(c.toDataURL("image/png").split(",")[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], {type:"image/png"}); }
+/* gráfico na tela que ainda está buscando as velas (o que falhou mostra o erro no lugar de "Carregando…") */
+function shotLoading(){
+  return (maxIdx != null ? [maxIdx] : allIdx()).some((i?) => { const pn = panes[i]; if (!pn || pn.dead || !pn.src || !pn.plan || pn.bars.length) return false;
+    const m = pn.body.querySelector(".msg"); return !m || m.textContent === t("Carregando…"); });
 }
-function shotCopy(){
-  const c = screenShot(); if (!c) return;
-  c.toBlob(async (bl?) => {
-    try { await navigator.clipboard.write([new ClipboardItem({"image/png":bl})]); toast(t("Captura do gráfico"), t("Imagem copiada para a área de transferência.")); }
-    catch(e) { toast(t("Captura do gráfico"), t("Não foi possível copiar a imagem; use \"Baixar imagem\".")); }
-  }, "image/png");
+/* {blob, name} da tela, ou uma promessa disso enquanto houver gráfico carregando (espera até 8 s e usa o que já chegou) */
+function shotTake(): any {
+  const take = () => { const c = screenShot(); if (!c) throw new Error("sem gráfico carregado");
+    return {blob:shotBlob(c), name:shotName(visibleCount() < 2 || maxIdx != null ? panes[maxIdx != null ? maxIdx : P.selected] : null)}; };
+  if (!shotLoading()) return take();
+  toast(t("Captura do gráfico"), t("Carregando…")); const t0 = Date.now();
+  return new Promise<void>((ok) => { const w = () => shotLoading() && Date.now() - t0 < 8000 ? setTimeout(w, 100) : ok(); w(); }).then(take);
+}
+async function shotDownload(){
+  try { const r = shotTake(), s = r.then ? await r : r, a = $("dlLink"), u = URL.createObjectURL(s.blob); a.href = u; a.download = s.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+  catch(e) { console.error("captura:", e); toast(t("Captura do gráfico"), t("Não foi possível salvar.")); }
+}
+async function shotCopy(){
+  try { const r = shotTake(); window.focus();   // a cópia só é aceita com a página em foco
+    await navigator.clipboard.write([new ClipboardItem({"image/png":r.then ? r.then((s?) => s.blob) : r.blob})]); toast(t("Captura do gráfico"), t("Imagem copiada para a área de transferência.")); }
+  catch(e) { console.error("captura:", e); toast(t("Captura do gráfico"), t("Não foi possível copiar a imagem; use \"Baixar imagem\".")); }
 }
 { const cam = $("camBtn");
   if (cam) cam.addEventListener("click", (e?) => { e.stopPropagation(); const r = cam.getBoundingClientRect(), k = (s?) => '<span style="float:right;color:var(--muted);margin-left:28px">' + s + "</span>";
