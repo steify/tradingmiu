@@ -56,7 +56,7 @@ const IND_TYPES: any = {
     ["show_tf4","Mostrar TF 4","bool",true,"Multi Timeframe"],["tf4","Timeframe 4","tf","240","Multi Timeframe"],["color_tf4","Cor TF 4","color","#e040fb","Multi Timeframe"],
     ["show_tf5","Mostrar TF 5","bool",true,"Multi Timeframe"],["tf5","Timeframe 5","tf","720","Multi Timeframe"],["color_tf5","Cor TF 5","color","#ffeb3b","Multi Timeframe"],
     ["show_tf6","Mostrar TF 6","bool",true,"Multi Timeframe"],["tf6","Timeframe 6","tf","D","Multi Timeframe"],["color_tf6","Cor TF 6","color","#2196f3","Multi Timeframe"],
-    ["show_tf7","Mostrar TF 7","bool",true,"Multi Timeframe"],["tf7","Timeframe 7","tf","W","Multi Timeframe"],["color_tf7","Cor TF 7","color","#b2ff59","Multi Timeframe"],
+    ["show_tf7","Mostrar TF 7","bool",true,"Multi Timeframe"],["tf7","Timeframe 7","tf","W","Multi Timeframe"],["color_tf7","Cor TF 7","color","#311b92","Multi Timeframe"],
     ["color_not","Outros timeframes","color","#787b86","Multi Timeframe"],
     ["icon_ob","Overbought Icon","text","🚀","Icons"],["icon_os","Oversold Icon","text","💔","Icons"],
     ["calculateDivergence","Detectar Divergências","bool",true,"Divergence Settings"],["showDivLabels","Mostrar Labels","bool",true,"Divergence Settings"],["showDivLines","Mostrar Linhas","bool",true,"Divergence Settings"],

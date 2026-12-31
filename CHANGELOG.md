@@ -9,14 +9,12 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Captura de tela: com vários gráficos abertos, a imagem traz a grade inteira.
 - Janelas: no computador, cada janela reabre no monitor em que estava.
 - Comunidade: tela de publicar scripts mais clara, com opção para atualizar um script já publicado.
-- RSI Bands: o 1W agora é verde-limão por padrão.
 
 **English**
 - Alerts: RSI alerts show the correct last digit of the price. Before, a "1" appeared in its place.
 - Screenshot: with several charts open, the image includes the whole grid.
 - Windows: on desktop, each window reopens on the monitor it was on.
 - Community: clearer screen for publishing scripts, with an option to update one already published.
-- RSI Bands: 1W is now lime green by default.
 
 ## 1.0.3 — 2026
 **Português**
