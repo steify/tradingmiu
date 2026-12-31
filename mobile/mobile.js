@@ -382,16 +382,16 @@
   }, {capture:true, passive:false});
   const endSc = () => { if (sc){ clearTimeout(sc.lp); sc.pn.lockChart && sc.pn.lockChart(false); sc = null; } };
   document.addEventListener("pointerup", endSc, true); document.addEventListener("pointercancel", endSc, true);
-  /* botão "voltar" do Android */
+  /* botão/gesto "voltar" do Android; no iOS, deslizar a partir da borda esquerda; na web, o voltar do navegador */
   window.tmBack = () => {
     if (ui.back()) return true;
     const m = document.querySelector(".modal.open"); if (m){ m.classList.remove("open"); return true; }
     if (document.querySelector(".pop.open")){ closePops(); return true; }
     if ($("ctx").classList.contains("open")){ closeCtx(); return true; }
     if (document.querySelector(".pop.open")){ closePops(); return true; }
+    if (window.tmCom && tmCom.isMobileOpen && tmCom.isMobileOpen()){ if (!comBackGo()) comCloseMobile(); return true; }   // Comunidade em tela cheia: página anterior ou fecha
     if (document.body.classList.contains("m-draw")){ document.body.classList.remove("m-draw"); $("mDraw").classList.remove("on"); setTool("cursor"); return true; }
-    if (store.mScreen === "chart"){ show("list"); return true; }
-    if (store.mScreen === "alerts"){ show("list"); return true; }
+    if (store.mScreen !== "list"){ show("list"); return true; }   // qualquer tela volta para a lista; só a lista sai do app
     return false;
   };
   /* Android Auto: a lista aberta no celular é a que aparece no carro */
@@ -434,6 +434,11 @@
   const elOf = s => s === "chart" ? $("center") : document.querySelector("aside");
   const tabOf = s => s === "alerts" ? "alPane" : s === "me" ? "mePane" : s === "pine" ? "pinePane" : "wlPane";
   const setTab = tab => document.querySelectorAll(".tabpane").forEach(p => p.classList.toggle("on", p.id === tab));
+  /* iOS: deslizar da borda esquerda = "voltar" do Android. No gráfico livre a lista entra junto com o dedo; com algo aberto por cima, fecha isso primeiro */
+  const EDGE_W = 24, isEdge = x => !!window.IS_IOS && x <= EDGE_W;
+  const overlay = () => !!document.querySelector(".modal.open,.pop.open,#ctx.open") || ui.isOpen() || (window.tmCom && tmCom.isMobileOpen && tmCom.isMobileOpen());
+  const lockAll = on => panes.forEach(p => p && p.lockChart && p.lockChart(on));
+  let eb = null;
   const edge = document.createElement("div"); edge.id = "mEdge"; document.body.appendChild(edge);
   function dragEnd(commit){
     const d = sw; sw = null; if (!d || !d.on) return;
@@ -451,6 +456,12 @@
   }
   document.addEventListener("touchstart", e => {
     if (sw && sw.on) return;
+    eb = null;
+    if (e.touches.length === 1 && isEdge(e.touches[0].clientX) && !e.target.closest(".tm-sl")){
+      const c = e.touches[0], b = document.body.classList;
+      if (overlay() || b.contains("m-draw") || b.contains("m-full") || !/^(chart|list)$/.test(store.mScreen)){ sw = null; eb = {x:c.clientX, y:c.clientY}; return; }
+      if (store.mScreen === "chart"){ sw = {x:c.clientX, y:c.clientY, t:Date.now(), on:false, dead:false, back:true}; return; }
+    }
     if (e.touches.length !== 1 || !e.target.closest("#mNav,#mBar,aside")) { sw = null; return; }
     if (e.target.closest(".wheel,#trMini,.tm-sl") || document.querySelector(".modal.open,.pop.open,#ctx.open")) { sw = null; return; }
     sw = {x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now(), on:false, dead:false};
@@ -459,7 +470,8 @@
     if (!sw || sw.dead) return; const c = e.touches[0], dx = c.clientX - sw.x, dy = c.clientY - sw.y;
     if (!sw.on){
       if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.5){ sw.dead = true; return; }
+      if (Math.abs(dx) < Math.abs(dy) * 1.5 || (sw.back && dx < 0)){ sw.dead = true; return; }
+      if (sw.back) lockAll(true);   // o gráfico não rola junto com o gesto de voltar
       const from = scrOf(), i = ORDER.indexOf(from), j = i + (dx < 0 ? 1 : -1);
       Object.assign(sw, {on:true, from, to:j >= 0 && j < ORDER.length ? ORDER[j] : null, dir:dx < 0 ? -1 : 1, W:$("main").clientWidth || innerWidth, x0:c.clientX});
       if (sw.to){
@@ -478,7 +490,9 @@
     sw.ea.style.transform = "translateX(" + d + "px)";
     sw.eb.style.transform = "translateX(" + (d - sw.dir * sw.W) + "px)";
   }, {passive:false});
-  const swEnd = () => { if (!sw) return; if (!sw.on){ sw = null; return; }
+  const swEnd = e => {
+    if (eb){ const c = e.changedTouches[0], dx = c.clientX - eb.x, dy = Math.abs(c.clientY - eb.y); eb = null; if (e.type === "touchend" && dx > 60 && dx > dy * 1.5) tmBack(); return; }
+    if (!sw) return; if (sw.back && sw.on) lockAll(false); if (!sw.on){ sw = null; return; }
     const dt = Date.now() - sw.t, d = Math.abs(sw.d || 0);
     dragEnd(!!sw.to && (d > sw.W * 0.3 || (d > 40 && d / dt > 0.45))); };
   document.addEventListener("touchend", swEnd, {passive:true}); document.addEventListener("touchcancel", swEnd, {passive:true});
@@ -566,6 +580,14 @@
   if (window.tmUpd) window.tmMobileUpd(window.tmUpd.state());
   /* 0.53.6: a Comunidade (tela cheia) não prende mais — tocar em qualquer aba da barra de baixo fecha a comunidade e vai para a aba */
   const _showC = show; show = function(s){ if (window.tmCom && tmCom.isMobileOpen && tmCom.isMobileOpen()) tmCom.closeMobile(); _showC(s); };
+  /* navegador (sem app): o voltar do navegador (botão, gesto do Android ou deslizar da borda no iPhone) faz o mesmo que no app.
+     Uma entrada extra no histórico segura o primeiro voltar enquanto há para onde voltar dentro do app */
+  if (!window.TmAndroid){
+    let armed = false;
+    const arm = () => { if (!armed && store.mScreen !== "list"){ armed = true; history.pushState(null, ""); } };
+    const _showH = show; show = function(s){ _showH(s); arm(); };
+    window.addEventListener("popstate", () => { if (!armed) return; armed = false; if (tmBack()) arm(); else history.back(); });
+  }
   /* 0.53.3: toque na notificação "Atualização disponível" → abre a aba Perfil (lá fica o botão Atualizar) */
   window.tmGo = s => { if (document.querySelector(".modal.open") && window.tmBack) tmBack(); show(s); };
   if (window.__tmGo){ const g = window.__tmGo; window.__tmGo = null; setTimeout(() => show(g), 0); }
