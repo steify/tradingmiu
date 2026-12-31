@@ -183,7 +183,9 @@ function renderWatchlist(){
 /* menu do botão direito na lista de observação */
 function openWlCtx(x?, y?, idx?, sym?, secName?){
   const m = $("ctx"); m.innerHTML = "";
-  const list = currentList(), editable = !isFlagList();
+  const list = currentList(), editable = !isFlagList(), it = list[idx];
+  /* a lista pode ter mudado em outra janela com o menu aberto: acha o item de novo */
+  const at = () => { if (list[idx] !== it) idx = it == null ? list.length - 1 : list.indexOf(it); return idx; };
   const add = (label?, fn?, html?) => { const b = document.createElement("button"); if (html) b.innerHTML = html; else b.textContent = label; b.addEventListener("click", () => { closeCtx(); fn(); }); m.appendChild(b); };
   const sep = () => { const s = document.createElement("div"); s.className = "csep"; m.appendChild(s); };
   if (sym){
@@ -201,13 +203,13 @@ function openWlCtx(x?, y?, idx?, sym?, secName?){
       ph("tag") + " " + t((store.nicks || {})[sym] ? "Editar apelido…" : "Dar um apelido…"));
   }
   if (editable){
-    add("Adicionar símbolo…", () => openSearch("", {list:store.activeList, at:idx + 1}));
-    add("Adicionar seção…", async () => { const n = await ask("Nome da nova seção:", ""); if (!n) return; list.splice(sym || secName ? idx : list.length, 0, "###" + n); save(); renderWatchlist(); });
+    add("Adicionar símbolo…", () => openSearch("", {list:store.activeList, at:at() + 1}));
+    add("Adicionar seção…", async () => { const n = await ask("Nome da nova seção:", ""); if (!n) return; list.splice(sym || secName ? Math.max(0, at()) : list.length, 0, "###" + n); save(); renderWatchlist(); });
     if (secName){
-      add("Renomear seção…", async () => { const n = await ask("Novo nome da seção:", secName); if (!n) return; list[idx] = "###" + n; save(); renderWatchlist(); });
-      sep(); add("Remover seção (mantém os ativos)", () => { list.splice(idx, 1); save(); renderWatchlist(); });
+      add("Renomear seção…", async () => { const n = await ask("Novo nome da seção:", secName); if (!n || at() < 0) return; list[idx] = "###" + n; save(); renderWatchlist(); });
+      sep(); add("Remover seção (mantém os ativos)", () => { if (at() < 0) return; list.splice(idx, 1); save(); renderWatchlist(); });
     }
-    if (sym){ sep(); add("", () => { list.splice(idx, 1); save(); renderWatchlist(); }, TRASH + " " + t("Remover desta lista")); }
+    if (sym){ sep(); add("", () => { if (at() < 0) return; list.splice(idx, 1); save(); renderWatchlist(); }, TRASH + " " + t("Remover desta lista")); }
   }
   placeCtx(m, x, y);
 }
