@@ -205,9 +205,10 @@ function comFileImage(f: File): Promise<string> { return new Promise((res, rej) 
 function comImgPicker(box: HTMLElement, def: "chart" | "none" | "keep", keepUrl?: string): () => Promise<string | null | undefined> {
   let mode: string = def, file: string | null = null;
   const draw = () => {
-    box.innerHTML = '<div class="cp-pills sm">' + (keepUrl ? '<button data-im="keep">' + escH(t("Manter a atual")) + "</button>" : "") + '<button data-im="chart">' + ph("chart-line-up") + escH(t("Gráfico selecionado")) + '</button><button data-im="file">' + ph("image") + escH(t("Enviar imagem…")) + '</button><button data-im="none">' + escH(t("Sem imagem")) + "</button></div>" +
+    const im = (k: string, l: string, icon?: string) => ui.btn(l, { sm: true, icon, on: mode === k, data: { im: k } });
+    box.innerHTML = '<div class="u-row">' + (keepUrl ? im("keep", t("Manter a atual")) : "") + im("chart", t("Gráfico selecionado"), "chart-line-up") + im("file", t("Enviar imagem…"), "image") + im("none", t("Sem imagem")) + "</div>" +
       '<div class="cp-prev"></div><input type="file" accept="image/png,image/jpeg,image/webp" hidden>';
-    box.querySelectorAll("[data-im]").forEach((b) => { b.classList.toggle("on", (b as HTMLElement).dataset.im === mode); (b as HTMLElement).onclick = () => { const m = (b as HTMLElement).dataset.im; if (m === "file") (box.querySelector("input") as HTMLInputElement).click(); else { mode = m; draw(); } }; });
+    box.querySelectorAll("[data-im]").forEach((b) => { (b as HTMLElement).onclick = () => { const m = (b as HTMLElement).dataset.im; if (m === "file") (box.querySelector("input") as HTMLInputElement).click(); else { mode = m; draw(); } }; });
     (box.querySelector("input") as HTMLInputElement).onchange = async (e) => { const f = (e.target as HTMLInputElement).files[0]; if (!f) return; try { file = await comFileImage(f); mode = "file"; draw(); } catch (er) { comErr(er); } };
     const pv = box.querySelector(".cp-prev") as HTMLElement, src = mode === "keep" ? keepUrl : mode === "file" ? file : mode === "chart" ? comChartImage() : null;
     pv.innerHTML = src ? '<img src="' + escH(src) + '" alt="">' : mode === "chart" ? '<p class="note">' + escH(t("Sem gráfico para capturar.")) + "</p>" : "";
@@ -228,7 +229,7 @@ function comComposer(body: HTMLElement): void {
       '<textarea id="cpBody" rows="' + (kind === "idea" ? 9 : 4) + '" maxlength="20000" placeholder="' + escH(kind === "idea" ? t("Explique a ideia: o que você vê no gráfico, entrada, alvos, invalidação…") : t("O que está pensando sobre o mercado?")) + '"></textarea>' +
       "<h5>" + escH(t("Imagem")) + '</h5><div id="cpImgBox"></div>' +
       '<p class="note">' + escH(t("Publicações são públicas para quem tem conta no TradingMiu. Não é recomendação de investimento: escreva com responsabilidade.")) + "</p>" +
-      '<p class="btns" style="gap:8px"><button id="cpNo">' + escH(t("Cancelar")) + '</button><button class="active" id="cpGo">' + escH(t("Publicar")) + "</button></p>";
+      '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "cpNo", kind: "quiet" }) + ui.btn(t("Publicar"), { id: "cpGo", kind: "main" }) + "</div>";
     const pick = comImgPicker($("cpImgBox") as HTMLElement, kind === "idea" ? "chart" : "none");
     body.querySelectorAll("[data-k]").forEach((b) => ((b as HTMLElement).onclick = () => { kind = (b as HTMLElement).dataset.k; draw(); }));
     body.querySelectorAll("[data-b]").forEach((b) => ((b as HTMLElement).onclick = () => { bias = (b as HTMLElement).dataset.b; body.querySelectorAll("[data-b]").forEach((x) => x.classList.toggle("on", x === b)); }));
@@ -342,27 +343,47 @@ async function comScriptView(body: HTMLElement, id: string): Promise<void> {
   comBindCards(body); comBindFollow(body);
   await comComments(body.querySelector(".com-cms") as HTMLElement, "script", s.id, !!s.mine);
 }
+/* publicar (edit = nova versão de um script já publicado): cada campo diz o que é e mostra o próprio erro */
 function comPublish(body: HTMLElement, edit?: any): void {
-  const mine = typeof pnScripts === "function" ? pnScripts() : [];
-  body.innerHTML = '<div class="com-form cp-narrow"><h2>' + escH(edit ? t("Nova versão de \"{0}\"", edit.title) : t("Publicar indicador ou estratégia")) + "</h2>" +
-    (mine.length ? '<label class="bot-mini">' + escH(t("Dos meus scripts (Pine)")) + '<select id="cpPick"><option value="">—</option>' + mine.map((s: any) => '<option value="' + escH(s.id) + '">' + escH(s.name) + "</option>").join("") + "</select></label>" : "") +
-    '<input id="cpT" maxlength="80" placeholder="' + escH(t("Nome do script")) + '" value="' + escH(edit ? edit.title : "") + '">' +
-    '<textarea id="cpD" rows="7" maxlength="20000" placeholder="' + escH(t("Descrição: o que o script faz, como ler os sinais, configurações recomendadas…")) + '">' + escH(edit ? edit.description : "") + "</textarea>" +
-    "<h5>" + escH(t("Prévia (imagem)")) + '</h5><p class="note">' + escH(t("Coloque o indicador no gráfico selecionado antes de publicar para a prévia mostrar como ele fica.")) + '</p><div id="cpImgBox"></div>' +
-    "<h5>" + escH(t("Código")) + '</h5><textarea id="cpS" rows="10" class="com-code" spellcheck="false" placeholder="//@version=6&#10;indicator(&quot;…&quot;)">' + escH(edit ? edit.source : "") + "</textarea>" +
-    '<label class="com-chk"><input type="checkbox" id="cpOk"> ' + escH(t("Sou o autor do código (ou tenho permissão para publicá-lo). Ele fica aberto para todos verem e usarem.")) + "</label>" +
-    '<p class="btns" style="gap:8px"><button id="cpNo">' + escH(t("Cancelar")) + '</button><button class="active" id="cpGo">' + escH(edit ? t("Publicar nova versão") : t("Publicar")) + "</button></p></div>";
-  body.prepend(comBackBtn({ tab: "scripts" }));
+  const mine: any[] = typeof pnScripts === "function" ? pnScripts() : [], fb: ComView = edit ? { tab: "scripts", sub: "script", id: edit.id } : { tab: "scripts" };
+  const noSrc = mine.length ? t("Cole o código ou escolha um script da lista.") : t("Cole aqui o código Pine do script.");
+  body.innerHTML = '<div class="com-form cp-narrow cp-pub"><h2>' + escH(edit ? t("Nova versão de \"{0}\"", edit.title) : t("Publicar indicador ou estratégia")) + "</h2>" +
+    (edit ? ui.note(t("A página, os comentários e os impulsos continuam os mesmos. Quem já usa o script fica com a versão anterior até adicioná-lo de novo ao gráfico.")) : '<div id="cpUpd"></div>') +
+    (mine.length ? ui.field(edit ? t("Trazer o código do seu editor") : t("Qual script você quer publicar?"), ui.select([["", edit ? t("Escolha um script") : t("Escolha um script ou cole o código abaixo")], ...mine.map((s: any): [string, string] => [s.id, s.name])], { id: "cpPick" }),
+      { help: edit ? t("O código publicado é trocado pelo que está salvo no seu editor.") : t("São os scripts salvos no seu editor Pine. Ao escolher um, o nome e o código abaixo são preenchidos.") }) : "") +
+    ui.field(t("Nome na Comunidade"), ui.input({ id: "cpT", value: edit ? edit.title : "", attrs: { maxlength: 80 } }), { help: t("É o título que todos vão ver. Pode ser diferente do nome no seu editor.") }) +
+    ui.field(t("Descrição"), ui.area({ id: "cpD", value: edit ? edit.description : "", ph: t("Descrição: o que o script faz, como ler os sinais, configurações recomendadas…"), attrs: { rows: 7, maxlength: 20000 } }), { help: t("Explique o que o script faz e como usar, com pelo menos 20 caracteres.") }) +
+    '<div class="u-f"><span class="u-lab">' + escH(t("Prévia (imagem)")) + '</span><div id="cpImgBox"></div><p>' + escH(t("Coloque o indicador no gráfico selecionado antes de publicar para a prévia mostrar como ele fica.")) + "</p></div>" +
+    ui.field(t("Código que será publicado"), ui.area({ id: "cpS", cls: "com-code", value: edit ? edit.source : "", ph: '//@version=6\nindicator("…")', attrs: { rows: 12, spellcheck: "false" } }), { help: noSrc }) +
+    ui.check(t("Sou o autor do código (ou tenho permissão para publicá-lo). Ele fica aberto para todos verem e usarem."), { id: "cpOk" }) +
+    '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "cpNo", kind: "quiet" }) + ui.btn(edit ? t("Publicar nova versão") : t("Publicar"), { id: "cpGo", kind: "main" }) + "</div></div>";
+  body.prepend(comBackBtn(fb));
+  const T = $("cpT") as HTMLInputElement, D = $("cpD") as HTMLTextAreaElement, S = $("cpS") as HTMLTextAreaElement, ok = $("cpOk") as HTMLInputElement, go = $("cpGo") as HTMLButtonElement;
   const pick = comImgPicker($("cpImgBox") as HTMLElement, edit && edit.hasImage ? "keep" : "chart", edit && edit.hasImage ? comImgUrl("scripts", edit.id) + "?v=" + edit.version : undefined);
-  ($("cpNo") as HTMLElement).onclick = () => comBackGo() || comGo({ tab: "scripts" }, false);
-  const pk = $("cpPick") as HTMLSelectElement | null; if (pk) pk.onchange = () => { const s = mine.find((x: any) => x.id === pk.value); if (!s) return; ($("cpS") as HTMLTextAreaElement).value = s.src; const ti = $("cpT") as HTMLInputElement; if (!ti.value) ti.value = (typeof pnTitleOf === "function" && pnTitleOf(s.src)) || s.name; };
-  ($("cpGo") as HTMLElement).onclick = async () => { if (!($("cpOk") as HTMLInputElement).checked){ toast(t("Comunidade"), t("Confirme que você pode publicar o código.")); return; }
-    const go = $("cpGo") as HTMLButtonElement; go.disabled = true;
-    try { const image = await pick(), b: any = { title: ($("cpT") as HTMLInputElement).value, description: ($("cpD") as HTMLTextAreaElement).value, source: ($("cpS") as HTMLTextAreaElement).value };
+  ($("cpNo") as HTMLElement).onclick = () => comBackGo() || comGo(fb, false);
+  /* erro no próprio campo, no lugar da ajuda; some quando a pessoa corrige */
+  const bad = (el: HTMLElement, msg: string): void => { const p = $(el.id + "-h") as HTMLElement, w = el.closest(".u-in") as HTMLElement; if (p.dataset.help == null) p.dataset.help = p.textContent || "";
+    p.textContent = msg || p.dataset.help; p.classList.toggle("err", !!msg); w.classList.toggle("err", !!msg); if (msg) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid"); };
+  [T, D, S].forEach((el) => (el.oninput = () => bad(el, "")));
+  const pk = $("cpPick") as HTMLSelectElement | null; let auto = "";
+  if (pk) pk.onchange = () => { const s = mine.find((x: any) => x.id === pk.value); if (!s) return; S.value = s.src; bad(S, "");
+    /* o nome acompanha o script escolhido, menos quando a pessoa já escreveu o dela */
+    if (!edit && (!T.value || T.value === auto)){ T.value = auto = ((typeof pnTitleOf === "function" && pnTitleOf(s.src)) || s.name).slice(0, 80); bad(T, ""); } };
+  /* quem já publicou algo vê aqui o caminho para atualizar, em vez de publicar outra vez */
+  const up = $("cpUpd");
+  if (up && comMe && comMe.handle) comApi("/scripts?sort=recent&limit=100&handle=" + encodeURIComponent(comMe.handle)).then((L: any[]) => { if (!L.length || !up.isConnected) return;
+    const b = ui.node(ui.choice("arrow-clockwise", t("Atualizar um script já publicado"), t("A página, os comentários e os impulsos continuam os mesmos.")), (el) => ui.menu(el, L.map((x) => ({ label: x.title, icon: "brackets-curly", fn: () => { comApi("/scripts/" + x.id).then((s) => comGo({ tab: "scripts", sub: "publish", edit: s })).catch(comErr); } }))));
+    up.appendChild(b); }).catch(() => {});
+  go.onclick = async () => {
+    const e: [HTMLElement, string][] = [[T, T.value.trim().length < 3 ? t("Use um nome com pelo menos 3 caracteres.") : ""], [D, D.value.trim().length < 20 ? t("Explique o que o script faz e como usar, com pelo menos 20 caracteres.") : ""], [S, !S.value.trim() ? noSrc : ""]];
+    e.forEach(([el, m]) => bad(el, m)); const first = e.find((x) => x[1]); if (first){ first[0].focus(); return; }
+    if (!ok.checked){ ok.focus(); toast(t("Comunidade"), t("Confirme que você pode publicar o código.")); return; }
+    go.disabled = true;
+    try { const image = await pick(), b: any = { title: T.value, description: D.value, source: S.value };
       if (image !== undefined) b.image = image;
       const s = await comApi(edit ? "/scripts/" + edit.id : "/scripts", edit ? "PUT" : "POST", b);
       comBack.length = 0; comFxRefresh(); comGo({ tab: "scripts", sub: "script", id: s.id }, false); }
-    catch (e) { go.disabled = false; comErr(e); } };
+    catch (er) { go.disabled = false; comErr(er); } };
 }
 
 /* ---------- pessoas e notificações ---------- */
@@ -549,7 +570,7 @@ function comProfileForm(body: HTMLElement): void {
     "<h5>" + escH(t("Links")) + '</h5><div class="bot-grid">' + [["x", "X (@usuário)"], ["youtube", "YouTube (@canal)"], ["instagram", "Instagram"], ["telegram", "Telegram"], ["tradingview", "TradingView"], ["site", t("Site (https://…)")]].map(([k, l]) => '<label class="bot-mini">' + escH(l) + '<input data-l="' + k + '" value="' + escH(L[k] || "") + '"></label>').join("") + "</div>" +
     '<label class="bot-mini">' + escH(t("Quem pode me mandar mensagem")) + '<select id="pfDm">' + [["all", t("Todos")], ["following", t("Só quem eu sigo (e amigos)")], ["none", t("Só amigos (e quem eu já escrevi)")]].map(([k, l]) => '<option value="' + k + '"' + ((m.dm || "all") === k ? " selected" : "") + ">" + escH(l) + "</option>").join("") + "</select></label>" +
     '<p class="note">' + escH(t("Nome e foto vêm da sua conta (Configurações › Perfil).")) + "</p>" +
-    '<p class="btns" style="gap:8px"><button id="pfNo">' + escH(t("Cancelar")) + '</button><button class="active" id="pfGo">' + escH(t("Salvar")) + "</button></p></div>";
+    '<div class="cp-foot">' + ui.btn(t("Cancelar"), { id: "pfNo", kind: "quiet" }) + ui.btn(t("Salvar"), { id: "pfGo", kind: "main" }) + "</div></div>";
   ($("pfNo") as HTMLElement).onclick = () => comBackGo() || comGo({ tab: "profile" }, false);
   ($("pfGo") as HTMLElement).onclick = async () => { const links: Record<string, string> = {}; body.querySelectorAll("[data-l]").forEach((i) => { const v = (i as HTMLInputElement).value.trim(); if (v) links[(i as HTMLElement).dataset.l] = v; });
     try { comMe = await comApi("/me", "PUT", { handle: ($("pfH") as HTMLInputElement).value.trim().replace(/^@/, ""), bio: ($("pfB") as HTMLTextAreaElement).value, links, dm: ($("pfDm") as HTMLSelectElement).value });
