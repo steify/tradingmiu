@@ -19,6 +19,7 @@
     if (!ok){ ta.setRangeText(text, a, b, "end"); ta.dispatchEvent(new Event("input")); }
     if (selA != null) ta.setSelectionRange(selA, selB == null ? selA : selB);
   }
+  window.pnEdit = edit;
   /* linhas cobertas pela seleção: [início da primeira, fim da última (sem o \n)] */
   function lineSpan(){ const v = doc(), a = ta.selectionStart; let b = ta.selectionEnd; if (b > a && v[b - 1] === "\n") b--;
     const s = v.lastIndexOf("\n", a - 1) + 1; let e = v.indexOf("\n", b); if (e < 0) e = v.length; return [s, e]; }
@@ -153,9 +154,12 @@
 
   /* ---------- erro de sintaxe enquanto digita: console + linha marcada ---------- */
   let synErr = null, synT = 0;
-  function checkSyntax(){ synErr = null; const src = doc();
+  function synOf(src?){ let synErr = null;
     if (src.trim() && typeof Pineapple !== "undefined" && Pineapple.compile){ try { Pineapple.compile(src, {libResolver:typeof pineLibSrc === "function" ? pineLibSrc : undefined}); }
       catch(e){ const m = /^(\d+):(\d+):\s*(.*)$/s.exec(String(e.message || e)); if (m && !/não cobre|not cover|unsupported/i.test(m[3])) synErr = {line:+m[1], col:+m[2], msg:m[3]}; else if (e.line) synErr = {line:e.line, col:e.col || 1, msg:String(e.message || e)}; } }
+    return synErr; }
+  window.pnSynOf = synOf;
+  function checkSyntax(){ synErr = synOf(doc());
     markGutter(); if (typeof pinePanelRefresh === "function" && store.pineOpen) pinePanelRefresh(); }
   window.pnSynErr = () => synErr; window.pnMarkGutter = markGutter;
   function markGutter(){ const g = $("pnGut"); if (!g) return; const n = doc().split("\n").length;
@@ -251,7 +255,7 @@
     const drawDiff = () => {
       m.querySelectorAll(".htb [data-m]").forEach((b?) => b.classList.toggle("on", b.dataset.m === mode));
       const prev = V[V.indexOf(sel) + 1], A = prev ? prev.src.split("\n") : [], B = sel.src.split("\n");
-      const hlv = (src?, L?) => { pnUserFnCtx = pnUserFns(src); try { return L.map((l?) => pnHlHtml(l).replace(/\n$/, "")); } finally { pnUserFnCtx = null; } };
+      const hlv = (src?, L?) => { pnUserFnCtx = pnUserFns(src); pnVerCtx = src || ""; try { return L.map((l?) => pnHlHtml(l).replace(/\n$/, "")); } finally { pnUserFnCtx = null; pnVerCtx = null; } };
       const hlA = hlv(prev ? prev.src : "", A), hlB = hlv(sel.src, B);
       const D = pnDiff(A, B), name = (v?) => v.n + " · " + dt(v) + (v.name ? " — " + v.name : "");
       if (mode === "s"){

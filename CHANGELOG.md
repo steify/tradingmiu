@@ -9,12 +9,14 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Captura de tela: com vários gráficos abertos, a imagem traz a grade inteira.
 - Janelas: no computador, cada janela reabre no monitor em que estava.
 - Comunidade: tela de publicar scripts mais clara, com opção para atualizar um script já publicado, e página do script com o gráfico em tela larga.
+- Editor Pine: sugestões ao digitar, prévia das cores e, ao salvar um script, atualização em todos os gráficos que o usam.
 
 **English**
 - Alerts: RSI alerts show the correct last digit of the price. Before, a "1" appeared in its place.
 - Screenshot: with several charts open, the image includes the whole grid.
 - Windows: on desktop, each window reopens on the monitor it was on.
 - Community: clearer screen for publishing scripts, with an option to update one already published, and a script page with a wide chart image.
+- Pine editor: suggestions as you type, color previews and, when you save a script, updates on every chart that uses it.
 
 ## 1.0.3 — 2026
 **Português**

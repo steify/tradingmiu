@@ -13,6 +13,8 @@ Third-party components (each under its own license):
 - CCXT (vendor/ccxt-tm.js) — MIT
 - Phosphor Icons (vendor/phosphor) — MIT
 - qrcode-generator — MIT
+- Pine editor font (assets/fonts/editor-pine.woff2), modified from Cascadia Mono — SIL Open Font License 1.1
+  (assets/fonts/OFL.txt)
 - Tauri and the Rust crates listed in desktop-rs/src-tauri/Cargo.lock — mostly MIT / Apache License 2.0
 - Drawing tool geometry based on OpenCharts — MIT
 - Pine Script® indicators in pine/std and pine/lib keep the license and author notes of their sources
