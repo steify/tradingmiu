@@ -158,7 +158,7 @@ const Cloud = (() => {
       toast("Telegram", t("No Telegram, toque em \"Iniciar\" na conversa com o @{0}.", r.data.bot));
       /* espera a ligação (até 2 min); sem resposta, diz o motivo que o servidor informa */
       let done = false, s = null;
-      for (let i = 0; i < 40; i++){ await new Promise(ok => setTimeout(ok, 3000)); s = await tgStatus(true); if (s && s.linked){ done = true; toast("Telegram", t("Conectado como {0}.", s.username ? "@" + s.username : s.firstName || "você")); break; } }
+      for (let i = 0; i < 40; i++){ await new Promise(ok => setTimeout(ok, 3000)); s = await tgStatus(true); if (s && s.linked){ done = true; toast("Telegram", t("Conectado como {0}.", s.username ? "@" + s.username : s.firstName || t("você"))); break; } }
       if (!done) toast("Telegram", s && s.webhook && s.webhook.problem ? t("O servidor não recebeu o \"Iniciar\": {0}.", s.webhook.problem) : t("O Telegram não confirmou a ligação. Toque de novo em \"Conectar Telegram\"."));
     } catch(e){ toast("Telegram", t("sem conexão com o servidor")); }
     if (after) after();

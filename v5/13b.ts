@@ -58,6 +58,8 @@ const TZ_CITIES = [["Pacific/Honolulu","Honolulu"],["America/Anchorage","Ancorag
   ["Asia/Bangkok","Bangkok"],["Asia/Jakarta","Jacarta"],["Asia/Ho_Chi_Minh","Ho Chi Minh"],["Asia/Singapore","Singapura"],["Asia/Hong_Kong","Hong Kong"],["Asia/Shanghai","Xangai"],
   ["Asia/Taipei","Taipé"],["Asia/Manila","Manila"],["Australia/Perth","Perth"],["Asia/Seoul","Seul"],["Asia/Tokyo","Tóquio"],["Australia/Adelaide","Adelaide"],["Australia/Brisbane","Brisbane"],
   ["Australia/Sydney","Sydney"],["Pacific/Norfolk","Norfolk"],["Pacific/Auckland","Auckland"],["Pacific/Chatham","Chatham"]];
+/* fora do português, a cidade sai do próprio nome do fuso ("Europe/London" → London), a não ser quando só muda o acento */
+if (LANG !== "pt") TZ_CITIES.forEach((c) => { const z = c[0].split("/").pop().replace(/_/g, " "); if (c[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "") !== z) c[1] = z; });
 function setTimeZone(z?){
   if ((store.tz || "local") === z){ closeCtx(); return; }
   store.tz = z; save(); toast(t("Fuso horário"), t("Aplicando {0}…", z === "local" ? t("o fuso do sistema") : z === "UTC" ? "UTC" : (TZ_CITIES.find((c?) => c[0] === z) || [, z])[1]));
