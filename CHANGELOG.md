@@ -9,7 +9,7 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Captura de tela: com vários gráficos abertos, a imagem traz a grade inteira.
 - Janelas: no computador, cada janela reabre no monitor em que estava.
 - Comunidade: tela de publicar scripts mais clara, com opção para atualizar um script já publicado, e página do script com o gráfico em tela larga.
-- Editor Pine: sugestões ao digitar, prévia das cores e, ao salvar um script, atualização em todos os gráficos que o usam.
+- Editor Pine: sugestões ao digitar, prévia das cores e, ao salvar um script, atualização em todos os gráficos que o usam. O script salvo não volta mais à versão anterior.
 - Idiomas: textos que ainda apareciam em português foram traduzidos.
 - Visual: botões, cores e tamanhos de letra seguem o mesmo padrão em todas as telas.
 
@@ -18,7 +18,7 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 - Screenshot: with several charts open, the image includes the whole grid.
 - Windows: on desktop, each window reopens on the monitor it was on.
 - Community: clearer screen for publishing scripts, with an option to update one already published, and a script page with a wide chart image.
-- Pine editor: suggestions as you type, color previews and, when you save a script, updates on every chart that uses it.
+- Pine editor: suggestions as you type, color previews and, when you save a script, updates on every chart that uses it. A saved script no longer goes back to its previous version.
 - Languages: texts that still appeared in Portuguese are now translated.
 - Look: buttons, colors and font sizes follow the same standard on every screen.
 
