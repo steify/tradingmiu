@@ -51,8 +51,8 @@ IND_TYPES.multirsi = {name:"Multi Alerts RSI (Miu)", custom:true, schema:[
   ["src","Source","sel","close","Settings",[["close","close"],["open","open"],["high","high"],["low","low"],["hl2","hl2"],["hlc3","hlc3"],["ohlc4","ohlc4"]]],
   ["rsiLen","RSI Length","int",14,"Settings"],
   ...[["BINANCE:BTCUSDT.P"],["BINANCE:ETHUSDT.P"],["BINANCE:SOLUSDT.P"],["BINANCE:AVAXUSDT.P"],["BINANCE:LINKUSDT.P"],["BINANCE:RENDERUSDT.P"],["BINANCE:LDOUSDT.P"],["BINANCE:AAVEUSDT.P"],["BINANCE:SUIUSDT.P"],["BINANCE:TIAUSDT.P"]]
-    .flatMap(([s], i?) => [["m" + (i + 1), "Mostrar ativo " + (i + 1), "bool", true, "Symbol"], ["s" + (i + 1), "Ativo " + (i + 1), "text", s, "Symbol"]]),
-  ...[["15"],["60"],["240"],["720"]].flatMap(([tf], i?) => [["tp" + (i + 1), "Mostrar TF " + (i + 1), "bool", true, "Timeframe"], ["tf" + (i + 1), "Timeframe " + (i + 1), "tf", tf, "Timeframe"]]),
+    .flatMap(([s], i?) => [["m" + (i + 1), t("Mostrar ativo {0}", i + 1), "bool", true, "Symbol"], ["s" + (i + 1), t("Ativo {0}", i + 1), "text", s, "Symbol"]]),
+  ...[["15"],["60"],["240"],["720"]].flatMap(([tf], i?) => [["tp" + (i + 1), t("Mostrar TF {0}", i + 1), "bool", true, "Timeframe"], ["tf" + (i + 1), "Timeframe " + (i + 1), "tf", tf, "Timeframe"]]),
   ["rsitopbool","Overbought (ativo)","bool",true,"RSI"],["rsitop","Overbought","float",70,"RSI"],
   ["rsibotbool","Oversold (ativo)","bool",true,"RSI"],["rsibot","Oversold","float",30,"RSI"],
   ["resetLevel","Buffer for Alert Reset (RSI Return Margin)","float",5,"RSI Alert Reset Buffer"],

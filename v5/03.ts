@@ -68,8 +68,8 @@ Object.assign(SRC_NAME, TM_EX.names);
 /* fonte usada pelos gráficos; no navegador algumas APIs bloqueiam o histórico (CORS) e há alternativa */
 function chartSource(sym?){
   const f = feedOf(sym); if (!f || f.src === "cg") return null;
-  if (!IS_APP && f.src === "bf") return {src:"yl", s:f.s, via:(f.via ? f.via + " · " : "") + "histórico Bybit"};
-  if (!IS_APP && f.src === "bx"){ const pr = f.s.split("-"); return {src:"ok", s:pr[0] + "-" + pr[1] + "-SWAP", via:"OKX (BingX só no app)"}; }
+  if (!IS_APP && f.src === "bf") return {src:"yl", s:f.s, via:(f.via ? f.via + " · " : "") + t("histórico Bybit")};
+  if (!IS_APP && f.src === "bx"){ const pr = f.s.split("-"); return {src:"ok", s:pr[0] + "-" + pr[1] + "-SWAP", via:t("OKX (BingX só no app)")}; }
   return f;
 }
 let BN_BLOCK = 0, bnWarned = 0;   // até quando a Binance recusou este IP (418/429)
@@ -235,7 +235,7 @@ async function loadBarsRaw(src?, s?, nat?, endMs?){
     const rows = pts.map((d?, i?) => { const o = i ? pts[i - 1].v : d.v; return {t:d.t, o, h:Math.max(o, d.v), l:Math.min(o, d.v), c:d.v, v:0}; });
     return endMs ? rows.filter((r?) => r.t < endMs) : rows;
   }
-  throw new Error("fonte sem histórico");
+  throw new Error(t("fonte sem histórico"));
 }
 
 /* Hub das corretoras do módulo compartilhado (mesmo código do servidor) */

@@ -308,11 +308,11 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
       } else if (KIND === "android"){
         LS.set(OV, v);
         if (TmAndroid.openUrl) TmAndroid.openUrl(API.replace(/^\//, ORIGIN + "/") + "/auth/oauth/" + p + "/start" + q);
-        else onErr("Atualize o app para entrar com " + p + ".");
+        else onErr(tx("Atualize o app para entrar com {0}.", NAMES[p] || p));
       } else if (window.mgApi.oauth){
         LS.set(OV, v);
         return window.mgApi.oauth(API + "/auth/oauth/" + p + "/start" + q + "&port={PORT}").then(function(r?){ oauthDone(r && r.code, r && r.error); });
-      } else onErr("Atualize o app para entrar com " + p + ".");
+      } else onErr(tx("Atualize o app para entrar com {0}.", NAMES[p] || p));
     });
   }
 
@@ -546,7 +546,7 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
     /* botões de login social: só os provedores que o servidor tiver configurados */
     call("/auth/providers").then(function(r?){
       var list = r.ok && r.data && r.data.providers || []; if (!list.length) return;
-      list.forEach(function(p?){ if (!NAMES[p]) return; var b = ui.node(ui.btn("Continuar com " + NAMES[p], {full:true, data:{p:p}}), function(){ $("tmErr").textContent = ""; social(p).catch(function(){ onErr("Não foi possível abrir o login."); }); });
+      list.forEach(function(p?){ if (!NAMES[p]) return; var b = ui.node(ui.btn(tx("Continuar com {0}", NAMES[p]), {full:true, data:{p:p}}), function(){ $("tmErr").textContent = ""; social(p).catch(function(){ onErr("Não foi possível abrir o login."); }); });
         b.insertAdjacentHTML("afterbegin", ICONS[p]);
         $("tmSoc").appendChild(b); });
       $("tmSep").style.display = "";
