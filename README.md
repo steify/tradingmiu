@@ -82,7 +82,7 @@ The **Patterns** category has wedges, flags, pennants, head and shoulders, trian
 ![AI agents settings with the cloud MCP token](docs/img/en/mcp.png)
 
 - Connect Claude (Desktop or Code) and other MCP clients in **Settings › General › AI agents (MCP)**.
-- **On the computer** (Windows, macOS and Linux): a local MCP server on 127.0.0.1 gives access to quotes, candles, open charts, indicators, drawings, Pine scripts and alerts. Agents can also draw on the chart, organize watchlists and receive an image of the chart, without exchange positions or orders.
+- **On the computer** (Windows, macOS and Linux): a local MCP server on 127.0.0.1 gives access to quotes, candles, open charts, indicators, drawings, Pine scripts and alerts. Agents can also draw on the chart, organize watchlists and receive an image of the chart, without exchange positions or orders. With the command catalog, they also control the app: layouts and grid, chart type and range, indicator inputs, Pine scripts, strategy tester and panels. Anything that deletes is a separate tool, so your agent can ask for confirmation.
 - **In the cloud**: a personal token gives access to the account's watchlists, plan and cloud alerts, plus quotes, candles, indicators with a technical rating and a technical scan of a whole watchlist — even with the app closed. You can revoke it at any time.
 - No tool sends orders, and none can read exchange keys.
 
