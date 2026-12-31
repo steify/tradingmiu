@@ -6,6 +6,8 @@ Este guia mostra como o código está organizado e como montar e publicar o app.
 - `v5/`: partes do app (HTML/CSS/TypeScript). `tools/build.js` junta tudo no `index.html`.
 - `compiler/`: compilador Pine (Pineapple). É uma cópia do repositório `steify/Pineapple`, a fonte única: corrija lá, e a Action **pineapple.yml** abre um pull request aqui e outro na API (confere de hora em hora; o botão "Run workflow" adianta).
 - `pine/std/`: indicadores prontos em Pine. A primeira linha pode ter `// TM-ALIAS: a|b|c`.
+- `tools/pine-ref.js`: lista de funções, parâmetros e constantes das sugestões do editor Pine, tirada do compilador no build.
+- `assets/fonts/editor-pine.woff2`: fonte do editor Pine, gerada por `tools/fonte-editor.py`.
 - `android/`: app Android (WebView, push). O Android Auto fica só na variante `direct` (APK); a variante `play` (Google Play) sai sem ele. `tools/build-mobile.js` gera os arquivos dele.
 - `ios/`: app iPhone/iPad (XcodeGen + WKWebView).
 - `desktop-rs/`: app de computador (Windows, macOS e Linux) em Rust com Tauri 2. Ver [desktop-rs/README.md](../desktop-rs/README.md).

@@ -19,6 +19,7 @@
     if (!ok){ ta.setRangeText(text, a, b, "end"); ta.dispatchEvent(new Event("input")); }
     if (selA != null) ta.setSelectionRange(selA, selB == null ? selA : selB);
   }
+  window.pnEdit = edit;
   /* linhas cobertas pela seleção: [início da primeira, fim da última (sem o \n)] */
   function lineSpan(){ const v = doc(), a = ta.selectionStart; let b = ta.selectionEnd; if (b > a && v[b - 1] === "\n") b--;
     const s = v.lastIndexOf("\n", a - 1) + 1; let e = v.indexOf("\n", b); if (e < 0) e = v.length; return [s, e]; }
@@ -133,7 +134,7 @@
   function pnPushToggle(){ store.pinePush = !store.pinePush; if (typeof syncSide === "function") syncSide(); save(); paintPush(); }
   function paintPush(){ const b = $("pnPush"); if (b){ b.classList.toggle("on", !!store.pinePush); b.title = t("Manter aberto junto com os outros painéis"); b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(!!store.pinePush)); } }
   { const head = document.querySelector("#pinePane .pn-head"), more = $("pnMore");
-    if (head && more && !$("pnPush")){ const b = document.createElement("button"); b.id = "pnPush"; b.innerHTML = ph("sidebar-simple"); b.onclick = pnPushToggle; head.insertBefore(b, more); paintPush(); } }
+    if (head && more && !$("pnPush")){ const b = ui.node(ui.icon("sidebar-simple", t("Manter aberto junto com os outros painéis"), {id:"pnPush", sm:true})); b.onclick = pnPushToggle; head.insertBefore(b, more); paintPush(); } }
 
   /* ---------- console: recolher e ajustar a altura ---------- */
   function pnConsoleToggle(){ store.pnConMin = !store.pnConMin; save(); paintConsole(); }
@@ -142,7 +143,7 @@
     bot.style.flex = store.pnConMin ? "0 0 32px" : (store.pnConH ? "0 0 " + store.pnConH + "px" : "");
     const b = $("pnConMin"); if (b){ b.innerHTML = ph(store.pnConMin ? "caret-up" : "caret-down"); b.title = store.pnConMin ? t("Expandir o console") : t("Recolher o console"); } }
   { const bot: any = document.querySelector("#pinePane .pn-bot"), tabs = bot && bot.querySelector(".pn-tabs");
-    if (bot && tabs && !$("pnConMin")){ const sp = document.createElement("span"); sp.style.flex = "1"; const b = document.createElement("button"); b.id = "pnConMin"; b.className = "pn-conbtn"; b.onclick = pnConsoleToggle;
+    if (bot && tabs && !$("pnConMin")){ const sp = document.createElement("span"); sp.style.flex = "1"; const b = ui.node(ui.icon("caret-down", t("Recolher o console"), {id:"pnConMin", sm:true})); b.onclick = pnConsoleToggle;
       tabs.append(sp, b); const dr = document.createElement("div"); dr.className = "pn-condrag"; dr.title = t("Arraste para ajustar a altura"); bot.prepend(dr);
       dr.addEventListener("pointerdown", (e?) => { e.preventDefault(); dr.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = bot.offsetHeight, pane = $("pinePane");
         const mv = (ev?) => { const nh = Math.max(32, Math.min(pane.clientHeight - 160, h0 + (y0 - ev.clientY))); store.pnConMin = nh < 50; store.pnConH = store.pnConMin ? store.pnConH : nh; bot.style.flex = "0 0 " + nh + "px"; bot.classList.toggle("min", store.pnConMin); };
@@ -153,9 +154,12 @@
 
   /* ---------- erro de sintaxe enquanto digita: console + linha marcada ---------- */
   let synErr = null, synT = 0;
-  function checkSyntax(){ synErr = null; const src = doc();
+  function synOf(src?){ let synErr = null;
     if (src.trim() && typeof Pineapple !== "undefined" && Pineapple.compile){ try { Pineapple.compile(src, {libResolver:typeof pineLibSrc === "function" ? pineLibSrc : undefined}); }
       catch(e){ const m = /^(\d+):(\d+):\s*(.*)$/s.exec(String(e.message || e)); if (m && !/não cobre|not cover|unsupported/i.test(m[3])) synErr = {line:+m[1], col:+m[2], msg:m[3]}; else if (e.line) synErr = {line:e.line, col:e.col || 1, msg:String(e.message || e)}; } }
+    return synErr; }
+  window.pnSynOf = synOf;
+  function checkSyntax(){ synErr = synOf(doc());
     markGutter(); if (typeof pinePanelRefresh === "function" && store.pineOpen) pinePanelRefresh(); }
   window.pnSynErr = () => synErr; window.pnMarkGutter = markGutter;
   function markGutter(){ const g = $("pnGut"); if (!g) return; const n = doc().split("\n").length;
@@ -251,7 +255,7 @@
     const drawDiff = () => {
       m.querySelectorAll(".htb [data-m]").forEach((b?) => b.classList.toggle("on", b.dataset.m === mode));
       const prev = V[V.indexOf(sel) + 1], A = prev ? prev.src.split("\n") : [], B = sel.src.split("\n");
-      const hlv = (src?, L?) => { pnUserFnCtx = pnUserFns(src); try { return L.map((l?) => pnHlHtml(l).replace(/\n$/, "")); } finally { pnUserFnCtx = null; } };
+      const hlv = (src?, L?) => { pnUserFnCtx = pnUserFns(src); pnVerCtx = src || ""; try { return L.map((l?) => pnHlHtml(l).replace(/\n$/, "")); } finally { pnUserFnCtx = null; pnVerCtx = null; } };
       const hlA = hlv(prev ? prev.src : "", A), hlB = hlv(sel.src, B);
       const D = pnDiff(A, B), name = (v?) => v.n + " · " + dt(v) + (v.name ? " — " + v.name : "");
       if (mode === "s"){

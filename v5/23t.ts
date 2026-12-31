@@ -22,7 +22,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     [t("Ocultar / mostrar todos os desenhos"), "Ctrl + Alt + H"], [t("Copiar / colar desenho"), "Ctrl + C / Ctrl + V"], [t("Excluir desenho selecionado"), "Delete"]]],
   [t("Lista de observação"), [
     [t("Adicionar o ativo do gráfico à lista"), "Alt + W"], [t("Próximo / anterior ativo da lista"), t("Espaço / Shift + Espaço")]]],
-  [t("Editor Pine"), [[t("Paleta de comandos"), "F1"], [t("Lista completa no editor"), "F1 → " + t("digite o comando")]]],
+  [t("Editor Pine"), [[t("Paleta de comandos"), "F1"], [t("Mostrar sugestões"), "Ctrl + Space"], [t("Lista completa no editor"), "F1 → " + t("digite o comando")]]],
   [t("Geral"), [[t("Lista de atalhos"), "Ctrl + /"]]]
 ];
 function openShortcuts(){

@@ -13,6 +13,7 @@ COPY compiler/build.js ./compiler/build.js
 COPY compiler/tsconfig.json ./compiler/tsconfig.json
 COPY compiler/src ./compiler/src
 COPY assets/sounds ./assets/sounds
+COPY assets/fonts ./assets/fonts
 COPY vendor/lightweight-charts.standalone.production.js ./vendor/lightweight-charts.standalone.production.js
 COPY vendor/phosphor ./vendor/phosphor
 COPY downloads-page.html ./downloads-page.html

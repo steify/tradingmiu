@@ -50,8 +50,7 @@ buildFx = function(){
   /* sem favoritos, abre direto a lista built-in; seção que sumiu (ex.: Meus scripts) também volta para ela */
   if ((fxSt.sec === "fav" && !fxFav().length) || !FX_SECS().some((x?) => Array.isArray(x) && x[0] === fxSt.sec)) fxSt.sec = "tech";
   if (pop.querySelector(".fxb")){ fxNav(); fxMain(); return; }   // já aberta: só atualiza
-  pop.innerHTML = '<div class="fxh"><h3></h3><button class="fxx">' + ph("x") + '</button></div><label class="fxs2">' + ph("magnifying-glass") +
-    '<input type="search" autocomplete="off" spellcheck="false"></label><div class="fxb"><nav class="fxnav"></nav><div class="fxmain"></div></div>';
+  pop.innerHTML = '<div class="fxh"><h3></h3>' + ui.icon("x", t("Fechar"), {cls:"fxx"}) + "</div>" + ui.input({type:"search", icon:"magnifying-glass", cls:"fxs2", attrs:{autocomplete:"off", spellcheck:"false", "aria-label":t("Pesquisar")}}) + '<div class="fxb"><nav class="fxnav"></nav><div class="fxmain"></div></div>';
   pop.querySelector("h3").textContent = t("Indicadores, métricas e estratégias");
   const x = pop.querySelector(".fxx"); x.title = t("Fechar"); x.setAttribute("aria-label", x.title); x.addEventListener("click", () => closePops());
   const q = pop.querySelector("input"); q.placeholder = t("Pesquisar"); q.value = fxSt.q = "";
@@ -67,7 +66,7 @@ buildFx = function(){
 function fxNav(){
   const nav = document.querySelector("#fxPop .fxnav"); if (!nav) return; nav.innerHTML = "";
   FX_SECS().forEach((s?: any) => { if (s.h){ const h = document.createElement("h5"); h.textContent = s.h; nav.appendChild(h); return; }
-    const b = document.createElement("button"); b.className = fxSt.sec === s[0] && !fxSt.q ? "on" : ""; b.innerHTML = ph(s[2]) + "<span></span>"; b.querySelector("span").textContent = s[1];
+    const b = ui.node(ui.btn(s[1], {kind:"quiet", full:true, icon:s[2], on:fxSt.sec === s[0] && !fxSt.q, cls:"u-side"}));
     if (s[0] === "chart" && cur().inds.length){ const n = document.createElement("span"); n.className = "n"; n.textContent = cur().inds.length; b.appendChild(n); }
     b.addEventListener("click", () => { fxSt.sec = store.fxSec = s[0]; const q: any = document.querySelector("#fxPop .fxs2 input"); if (q) q.value = fxSt.q = ""; fxSt.kb = 0; save(); fxNav(); fxMain(); });
     nav.appendChild(b); });
@@ -77,7 +76,7 @@ function fxRow(it?, showGrp?){
   r.innerHTML = '<i class="fstar' + (fav ? " on" : "") + '">' + (fav ? STAR_F : STAR_O) + '</i><span class="fxn"></span>' + (n ? '<span class="fxc">' + ph("check") + (n > 1 ? " " + n : "") + "</span>" : "") +
     (showGrp ? '<span class="fxg"></span>' : "") +
     (it.grp === "com" ? '<span class="fxcom">' + '<span class="com-3p">' + escH(t("Terceiros")) + "</span>@" + escH(it.s.handle) + (it.s.likes ? " · 🚀" + it.s.likes : "") + "</span>" : "") +
-    (it.grp === "mine" && !NO_PINE ? '<span class="fxact"><button class="src">' + ph("brackets-curly") + '</button><button class="del">' + ph("trash") + "</button></span>" : "");
+    (it.grp === "mine" && !NO_PINE ? '<span class="fxact">' + ui.icon("brackets-curly", t("Código-fonte"), {sm:true, cls:"src"}) + ui.icon("trash", t("Excluir script"), {sm:true, cls:"del"}) + "</span>" : "");
   r.dataset.n = it.name; r.querySelector(".fxn").textContent = t(it.name);
   /* Meus scripts: atalho para o código-fonte e excluir, como no TradingView */
   if (it.grp === "mine" && !NO_PINE){ const sid = it.id.slice(5), sc = () => pnScripts().find((x?) => x.id === sid);
@@ -86,7 +85,7 @@ function fxRow(it?, showGrp?){
     /* confirmação na janela do próprio app (o confirm() nativo falhava no Windows/Android) */
     bd.addEventListener("click", (e?) => { e.stopPropagation(); const x = sc(); if (!x) return;
       confirmBox(t("Excluir script"), t("Excluir o script \"{0}\"?", x.name), t("Excluir"), () => {
-        store.pineScripts = pnScripts().filter((y?) => y.id !== x.id); save(); if (typeof pinePanelRefresh === "function") pinePanelRefresh();
+        pnDelete(x.id); if (typeof pinePanelRefresh === "function") pinePanelRefresh();
         if ($("fxPop") && $("fxPop").classList.contains("open")) fxMain(); }); }); } if (showGrp) r.querySelector(".fxg").textContent = it.grp === "mine" ? t("Meus scripts") : it.grp === "com" ? t("Comunidade") : t("Sinais técnicos");
   const st: any = r.querySelector(".fstar"); st.title = fav ? t("Remover dos favoritos") : t("Adicionar aos favoritos");
   st.addEventListener("click", (e?) => { e.stopPropagation(); const F = fxFav(), k = F.indexOf(it.id); if (k >= 0) F.splice(k, 1); else F.push(it.id); save(); fxMain(); });
@@ -122,8 +121,8 @@ function fxMain(){
     fxHead(m); L.forEach((it?) => m.appendChild(fxRow(it)));
     if (!NO_PINE){ m.appendChild(ui.node(ui.btn(t("Abrir o editor Pine Script"), {cls:"fxed", icon:"brackets-curly"}), () => { closePops(); fxOpenPine(); })); }
     return; }
-  const tabs = document.createElement("div"); tabs.className = "fxtabs";
-  FX_TABS().forEach(([k, nm]) => { const b = document.createElement("button"); b.textContent = nm; b.className = fxSt.tab === k ? "on" : ""; b.addEventListener("click", () => { fxSt.tab = store.fxTab = k; save(); fxMain(); }); tabs.appendChild(b); });
+  const tabs = ui.node(ui.seg(FX_TABS().map(([k, nm]) => [k, nm] as [string, string]), fxSt.tab, {cls:"fxtabs"}));
+  tabs.querySelectorAll("button").forEach((b?) => b.addEventListener("click", () => { fxSt.tab = store.fxTab = b.dataset.v; save(); fxMain(); }));
   m.appendChild(tabs);
   const L = all.filter((it?) => it.grp === "tech" && it.cat === fxSt.tab);
   if (!L.length) return fxNote(m, t("Nenhum item nesta categoria ainda."));

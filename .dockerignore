@@ -33,6 +33,8 @@
 !assets/
 !assets/sounds/
 !assets/sounds/**
+!assets/fonts/
+!assets/fonts/**
 !pine/lib/
 !pine/lib/**
 
