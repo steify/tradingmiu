@@ -1177,7 +1177,6 @@ select,option,optgroup{background:var(--panel2);color:var(--text)}
 .com-form{display:flex;flex-direction:column;gap:8px}.com-form h4{margin:4px 0}.com-form input,.com-form textarea,.com-form select{width:100%;box-sizing:border-box}
 .com-code{font-family:Consolas,Menlo,monospace;font-size:12px}
 .com-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.com-bias-seg{display:flex}.com-bias-seg button{font-size:11px;padding:4px 8px}.com-bias-seg button.up.on{background:#0ecb81;color:#000}.com-bias-seg button.dn.on{background:#f6465d;color:#fff}
-.com-src{max-height:360px;overflow:auto;background:#11141b;border-radius:6px;padding:8px;font-size:11.5px;white-space:pre}
 .com-pick{display:flex;gap:2px}.com-pick button{background:none;border:0;font-size:22px;color:#474d57;padding:0 2px;min-height:0}.com-pick button.on{color:#f0b90b}
 .com-rate{display:flex;flex-direction:column;gap:6px}.com-rate textarea{box-sizing:border-box;width:100%}
 .com-conv{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer}.com-conv .grow{flex:1;min-width:0}.com-conv .muted{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.com-conv.unread b{color:#fff}
@@ -1225,7 +1224,6 @@ select,option,optgroup{background:var(--panel2);color:var(--text)}
 .sp{max-width:1100px;margin:0 auto}.sp-tag{display:flex;align-items:center;gap:10px;margin:6px 0 4px}.sp-tag .muted{font-size:12.5px}.sp h1{font-size:32px;margin:4px 0 12px;color:#fff;letter-spacing:-.3px;line-height:1.2}
 .sp-tabs{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .sp-media{border-radius:8px;overflow:hidden;border:1px solid #2a2e39;background:#131722}.sp-media img{display:block;width:100%;max-height:640px;object-fit:contain;background:#131722}
-pre.com-src.sp-media{max-height:640px;margin:0;padding:14px;font-size:12.5px;border-radius:8px}
 .sp-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 18px;padding-bottom:14px;border-bottom:1px solid #2a2e39}
 .sp-cm,.sp-uses{display:inline-flex;align-items:center;gap:5px;color:#b2b5be;text-decoration:none;font-size:14px;padding:6px 8px}.sp-cm .ph,.sp-uses .ph{width:19px;height:19px}
 .sp-author{display:flex;align-items:center;gap:10px}
@@ -1304,7 +1302,7 @@ body.com-open #app>header{visibility:hidden}
 /* scripts e ideias publicados, como no TradingView: o gráfico na largura da página, as ações no centro logo abaixo e o texto numa coluna de leitura.
    A altura tem limite para as ações ficarem perto; o corte dos cartões guarda a direita (velas recentes e escala de preço) */
 .sp{max-width:none}.cp-wrap:has(>.sp){padding-top:14px}.sp-cols,.sp .com-cms{max-width:1100px;margin-inline:auto}.sp-media img{max-height:max(420px,calc(100vh - 110px))}
-.sp-view.u-seg{margin:0}.sp-lab{font-size:var(--u-t2);font-weight:600;color:var(--u-ink)}pre.com-src.sp-media{max-height:max(320px,60vh)}
+.sp-view.u-seg{margin:0}.sp-lab{font-size:var(--u-t2);font-weight:600;color:var(--u-ink)}.sp aside.sp-side{border:0;background:none}.com-cm .u-btn.com-del.com-del.com-del{margin-inline-start:auto}.sp-code{display:flex;max-height:max(320px,70vh);overflow:auto;border:1px solid var(--u-line);border-radius:8px;background:#0f1218}.sp-code[hidden]{display:none}.sp-code>pre{margin:0;padding:8px;font:var(--pf,13px)/var(--pl,19px) "TM Editor Pine",ui-monospace,Consolas,Menlo,monospace;tab-size:4;white-space:pre;flex:none;height:max-content}.sp-code>.sp-gut{position:sticky;left:0;z-index:1;min-width:30px;text-align:right;color:#4a4f5c;background:#0c0e13;user-select:none}.sp-code>.pn-src{color:#d1d4dc}.sp-code:focus-visible{outline:2px solid var(--u-accent-h)}
 .sp-acts{justify-content:center;gap:var(--u-s2) var(--u-s3);border-bottom:0;margin:var(--u-s4) 0 var(--u-s5);padding:0}.sp-acts>.cp-sp{flex:0 1 80px}.sp-acts .com-boost.big{height:var(--u-h2);padding:0 var(--u-s3);border-radius:var(--u-r1);border-color:var(--u-line);font-size:var(--u-t2)}
 .cp-2col:has(.cg-grid){max-width:none}.pf-grid,.cp-wrap .cg-grid{grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}.cg-img img{object-position:right center}
 @media (max-width:900px){.sp-tabs{flex-wrap:wrap}.sp-media img{max-height:none}.sp-acts>.cp-sp{flex-basis:100%}}
