@@ -85,7 +85,7 @@ function fxRow(it?, showGrp?){
     /* confirmação na janela do próprio app (o confirm() nativo falhava no Windows/Android) */
     bd.addEventListener("click", (e?) => { e.stopPropagation(); const x = sc(); if (!x) return;
       confirmBox(t("Excluir script"), t("Excluir o script \"{0}\"?", x.name), t("Excluir"), () => {
-        store.pineScripts = pnScripts().filter((y?) => y.id !== x.id); save(); if (typeof pinePanelRefresh === "function") pinePanelRefresh();
+        pnDelete(x.id); if (typeof pinePanelRefresh === "function") pinePanelRefresh();
         if ($("fxPop") && $("fxPop").classList.contains("open")) fxMain(); }); }); } if (showGrp) r.querySelector(".fxg").textContent = it.grp === "mine" ? t("Meus scripts") : it.grp === "com" ? t("Comunidade") : t("Sinais técnicos");
   const st: any = r.querySelector(".fstar"); st.title = fav ? t("Remover dos favoritos") : t("Adicionar aos favoritos");
   st.addEventListener("click", (e?) => { e.stopPropagation(); const F = fxFav(), k = F.indexOf(it.id); if (k >= 0) F.splice(k, 1); else F.push(it.id); save(); fxMain(); });
