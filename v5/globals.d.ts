@@ -13,7 +13,7 @@ interface TmAuthApi {
 }
 /** ponte do app Android (MainActivity.JsBridge) */
 interface TmAndroidApi { [k: string]: any; readCancel?(key: string): void; pushLocalTest?(title: string, body: string): boolean }
-interface Window { tmAuth?: TmAuthApi; TmAndroid?: TmAndroidApi; mgApi?: any; tmPushToken?: any; tmListApply?: (d: unknown) => boolean; tmQuietApply?: (d: unknown) => boolean }
+interface Window { tmAuth?: TmAuthApi; TmAndroid?: TmAndroidApi; mgApi?: any; tmPushToken?: any; tmListApply?: (d: unknown) => boolean; tmQuietApply?: (d: unknown) => boolean; tmStateJoin?: (app: unknown, v: number, uid: string) => boolean; tmMerge?: any }
 declare const tmAuth: TmAuthApi;
 declare const TmAndroid: TmAndroidApi;
 declare const mgApi: any;
@@ -32,6 +32,7 @@ interface Window { _tmSynthClick?: number }
 
 /* fora das partes .ts */
 declare const TM_EX: any;                 /* shared/exchanges.js */
+declare const tmMerge: any;               /* v5/merge.js (também testado no node) */
 declare const tmAcct: any;                /* v5/account-guard.js (também testado no node) */
 declare const tmCom: any;                 /* v5/31.ts */
 declare const tmUpd: any;                 /* v5/19.ts (atualização) */
