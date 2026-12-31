@@ -1,6 +1,6 @@
 //! Servidor MCP local (agentes de IA como o Claude). Desligado por padrão; liga em Configurações › Geral.
 //! Só escuta em 127.0.0.1, exige o token (Bearer), recusa pedidos de páginas da web (Origin) e de outros nomes de host
-//! (DNS rebinding). As ferramentas ficam na página (window.tmMcp): cotações, velas, gráficos (com imagem), desenhos, listas e alertas —
+//! (DNS rebinding). As ferramentas ficam na página (window.tmMcp): cotações, velas, gráficos (com imagem), desenhos, listas, alertas e o catálogo de comandos do app —
 //! nada de ordens e nenhuma chave de corretora. O Rust pede à página pelo evento "mcp-call" e recebe por `mcp_reply`.
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -55,7 +55,7 @@ fn one(app: &tauri::AppHandle, m: &Value) -> Option<Value> {
             "protocolVersion": p.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or("2025-06-18"),
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "tradingmiu", "title": "TradingMiu", "version": app.package_info().version.to_string() },
-            "instructions": "Gráficos, cotações, velas, indicadores, Pine e alertas do TradingMiu aberto neste computador. Não envia ordens e não acessa chaves de corretora."
+            "instructions": "Gráficos, cotações, velas, indicadores, Pine e alertas do TradingMiu aberto neste computador. Para comandar o app (layouts, grade, período, entradas dos indicadores, scripts, testador, replay, telas), veja list_commands e use run_command; confira o resultado com get_chart_state ou get_chart_image. Não envia ordens e não acessa chaves de corretora."
         })),
         "ping" => ok(json!({})),
         "tools/list" => match page(app, "list", "", &Value::Null) { Ok(t) => ok(json!({ "tools": t })), Err(e) => fail(-32603, e) },
