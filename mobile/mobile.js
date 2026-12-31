@@ -80,6 +80,7 @@
     morePop.innerHTML = '<div class="mlist"></div>';
     [[t("Tipo de gráfico"), () => togglePop("stylePop")],
      [t("Criar alerta"), () => openAlertDlg({symbol:cur().symbol, price:quotes[cur().symbol] ? quotes[cur().symbol].c : undefined})],
+     [t(panes[P.selected] && panes[P.selected].rp ? "Sair do replay" : "Replay de barras"), () => rpToggle()],
      [t("Configurações do gráfico…"), () => openCfg(P.selected)],
      [t("Resetar gráfico"), () => askResetView(panes[P.selected])],
      [t("Configurações do app…"), () => openCfg(P.selected, "app")]].forEach(([lab, fn]) => {

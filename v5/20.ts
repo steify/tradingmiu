@@ -45,7 +45,7 @@ class SessBreaks { [k: string]: any;
 class ExecMarks { [k: string]: any;
   constructor(pane?){ this.pane = pane; this._req = null; const self = this; this._view = {zOrder:() => "top", renderer:() => ({draw:(t?) => self.draw(t)})}; }
   attached(p?){ this._req = p.requestUpdate; } detached(){ this._req = null; } update(){ if (this._req) this._req(); } updateAllViews(){} paneViews(){ return [this._view]; }
-  draw(target?){ const pn = this.pane, B = pn.bars, F = window.tmTrade && window.tmTrade.fills ? window.tmTrade.fills(pn.slot.symbol) : []; if (!B || !B.length || !F.length) return;
+  draw(target?){ const pn = this.pane, B = pn.bars, F = !pn.rp && window.tmTrade && window.tmTrade.fills ? window.tmTrade.fills(pn.slot.symbol) : []; if (!B || !B.length || !F.length) return;
     const ts = pn.chart.timeScale(), ser = pn.series, lk = lookOf(pn.i), step = (B.length > 1 ? B[1].time - B[0].time : 60);
     target.useMediaCoordinateSpace(({context:ctx}) => { ctx.save(); ctx.font = "11px -apple-system,Segoe UI,Roboto,sans-serif"; ctx.textAlign = "center";
       F.forEach((f?) => { const tt = toT(f.t); let lo = 0, hi = B.length - 1; if (tt < B[0].time || tt > B[hi].time + step) return;
@@ -82,6 +82,7 @@ class EcoLayer { [k: string]: any;
     const pn = this.pane, S = pn.scale, evs = ECO.events(); if (!S || !S.length || !evs.length) return [];
     const step = ivSec(pn.slot.interval), endT = S[S.length - 1] + step, m = new Map();
     evs.forEach((e?) => { const tt = toT(e.t); if (tt < S[0] || tt >= endT) return; const at = pn.alignTime(tt); if (at == null) return;
+      if (pn.rp && e.t > pn.rp.clock) e = Object.assign({}, e, {actual:null, fut:true});   /* replay: o resultado ainda não saiu */
       if (!m.has(at)) m.set(at, []); m.get(at).push(e); });
     return [...m.entries()];
   }
@@ -93,7 +94,7 @@ class EcoLayer { [k: string]: any;
       this.groups().forEach(([at, list]) => {
         const x = ts.timeToCoordinate(at); if (x == null || x < -r - 4 || x > mediaSize.width + r + 4) return;
         this.hits.push({x, y, list});
-        const fut = list[0].t > Date.now();
+        const fut = list[0].fut || list[0].t > Date.now();
         ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
         /* bandeira dos EUA com as cores do TradingView */
         ctx.fillStyle = "#f8f9fd"; ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -120,7 +121,7 @@ function showEcoTip(h?, cx?, cy?){
   if (ecoLast.closedKey === k && Date.now() - ecoLast.closedAt < 600) return;
   if (ecoTip.classList.contains("open") && ecoLast.key === k) return;   // já aberto (clique + toque chegam juntos)
   ecoLast.key = k;
-  ecoTip.innerHTML = h.list.map((e?) => '<div class="ev' + (e.t > Date.now() ? " fut" : "") + '"><div class="tt">' + e.title.replace(/[<>&]/g, "") + (e.period ? ' <span class="pd">(' + e.period.replace(/[<>&]/g, "") + ")</span>" : "") + "</div>" +
+  ecoTip.innerHTML = h.list.map((e?) => '<div class="ev' + (e.fut || e.t > Date.now() ? " fut" : "") + '"><div class="tt">' + e.title.replace(/[<>&]/g, "") + (e.period ? ' <span class="pd">(' + e.period.replace(/[<>&]/g, "") + ")</span>" : "") + "</div>" +
     '<div class="dt">' + new Date(e.t).toLocaleString(LOCALE, {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"}) + "</div>" +
     '<div class="vals"><span>' + t("Atual") + "</span><b>" + ecoVal(e, e.actual) + "</b><span>" + t("Previsão") + "</span><b>" + ecoVal(e, e.forecast) + "</b><span>" + t("Anterior") + "</span><b>" + ecoVal(e, e.previous) + "</b></div></div>").join("");
   ecoTip.classList.add("open");
