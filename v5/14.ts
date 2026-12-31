@@ -303,8 +303,8 @@ window.addEventListener("storage", (e?) => {
   /* sem tm-epoch salvo (instalações antigas / deslogado) vale "0": antes, isso fazia QUALQUER gravação de uma janela recarregar a outra, em ping-pong */
   if (window.tmAuth && tmAuth.blocked) return;
   if (window.tmAuth && tmAuth.epoch && (localStorage.getItem("tm-epoch") || "0") !== tmAuth.epoch){ rl(); return; }
-  const pineWas = new Map((store.pineScripts || []).map((s?) => [s.id, {src:s.src, updated:s.updated}]));
-  const fresh = loadStore(); fresh.profiles[profileName] = P; store = fresh; pnSyncOther(pineWas);
+  const pineWas = pnKeep();
+  const fresh = loadStore(); fresh.profiles[profileName] = P; store = fresh; pnRejoin(pineWas);
   renderListSel(); applyCols(); renderWatchlist(); renderAlerts(); panes.forEach((p?) => { if (p){ p.syncLines(); p.layer.update(); } });
   TABS = TABS.filter((n?) => store.profiles[lay(n)]); if (!TABS.includes(curTab)) TABS.push(curTab); renderTabs();
 });

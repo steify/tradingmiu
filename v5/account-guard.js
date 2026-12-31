@@ -46,6 +46,40 @@
     } catch (e) { return null; }
   }
   function clearDraft(store, uid){ if (uid) store.del(draftKey(uid)); }
+  /* Scripts Pine de duas cópias do app da mesma pessoa (duas janelas, ou aparelho e conta): em "to" fica a versão mais nova de cada um,
+     com o histórico das duas. pineDel guarda o horário da exclusão, para o script não voltar.
+     Devolve {changed, was:{id: código que "to" tinha}}. */
+  function joinPine(to, from){
+    var res = {changed:false, was:{}}, k, D;
+    if (!to || !from) return res;
+    for (k in from.pineDel || {}) if (!((to.pineDel || {})[k] >= from.pineDel[k])){ (to.pineDel || (to.pineDel = {}))[k] = from.pineDel[k]; res.changed = true; }
+    D = to.pineDel || {};
+    var L = Array.isArray(to.pineScripts) ? to.pineScripts : [];
+    var gone = function(s){ return D[s.id] >= (+s.updated || 0); };
+    (Array.isArray(from.pineScripts) ? from.pineScripts : []).forEach(function(s){
+      if (!s || !s.id || gone(s)) return;
+      var i = L.findIndex(function(x){ return x && x.id === s.id; });
+      if (i < 0){ L.unshift(s); res.changed = true; return; }
+      var o = L[i], a = +s.updated || 0, b = +o.updated || 0;
+      if (a === b) return;
+      var win = a > b ? s : o, lose = a > b ? o : s, seen = {}, had = (win.versions || []).length;
+      if (win.src !== lose.src){
+        var V = (win.versions || []).concat(lose.versions || []).filter(function(v){ var q = v.t + "|" + v.src; if (seen[q]) return false; return seen[q] = true; });
+        if (!V.some(function(v){ return v.src === lose.src; })) V.push({t:+lose.updated || 0, src:lose.src});
+        if (V.length !== had){ V.sort(function(x, y){ return (x.t || 0) - (y.t || 0); }); V.forEach(function(v, n){ v.n = n + 1; }); win.versions = V.slice(-50); if (win === o) res.changed = true; }
+      }
+      if (win === s){ if (o.src !== s.src) res.was[s.id] = o.src; L[i] = s; res.changed = true; }
+    });
+    var keep = L.filter(function(s){ return s && !gone(s); });
+    if (keep.length !== L.length) res.changed = true;
+    if (res.changed || to.pineScripts) to.pineScripts = keep;
+    return res;
+  }
+  /* cópia da conta no lugar da do aparelho: o script salvo aqui depois dela não se perde. pineLate avisa quais gráficos atualizar ao abrir. */
+  function withPine(chosen, raw){
+    try { var a = JSON.parse(chosen), j = joinPine(a, JSON.parse(raw)); if (!j.changed) return chosen;
+      a.pineLate = Object.assign({}, a.pineLate, j.was); return JSON.stringify(a); } catch(e) { return chosen; }
+  }
   /* Não envia. Não copia anônimo, legado, semente nem outra pessoa para a conta. */
   function commitSession(store, q){
     q = q || {};
@@ -72,7 +106,7 @@
       var held = Number(store.get("tm-sync-ver") || 0);
       var same = readDraft(store, uid, ver);
       if (same){
-        var draftRaw = JSON.stringify(same);
+        var draftRaw = withPine(JSON.stringify(same), raw);
         if (raw !== draftRaw){ park(store, raw, owner); store.set(APP, draftRaw); epoch(); res.reload = true; }
         /* o rascunho vira o app local e sai da fila (fica marcado como pendente de envio): sem isso, cada abertura
            que ajustasse o app (migração, fuso dos desenhos) o trocava de novo pelo rascunho e recarregava em loop */
@@ -121,6 +155,7 @@
       var draft = readDraft(store, uid, ver);
       if (draft){ chosen = JSON.stringify(draft); restored = chosen !== baseRaw; }
     }
+    if (owner === uid && raw){ var own = withPine(chosen, raw); if (own !== chosen){ chosen = own; store.set("tm-sync-dirty", "1"); } }
     store.del("tm-relogin");
     if (raw && raw !== chosen) park(store, raw, owner);
     if (raw !== chosen){ store.set(APP, chosen); epoch(); res.reload = true; }
@@ -202,5 +237,5 @@
     for (i = 0; i < b.length; i++) if ((app.lists[b[i]] || []).length !== seed[b[i]].length) return false;
     return true;
   }
-  return {blankApp:blankApp, park:park, draftKey:draftKey, writeDraft:writeDraft, readDraft:readDraft, clearDraft:clearDraft, commitSession:commitSession, allowWrite:allowWrite, maySend:maySend, accountView:accountView, adoptLink:adoptLink, unlinkResult:unlinkResult, oauthReturn:oauthReturn, counts:counts, factoryish:factoryish, APP:APP};
+  return {joinPine:joinPine, blankApp:blankApp, park:park, draftKey:draftKey, writeDraft:writeDraft, readDraft:readDraft, clearDraft:clearDraft, commitSession:commitSession, allowWrite:allowWrite, maySend:maySend, accountView:accountView, adoptLink:adoptLink, unlinkResult:unlinkResult, oauthReturn:oauthReturn, counts:counts, factoryish:factoryish, APP:APP};
 });

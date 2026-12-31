@@ -60,12 +60,12 @@ function pnOnChart(){ const sl = cur(); if (!sl || !pnCur) return []; return (sl
 const pnSid = () => pnCur ? (pnCur.kind === "mine" ? pnCur.id : pnCur.kind + ":" + pnCur.name) : null;
 function pnSave(asNew?){ const src = $("pnCode").value; if (!src.trim()) return;
   const doSave = (name?) => { const L = pnScripts(); let s = !asNew && pnCur && pnCur.kind === "mine" ? L.find((x?) => x.id === pnCur.id) : null; const was = s ? s.src : null;
-    if (s){ s.src = src; s.updated = Date.now(); if (name) s.name = name; }
+    if (s){ s.src = src; s.updated = Math.max(Date.now(), (+s.updated || 0) + 1); if (name) s.name = name; }
     else { s = {id:"ps" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:name || pnTitleOf(src) || t("Meu script"), src, updated:Date.now()}; L.unshift(s);
       /* o que estava no gráfico como padrão/exemplo passa a apontar para o script salvo */
       const old = pnSid(); allIdx().forEach((i?) => (P.slots[i].inds || []).forEach((ind?) => { if (ind.type === "pine" && ind.params.sid === old) ind.params.sid = s.id; })); }
     if (window.pnSnapshot) pnSnapshot(s); if (window.pnTouchRecent) pnTouchRecent(s.id);   /* versão guardada no histórico */
-    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; save(); pnHead();
+    pnCur = {id:s.id, name:s.name, src:s.src, kind:"mine"}; store.pineCur = s.id; store.pineDraft = null; pnWrite(); pnHead(); pnTell(s, was);
     pnSyncCharts(s, was).then((r?) => toast(t("Pine Script"), t("Script salvo: {0}", s.name) + (r.err ? " · " + t("O código tem um erro: os gráficos continuam com a versão anterior.") : r.n > 1 ? " · " + t("Atualizado em {0} gráficos", r.n) : ""))); };
   if (asNew || !pnCur || pnCur.kind !== "mine") ask(t("Nome do script"), pnTitleOf(src) || (pnCur && pnCur.name) || "").then((n?) => { if (n) doSave(n); });
   else doSave(); }
@@ -83,23 +83,61 @@ function pnMapInputs(vals?, A?, B?){
    cópia deles, como no TradingView. Devolve {n: gráficos com o script, err: erro de sintaxe — aí nada muda} */
 async function pnSyncCharts(s?, was?, other?){
   if (!s || !s.src) return {n:0}; const err = window.pnSynOf && pnSynOf(s.src); if (err) return {n:0, err};
-  const src = s.src, metas = new Map(), meta = async (x?) => { if (!metas.has(x)){ let m = null; try { m = await pineInputsMeta(x); } catch(e) {} metas.set(x, m); } return metas.get(x); };
-  const map = async (vals?, from?) => { if (!vals || !Object.keys(vals).length || !from || from === src) return vals; const a = await meta(from), b = await meta(src); return a && b ? pnMapInputs(vals, a, b) : vals; };
-  let n = 0; const redo = new Set<number>(), profs = new Set<any>(Object.values(store.profiles || {})); profs.add(P); const jobs = [];
-  profs.forEach((pf?) => { const vis = pf && LAYOUTS[pf.layout] ? LAYOUTS[pf.layout].cells.length : 0; ((pf && pf.slots) || []).forEach((sl?, i?) => {
-    const L = (sl.inds || []).filter((x?) => x.type === "pine" && x.params && x.params.sid === s.id); if (!L.length) return; if (i < vis) n++;
-    L.forEach((ind?) => { if (ind.params.src !== src){ jobs.push(ind); if (pf === P && i < vis) redo.add(i); } }); }); });
-  for (const ind of jobs){ const p = ind.params, inp = await map(p.inputs || {}, p.src); p.inputs = inp; p.src = src; p._title = pnTitleOf(src) || s.name; p._stdH = null; delete p._inTxt; }
-  if (!other && was && was !== src){ const d = store.pineDef; if (d && d[s.id]) d[s.id] = await map(d[s.id], was);
-    for (const x of (store.pineTpl && store.pineTpl[s.id]) || []) x.v = await map(x.v || {}, was); }
+  const src = s.src, metas = new Map<string, any>(), isNew = (p?) => String(p.sid || "").startsWith("new:") && p.src === (was || src);   /* foi ao gráfico antes de o script ser salvo */
+  const find = () => { const out = [], profs = new Set<any>(Object.values(store.profiles || {})); profs.add(P);
+    profs.forEach((pf?) => { const vis = pf && LAYOUTS[pf.layout] ? LAYOUTS[pf.layout].cells.length : 0; ((pf && pf.slots) || []).forEach((sl?, i?) =>
+      (sl.inds || []).forEach((x?) => { if (x.type === "pine" && x.params && (x.params.sid === s.id || isNew(x.params))) out.push({ind:x, sl, i, on:i < vis, here:pf === P && i < vis}); })); });
+    return out; };
+  /* primeiro lê as entradas de cada código que ainda está em uso; depois troca tudo de uma vez, no estado do momento
+     (outra janela pode ter gravado enquanto isso) */
+  for (const x of new Set<string>([src, was || src, ...find().map((f?) => f.ind.params.src)])) try { metas.set(x, await pineInputsMeta(x)); } catch(e) {}
+  const now = pnScripts().find((x?) => x.id === s.id); if (!now || now.src !== src) return {n:0};   /* já saiu versão mais nova, ou foi excluído */
+  const map = (vals?, from?) => { const a = metas.get(from), b = metas.get(src); return vals && Object.keys(vals).length && from !== src && a && b ? pnMapInputs(vals, a, b) : vals; };
+  const all = find(), n = new Set(all.filter((f?) => f.on).map((f?) => f.sl)).size, redo = new Set<number>(); let jobs = 0;
+  all.forEach(({ind, i, here}: any) => { const p = ind.params; if (p.src === src && p.sid === s.id) return; jobs++; if (here) redo.add(i);
+    p.inputs = map(p.inputs || {}, p.src); p.src = src; p.sid = s.id; p._title = pnTitleOf(src) || s.name; p._stdH = null; delete p._inTxt; });
+  if (!other && was && was !== src){ const d = store.pineDef; if (d && d[s.id]) d[s.id] = map(d[s.id], was);
+    ((store.pineTpl && store.pineTpl[s.id]) || []).forEach((x?) => { x.v = map(x.v || {}, was); }); }
   redo.forEach((i?) => { const p = panes[i]; if (p && p.bars.length){ p.buildInds(); p.updLegend(); } fillHead(i); });
-  if (jobs.length){ syncTop(); if (typeof stRefresh === "function") stRefresh(); setTimeout(pinePanelRefresh, 400); }
-  if (jobs.length || !other) save();
+  if (jobs){ syncTop(); if (typeof stRefresh === "function") stRefresh(); setTimeout(pinePanelRefresh, 400); }
+  if (jobs || !other) save();
   return {n}; }
-/* outra janela do app salvou scripts: os gráficos desta também passam para o código novo, e o editor aberto nele, se não havia mudança */
-function pnSyncOther(old?){ pnScripts().forEach((s?) => { const o = old.get(s.id); if (!o || o.updated === s.updated) return;
-  const ta = $("pnCode"); if (ta && pnCur && pnCur.kind === "mine" && pnCur.id === s.id && ta.value === o.src && s.src !== o.src){ pnCur.src = ta.value = s.src; pnGutter(); pnHead(); }
-  pnSyncCharts(s, o.src, true); }); }
+/* Scripts entre as janelas do app. Cada janela grava o estado inteiro, então a gravação de uma podia passar por cima do script que a
+   outra acabou de salvar. Por isso o script vai também por um canal direto, e ao juntar os estados fica sempre a versão mais nova
+   (a exclusão guarda o horário em pineDel, para o script não voltar). */
+const pnBC: BroadcastChannel | null = (() => { try { const c = new BroadcastChannel("tm-pine"); c.onmessage = (ev?) => { const d = ev.data || {};
+  pnGot(d, 0); }; return c; } catch(e) { return null; } })();
+function pnGot(d?, n?){
+  if (window.tmAuth && tmAuth.blocked){ if (n < 120) setTimeout(() => pnGot(d, n + 1), 500); return; }   /* conta ainda sendo conferida: espera */
+  if (window.tmAuth && (tmAuth.epoch || "0") !== d.epoch) return;   /* outra conta */
+  const old = pnKeep(); if (pnMerge({pineScripts:d.s ? [d.s] : [], pineDel:d.del ? {[d.del]:d.at} : {}})) save(); pnSyncOther(old); }
+/* grava já; com a conta sendo conferida a gravação é recusada, então tenta de novo até valer */
+function pnWrite(n = 0){ save(); saveNow(); if (!allowStoreWrite() && n < 120) setTimeout(() => pnWrite(n + 1), 500); }
+function pnPost(m?){ if (pnBC) try { pnBC.postMessage(JSON.parse(JSON.stringify(Object.assign({epoch:(window.tmAuth && tmAuth.epoch) || "0"}, m)))); } catch(e) {} }
+const pnWas = new Map<string, any>();   /* código que cada script tinha antes da última gravação, e quando */
+const pnSaved = new Map<string, number>();
+function pnTell(s?, was?){ pnSaved.set(s.id, Date.now()); if (was && was !== s.src) pnWas.set(s.id, {src:was, t:Date.now()}); pnPost({s}); }
+function pnDelete(id?){ const at = Date.now(); (store.pineDel || (store.pineDel = {}))[id] = at; store.pineScripts = pnScripts().filter((s?) => s.id !== id); pnWrite(); pnPost({del:id, at}); }
+const pnKeep = () => ({L:pnScripts().slice(), at:new Map<string, any>(pnScripts().map((s?) => [s.id, {src:s.src, updated:s.updated}])), del:store.pineDel, def:store.pineDef, tpl:store.pineTpl});
+/* junta scripts ao estado desta janela; devolve true se algo mudou */
+const pnMerge = (from?) => window.tmAcct.joinPine(store, from).changed;
+/* o estado acabou de ser relido porque outra janela gravou: o que esta tinha de mais novo volta para ele */
+function pnRejoin(old?){ let ch = pnMerge({pineScripts:old.L, pineDel:old.del});
+  /* padrões e modelos do script que esta janela acabou de salvar (as entradas mudaram de lugar junto com o código) */
+  pnSaved.forEach((at?, id?) => { if (Date.now() - at > 15000) return; [["pineDef", old.def], ["pineTpl", old.tpl]].forEach(([k, o]: any) => { if (!o || !o[id]) return;
+    const f = store[k] || (store[k] = {}); if (JSON.stringify(f[id]) !== JSON.stringify(o[id])){ f[id] = o[id]; ch = true; } }); });
+  if (ch) save(); pnSyncOther(old); }
+/* ao abrir: script que estava mais novo neste aparelho do que na cópia da conta */
+setTimeout(async () => { const W = store.pineLate; if (!W) return; delete store.pineLate; for (const id of Object.keys(W)){ const s = pnScripts().find((x?) => x.id === id); if (s) await pnSyncCharts(s, W[id], true); } save(); }, 1500);
+/* os gráficos desta janela (e os layouts fechados) passam para o código novo, e também o editor aberto nele, se não havia mudança */
+function pnSyncOther(old?){ pnScripts().forEach((s?) => { const o = old.at.get(s.id);
+  if (o && o.src !== s.src) pnWas.set(s.id, {src:o.src, t:Date.now()});
+  /* a gravação atrasada de outra janela pode trazer de volta o código anterior num layout fechado */
+  const w = pnWas.get(s.id), late = w && Date.now() - w.t < 15000 && w.src !== s.src && Object.values(store.profiles || {}).some((pf?: any) => ((pf && pf.slots) || []).some((sl?) =>
+    (sl.inds || []).some((x?) => x.type === "pine" && x.params && x.params.sid === s.id && x.params.src === w.src)));
+  if (o && o.updated === s.updated && !late) return;
+  const ta = $("pnCode"); if (o && ta && pnCur && pnCur.kind === "mine" && pnCur.id === s.id && ta.value === o.src && s.src !== o.src){ pnCur.src = ta.value = s.src; pnGutter(); pnHead(); }
+  pnSyncCharts(s, o ? o.src : null, true); }); }
 /* adicionar ao gráfico ativo — ou atualizar o código dos que já estão nele (script próprio: salva e atualiza em todos os gráficos) */
 function pnAddToChart(){ const src = $("pnCode").value; if (!src.trim()) return; if (!pnCur) pnCur = {kind:"new", name:pnTitleOf(src) || t("Sem título"), src};
   const sl = cur(), title = pnTitleOf(src) || pnCur.name, on = pnOnChart();
@@ -182,7 +220,7 @@ function pnPicker(anchor?, onPick?){ document.querySelectorAll(".pnpick").forEac
       "-",
       ["", () => { store.pinePush = !store.pinePush; syncSide(); save(); }, {html:'<span class="ckb">' + (store.pinePush ? ph("check") : "") + "</span>" + escH(t("Manter aberto junto com os outros painéis"))}],
       "-",
-      [t("Excluir script"), () => { if (!mine) return; const id = pnCur.id; confirmBox(t("Excluir script"), t("Excluir o script \"{0}\"?", pnCur.name), t("Excluir"), () => { store.pineScripts = pnScripts().filter((x?) => x.id !== id); save(); pnLoad({kind:"new", name:t("Sem título"), src:""}); }); }, {disabled:!mine}]]); });
+      [t("Excluir script"), () => { if (!mine) return; const id = pnCur.id; confirmBox(t("Excluir script"), t("Excluir o script \"{0}\"?", pnCur.name), t("Excluir"), () => { pnDelete(id); pnLoad({kind:"new", name:t("Sem título"), src:""}); }); }, {disabled:!mine}]]); });
   document.querySelectorAll("#pinePane .pn-tabs button").forEach((b?: any) => b.addEventListener("click", () => { pnTab = b.dataset.t; document.querySelectorAll("#pinePane .pn-tabs button").forEach((x?) => x.classList.toggle("on", x === b)); pinePanelRefresh(); setTimeout(() => { $("pnOut").scrollTop = pnTab === "log" ? 1e9 : 0; }, 5); }));
   document.querySelectorAll('#siderail [data-tab="pinePane"]').forEach((b?) => b.addEventListener("click", () => setTimeout(pinePanelRefresh, 0)));
   setInterval(() => { if (store.pineOpen) pinePanelRefresh(); }, 3000);
