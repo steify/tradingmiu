@@ -239,17 +239,24 @@ const Cloud = (() => {
   }
   if (trayOk()){ setTimeout(trayPoll, 6000); setInterval(() => { if (!esUp) trayPoll(); }, 45000); }   /* consulta só se o stream cair */
   /* ---- disparos em tempo real (GET /alerts/stream, Server-Sent Events): o servidor avisa na hora, sem consultas periódicas ---- */
-  let es = null, esUp = false, esRetry = 0;
+  let es = null, esUp = false, esRetry = 0, esRx = 0, esSeen = false, esT: any = 0;
+  /* o servidor manda um sinal a cada 25 s: 60 s sem nada = conexão muda, abre outra */
+  setInterval(() => { if (es && Date.now() - esRx > 60000) es.abort(); }, 10000);
+  /* voltou para o app ou a rede voltou: confere a conexão e busca os disparos que chegaram no meio-tempo (antes só ao reabrir o app) */
+  function wake(){ if (!on() || document.visibilityState !== "visible") return;
+    if (!es){ esRetry = 0; stream(); } else if (Date.now() - esRx > 30000){ esRetry = 0; es.abort(); }
+    loadLog(); }
+  document.addEventListener("visibilitychange", wake); window.addEventListener("online", () => { wake(); if (on()) pull(); });
   async function stream(){
     if (es || !on() || !window.fetch || !window.TextDecoder || !tmAuth.token) return;
-    const ctl = new AbortController(); es = ctl;
+    clearTimeout(esT); const ctl = new AbortController(); es = ctl; esRx = Date.now();
     try {
       const tok = await tmAuth.token();
       const r = await fetch(tmAuth.api + "/alerts/stream", {headers:{Authorization:"Bearer " + tok, Accept:"text/event-stream"}, signal:ctl.signal, cache:"no-store"});
       if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
-      esUp = true; esRetry = 0;
+      esUp = true; esRetry = 0; esRx = Date.now(); if (esSeen) loadLog(true); esSeen = true;   /* reconectou: o que disparou enquanto estava fora */
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
-      for (;;){ const {value, done} = await rd.read(); if (done) break; buf += dec.decode(value, {stream:true});
+      for (;;){ const {value, done} = await rd.read(); if (done) break; esRx = Date.now(); buf += dec.decode(value, {stream:true});
         let k; while ((k = buf.indexOf("\n\n")) >= 0){ const blk = buf.slice(0, k); buf = buf.slice(k + 2);
           const ev = /^event: (.*)$/m.exec(blk), dt = /^data: (.*)$/m.exec(blk); if (ev && ev[1] === "alert" && dt) try { onLive(JSON.parse(dt[1])); } catch(e) {}
             if (ev && ev[1] === "read" && dt) try { readApply(JSON.parse(dt[1])); } catch(e) {}
@@ -258,7 +265,7 @@ const Cloud = (() => {
             if (ev && ev[1] === "cn" && dt) try { if (window.tmCom) tmCom.onNote(JSON.parse(dt[1])); } catch(e) {} } }
     } catch(e) {}
     esUp = false; es = null;
-    if (on()) setTimeout(stream, Math.min(60000, 2000 * 2 ** esRetry++));
+    if (on()) esT = setTimeout(stream, Math.min(60000, 2000 * 2 ** esRetry++));
   }
   function onLive(e: CloudEvent){
     if (!e || !e.text) return;
