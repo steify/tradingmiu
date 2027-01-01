@@ -287,26 +287,69 @@ const Hub = (() => {
   }
   function hub(src?){
     if (H[src]) return H[src];
-    const h = H[src] = {subs:new Map(), ws:null, pendAdd:new Set(), pendDel:new Set(), timer:0, ping:0};
-    connect(src); return h;
+    const h = H[src] = {subs:new Map(), ws:null, pendAdd:new Set(), pendDel:new Set(), timer:0, ping:0, dog:0, again:0, tries:0, t0:0, rx:0, data:0, pollAt:0, polling:false};
+    connect(src); h.dog = setInterval(() => check(src), 5000); return h;
   }
+  /* Conexão que fica aberta mas muda (rede do celular trocou, operadora ou Wi-Fi segurando o tráfego) não avisa que caiu: os preços
+     paravam e nada tentava de novo. Aqui: limite para abrir, para ficar sem nenhuma mensagem, e espera crescente entre tentativas. */
+  const OPEN_MS = 12000, MUTE_MS = 45000, WAIT_MS = 15000, POLL_MS = 10000;
   function connect(src?){
-    const h = H[src], ws = h.ws = new WebSocket(A[src].url);
+    const h = H[src]; clearTimeout(h.again); h.again = 0; clearInterval(h.ping);
+    const old = h.ws; h.ws = null; if (old) try { old.close(); } catch(e) {}
+    h.t0 = h.rx = Date.now();
+    let ws; try { ws = new WebSocket(A[src].url); } catch(e) { return retry(src); }
+    h.ws = ws;
     if (src === "bx") ws.binaryType = "blob";
-    ws.onopen = () => { h.subs.forEach((_?, k?) => h.pendAdd.add(k)); flush(src); };
+    ws.onopen = () => { if (h.ws !== ws) return; h.rx = Date.now(); h.subs.forEach((_?, k?) => h.pendAdd.add(k)); flush(src); };
     ws.onmessage = async (e?) => {
+      if (h.ws !== ws) return;
+      h.rx = Date.now();
       let t = e.data;
       if (typeof t !== "string"){ try { t = src === "bx" ? await gunzip(t) : await t.text(); } catch(err) { return; } }
+      if (h.ws !== ws) return;
       if (t === "Ping"){ ws.send("Pong"); return; }
       if (t === "pong" || t === "ping") return;
       let m; try { m = JSON.parse(t); } catch(err) { return; }
-      parse(src, m).forEach(([k, bar]) => { lastMsg = Date.now(); (h.subs.get(k) || []).forEach((cb?) => cb(bar)); });
+      parse(src, m).forEach(([k, bar]) => { h.data = lastMsg = Date.now(); h.tries = 0; (h.subs.get(k) || []).forEach((cb?) => cb(bar)); });
     };
-    ws.onclose = () => { clearInterval(h.ping); setTimeout(() => connect(src), 3000); };
-    clearInterval(h.ping);
-    const ping = {yl:'{"op":"ping"}', ys:'{"op":"ping"}', ok:"ping", oks:"ping", bg:"ping", bgs:"ping", hl:'{"method":"ping"}'}[src];
-    if (ping) h.ping = setInterval(() => { if (ws.readyState === 1) ws.send(ping); }, 20000);
+    ws.onclose = () => { if (h.ws !== ws) return; h.ws = null; clearInterval(h.ping); retry(src); };
+    /* a Binance não responde a "ping" de texto: pedir a lista de inscrições serve para saber se a conexão está viva */
+    const bn = () => JSON.stringify({method:"LIST_SUBSCRIPTIONS", id:++idn});
+    const ping = {bf:bn, bs:bn, bu:bn, yl:'{"op":"ping"}', ys:'{"op":"ping"}', ok:"ping", oks:"ping", bg:"ping", bgs:"ping", hl:'{"method":"ping"}'}[src];
+    if (ping) h.ping = setInterval(() => { if (ws.readyState === 1) ws.send(typeof ping === "function" ? ping() : ping); }, 20000);
   }
+  function retry(src?){ const h = H[src]; if (!h.again) h.again = setTimeout(() => connect(src), Math.min(30000, 3000 * 1.6 ** h.tries++)); }
+  function check(src?){
+    const h = H[src], now = Date.now(); if (!h.subs.size) return;
+    if (h.ws && (h.ws.readyState === 1 ? now - h.rx > MUTE_MS : now - h.t0 > OPEN_MS)){ const ws = h.ws; h.ws = null; clearInterval(h.ping); try { ws.close(); } catch(e) {} retry(src); }
+    if (now - Math.max(h.data, h.since || (h.since = now)) > WAIT_MS && now - h.pollAt > POLL_MS) poll(src);
+  }
+  /* sem preço pelo tempo real: consulta as velas de agora por HTTP (o mesmo caminho do histórico) até a conexão voltar */
+  async function lastBars(src?, k?){
+    if (src === "bf" || src === "bs" || src === "bu"){
+      if (src !== "bu" && bnLimited()) return [];
+      const [s, iv] = k.split("@kline_"), base = {bf:"https://fapi.binance.com/fapi/v1", bs:"https://api.binance.com/api/v3", bu:"https://api.binance.us/api/v3"}[src];
+      return clean((await httpJSON(base + "/klines?symbol=" + s.toUpperCase() + "&interval=" + iv + "&limit=1")).map(bnRow));
+    }
+    if (src === "yl" || src === "ys"){
+      const [, iv, s] = k.split("."), j = await httpJSON("https://api.bybit.com/v5/market/kline?category=" + (src === "yl" ? "linear" : "spot") + "&symbol=" + s + "&interval=" + iv + "&limit=1");
+      return j.retCode === 0 ? clean(j.result.list.map(bnRow)) : [];
+    }
+    return [];
+  }
+  async function poll(src?){
+    const h = H[src]; if (h.polling || !/^(bf|bs|bu|yl|ys)$/.test(src)) return;
+    h.polling = true; h.pollAt = Date.now(); const seen = h.data, keys = [...h.subs.keys()];
+    const run = async () => { for (let k; (k = keys.shift()) && h.data === seen;){
+      try { const rows = await lastBars(src, k); if (h.data !== seen) return;   // o tempo real voltou: vale ele
+        const b = rows[rows.length - 1]; if (b){ lastMsg = Date.now(); (h.subs.get(k) || []).forEach((cb?) => cb(b)); } } catch(e) {} } };
+    try { await Promise.all([run(), run(), run()]); } finally { h.polling = false; }
+  }
+  /* voltou para o app ou a rede voltou: não espera o próximo turno */
+  function wake(){ Object.keys(H).forEach((src?) => { const h = H[src], now = Date.now(); if (!h.subs.size) return;
+    if (!h.ws || (h.ws.readyState === 1 && now - h.rx > 25000)){ h.tries = 0; connect(src); } check(src); }); }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  window.addEventListener("online", wake);
   function flush(src?){
     const h = H[src]; h.timer = 0;
     if (!h.ws || h.ws.readyState !== 1) return;

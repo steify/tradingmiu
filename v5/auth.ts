@@ -45,8 +45,12 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
     if (opt.token) h.Authorization = "Bearer " + opt.token;
     /* idioma do app: o servidor responde e manda Telegram/push/comunidade nele (0.55.6) */
     try { var lg = (window as any).TM_LANG || (typeof LANG !== "undefined" ? LANG : ""); if (lg) h["Accept-Language"] = lg; } catch (_) {}
-    return fetch(API + path, {method:opt.method || "GET", headers:h, cache: opt.cache || "default", body:opt.body ? JSON.stringify(opt.body) : undefined, keepalive:!!opt.keepalive})
-      .then(function(r?){ return r.text().then(function(x?){ var j = null; try { j = x ? JSON.parse(x) : null; } catch(e) {} return {status:r.status, ok:r.ok, data:j}; }); });
+    /* resposta que nunca chega (rede do celular muda) não pode prender quem espera: sem limite, a fila de alertas e a renovação da
+       sessão ficavam paradas até fechar o app */
+    var ctl = new AbortController(), lim = setTimeout(function(){ ctl.abort(); }, opt.method && opt.method !== "GET" ? 60000 : 30000);
+    return fetch(API + path, {method:opt.method || "GET", headers:h, cache: opt.cache || "default", body:opt.body ? JSON.stringify(opt.body) : undefined, keepalive:!!opt.keepalive, signal:ctl.signal})
+      .then(function(r?){ return r.text().then(function(x?){ var j = null; try { j = x ? JSON.parse(x) : null; } catch(e) {} return {status:r.status, ok:r.ok, data:j}; }); })
+      .finally(function(){ clearTimeout(lim); });
   }
   var refreshing = null;
   /* várias janelas usam o mesmo refresh token: só uma renova por vez (trava no localStorage);
