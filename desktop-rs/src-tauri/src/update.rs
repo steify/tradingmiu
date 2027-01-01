@@ -50,9 +50,15 @@ fn signed(keys: &[Vec<u8>], plat: &str, ver: &str, sha: &str, notes: &str) -> bo
 }
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-fn ver(app: &tauri::AppHandle) -> String { app.package_info().version.to_string() }
+/// versão do app, com a letra das versões de teste (1.0.5a), que vem de TM_TESTE ao compilar
+pub fn ver(app: &tauri::AppHandle) -> String { format!("{}{}", app.package_info().version, option_env!("TM_TESTE").unwrap_or("")) }
 fn num(v: &str) -> u64 {
-    v.split(['.', '-']).take(3).chain(["0", "0", "0"]).take(3).fold(0, |a, x| a * 1000 + x.parse::<u64>().unwrap_or(0))
+    v.trim_end_matches(|c: char| c.is_ascii_lowercase()).split(['.', '-']).take(3).chain(["0", "0", "0"]).take(3).fold(0, |a, x| a * 1000 + x.parse::<u64>().unwrap_or(0))
+}
+/// a final (1.0.5) também é mais nova que a versão de teste de mesmo número (1.0.5a)
+fn newer(remote: &str, local: &str) -> bool {
+    let test = |v: &str| v.ends_with(|c: char| c.is_ascii_lowercase());
+    num(remote) > num(local) || (num(remote) == num(local) && test(local) && !test(remote))
 }
 fn api() -> String {
     // só no build de desenvolvimento: servidor de teste do autoteste
@@ -81,7 +87,7 @@ async fn check(app: &tauri::AppHandle) {
     match r {
         Err(e) => send(app, json!({ "state": "error", "msg": e.chars().take(200).collect::<String>() })),
         Ok(d) => {
-            let d = d.filter(|d| d["url"].is_string() && num(d["version"].as_str().unwrap_or("")) > num(&ver(app)));
+            let d = d.filter(|d| d["url"].is_string() && newer(d["version"].as_str().unwrap_or(""), &ver(app)));
             let msg = match &d {
                 None => json!({ "state": "latest" }),
                 Some(d) => json!({ "state": if manual() { "available-mac" } else { "available" }, "next": d["version"], "notes": clean_notes(d["notes"].as_str().unwrap_or("")) }),
@@ -213,7 +219,7 @@ pub fn start(app: &tauri::AppHandle) {
                             let ev: String = buf.drain(..i + 2).collect();
                             if !ev.lines().any(|l| l.trim_end() == "event: update" || l.trim_end() == "event:update") { continue; }
                             let d: Value = ev.lines().find_map(|l| l.strip_prefix("data:")).and_then(|l| serde_json::from_str(l.trim()).ok()).unwrap_or(Value::Null);
-                            if d["platform"] == PLAT && num(d["version"].as_str().unwrap_or("")) > num(&ver(&a)) {
+                            if d["platform"] == PLAT && newer(d["version"].as_str().unwrap_or(""), &ver(&a)) {
                                 tokio::time::sleep(Duration::from_millis(2000 + rand::random::<u64>() % 8000)).await;
                                 check(&a).await;
                             }

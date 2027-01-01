@@ -259,7 +259,7 @@ function dlRow(): string {
   return '<a class="upd-row dl-app" target="_blank" rel="noopener" href="' + DL_LATEST + '">' + ph("download-simple") + "<span><b>" + escH(t("Baixar o app para {0}", p[1])) + "</b><small>" + escH(t("Versão mais recente")) + "</small></span></a>";
 }
 /** o servidor só vale se já tiver esta versão ou mais nova; senão o link continua na página de versões do GitHub */
-const verGte = (a: string, b: string): boolean => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return true; };
+const verGte = (a: string, b: string): boolean => { const x = a.split(".").map((n) => parseInt(n, 10)), y = b.split(".").map((n) => parseInt(n, 10)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return true; };
 let dlItems: Promise<any[]> | null = null;
 function dlFill(root: ParentNode): void {
   const a = root.querySelector<HTMLAnchorElement>("a.dl-app"), p = dlPlat(); if (!a || !p) return;

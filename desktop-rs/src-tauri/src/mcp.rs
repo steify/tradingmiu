@@ -54,7 +54,7 @@ fn one(app: &tauri::AppHandle, m: &Value) -> Option<Value> {
         "initialize" => ok(json!({
             "protocolVersion": p.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or("2025-06-18"),
             "capabilities": { "tools": { "listChanged": false } },
-            "serverInfo": { "name": "tradingmiu", "title": "TradingMiu", "version": app.package_info().version.to_string() },
+            "serverInfo": { "name": "tradingmiu", "title": "TradingMiu", "version": crate::update::ver(app) },
             "instructions": "Gráficos, cotações, velas, indicadores, Pine e alertas do TradingMiu aberto neste computador. Para comandar o app (layouts, grade, período, entradas dos indicadores, scripts, testador, replay, telas), veja list_commands e use run_command; confira o resultado com get_chart_state ou get_chart_image. Não envia ordens e não acessa chaves de corretora."
         })),
         "ping" => ok(json!({})),

@@ -31,14 +31,25 @@ on:
         description: "Gerar também iOS (.ipa)"
         type: boolean
         default: false
+      # a letra aparece no app (1.0.5a); quem está com ela recebe o aviso quando a final sair
+      teste:
+        description: "Versão de teste: uma letra (a, b, c...). Não pode ser publicada"
+        type: string
+        default: ""
 permissions:
   contents: write
 env:
+  TM_TESTE: ${{ inputs.teste }}
   PUBLICAR: ${{ github.event_name == 'push' || inputs.publicar }}
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Conferir a letra da versão de teste
+        run: |
+          [ -z "$TM_TESTE" ] && exit 0
+          [[ "$TM_TESTE" =~ ^[a-z]$ ]] || { echo "::error::'teste' precisa ser uma letra de a a z"; exit 1; }
+          [ "$PUBLICAR" != true ] || { echo "::error::Versão de teste não pode ser publicada: deixe 'teste' em branco"; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -73,7 +84,7 @@ jobs:
           gradle -p android assembleDirectRelease --no-daemon
           rm -f "$TM_KEYSTORE_FILE"
       - run: |
-          V=$(node -p "require('./package.json').version")
+          V=$(node -p "require('./package.json').version")$TM_TESTE
           cp android/app/build/outputs/apk/direct/release/app-direct-release.apk "TradingMiu-$V-android.apk"
           echo "APK=TradingMiu-$V-android.apk" >> $GITHUB_ENV
       # o Android só atualiza por cima se a assinatura for a mesma de sempre (impressão digital pública do certificado)
@@ -149,7 +160,7 @@ jobs:
       # confere que o login (auth) e a versão entraram no app antes de empacotar
       - shell: bash
         run: |
-          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          V=$(node -p "require('./package.json').version")$TM_TESTE; echo "V=$V" >> $GITHUB_ENV
           grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
       - run: npm i -g @tauri-apps/cli@^2
       - working-directory: desktop-rs
@@ -213,7 +224,7 @@ jobs:
       # confere que o login (auth) e a versão entraram no app antes de empacotar
       - shell: bash
         run: |
-          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          V=$(node -p "require('./package.json').version")$TM_TESTE; echo "V=$V" >> $GITHUB_ENV
           grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
       - run: npm i -g @tauri-apps/cli@^2
       - working-directory: desktop-rs
@@ -262,7 +273,7 @@ jobs:
       # confere que o login (auth) e a versão entraram no app antes de empacotar
       - shell: bash
         run: |
-          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV
+          V=$(node -p "require('./package.json').version")$TM_TESTE; echo "V=$V" >> $GITHUB_ENV
           grep -q "window.TM_VER = \"$V\"" index.html && grep -q "tm-auth" index.html
       - run: npm i -g @tauri-apps/cli@^2
       - working-directory: desktop-rs
@@ -326,7 +337,7 @@ jobs:
           xcodebuild -project TradingMiu.xcodeproj -scheme TradingMiu -configuration Release -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -20
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/TradingMiu.app Payload/
-          zip -qry "../TradingMiu-$V-ios.ipa" Payload
+          zip -qry "../TradingMiu-$V$TM_TESTE-ios.ipa" Payload
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -351,7 +362,7 @@ jobs:
   # Só em execução manual com "play_aab" marcado; fica nos Artifacts, não vai para a release nem para o servidor.
   # Assinado com a chave de upload exclusiva do Play App Signing (secrets do repositório).
   play-aab:
-    if: github.event_name == 'workflow_dispatch' && inputs.play_aab
+    if: github.event_name == 'workflow_dispatch' && inputs.play_aab && !inputs.teste
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

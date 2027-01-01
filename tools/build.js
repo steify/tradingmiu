@@ -22,7 +22,10 @@ const toastBundle = require('esbuild').buildSync({
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
 }).outputFiles[0].text;
 const qrBundle = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, 'qr-entry.js')], bundle: true, minify: true, write: false }).outputFiles[0].text;
-const VER = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).version;
+/* versão de teste: a letra (1.0.5a) vem de TM_TESTE, só na Action; nunca fica no repositório, para não chegar à versão final */
+const TESTE = process.env.TM_TESTE || '';
+if (!/^[a-z]?$/.test(TESTE)) throw new Error('build: TM_TESTE precisa ser uma letra de a a z');
+const VER = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).version + TESTE;
 /* peças do Design System no HTML fixo do cabeçalho (mesmo resultado de ui.check e ui.btn em v5/ds.ts):
    {{chk:atributo|title|Texto}} e {{btn:id|ícone|Texto}} */
 let out = v('head.html').replace('/*@@DS@@*/', () => v('ds.css')).replace(/\{\{chk:([^|}]*)\|([^|}]*)\|([^}]*)\}\}/g, (_, at, ti, l) => '<label class="u-chk"' + (ti ? ' ' + ti : '') + '><input type="checkbox" ' + at + '><span>' + l + '</span></label>')
