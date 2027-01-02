@@ -1090,7 +1090,7 @@ async function trPairOut(): Promise<void> {
 function trPane(): HTMLElement {
   let p = $("tradePane"); if (p) return p;
   p = document.createElement("div"); p.id = "tradePane";
-  p.innerHTML = '<div id="trSplit" title="' + escH(t("Arraste para ajustar a largura")) + '"></div><div class="tr-scroll"><div id="trMini"></div><div id="trForm"></div><div id="trLists"></div></div>';
+  p.innerHTML = '<div id="trSplit" title="' + escH(t("Arraste para ajustar a largura")) + '"></div><div class="tr-scroll"><div id="trTop"></div><div id="trMini"></div><div id="trForm"></div><div id="trLists"></div></div>';
   const aside = $("aside"), pine = $("pinePane");
   if (aside) aside.insertBefore(p, pine || aside.lastChild);
   ($("trSplit") as HTMLElement).addEventListener("pointerdown", (e: PointerEvent) => {
@@ -1123,48 +1123,52 @@ function trKeepScroll<T>(fn: () => T): T { const sc = document.querySelector("#t
   try { return fn(); } finally { if (sc && sc.scrollTop !== y) sc.scrollTop = y; } }
 function trRender(): void { trKeepScroll(trRender0); }
 function trRender0(): void {
-  const f = $("trForm"); if (!f) return; const acc = trAcc(), m = trData.mkt, fut = TR.kind === "swap", cs = trChartSym();
-  if (!trPlat()){ f.innerHTML = ui.empty("wallet", t("Negociar"), t("O trade só funciona no app instalado (Windows ou Android)."), ui.btn(t("Página de downloads"), { id: "trDl", kind: "main", icon: "download-simple" })); ($("trDl") as HTMLElement).onclick = () => window.open("https://tradingmiu.steify.com/downloads", "_blank", "noopener"); ($("trLists") as HTMLElement).innerHTML = ""; return; }
-  if (!acc){ f.innerHTML = ui.empty("wallet", t("Negociar"), t("Conecte a carteira de uma corretora de cripto para operar dentro do app."), ui.btn(t("Conectar carteira"), { id: "trConn", kind: "main", icon: "plugs-connected" }));
+  const f = $("trForm"), top = $("trTop"); if (!f || !top) return; const acc = trAcc(), m = trData.mkt, fut = TR.kind === "swap", cs = trChartSym();
+  if (!trPlat()){ top.innerHTML = ""; f.innerHTML = ui.empty("wallet", t("Negociar"), t("O trade só funciona no app instalado (Windows ou Android)."), ui.btn(t("Página de downloads"), { id: "trDl", kind: "main", icon: "download-simple" })); ($("trDl") as HTMLElement).onclick = () => window.open("https://tradingmiu.steify.com/downloads", "_blank", "noopener"); ($("trLists") as HTMLElement).innerHTML = ""; return; }
+  if (!acc){ top.innerHTML = ""; f.innerHTML = ui.empty("wallet", t("Negociar"), t("Conecte a carteira de uma corretora de cripto para operar dentro do app."), ui.btn(t("Conectar carteira"), { id: "trConn", kind: "main", icon: "plugs-connected" }));
     ($("trConn") as HTMLElement).onclick = trAccounts; ($("trLists") as HTMLElement).innerHTML = ""; return; }
   const keep: any = {}; ["trPrice", "trQty", "trTrig"].forEach((id) => { const el = $(id) as HTMLInputElement; if (el) keep[id] = el.value; });
   const ae = document.activeElement && (document.activeElement as HTMLElement).id;
   /* TP/SL digitado também sobrevive ao redesenho (a leitura periódica redesenha o formulário a cada 3 s) */
   const tSym = m ? m.symbol : "", tRows = f.dataset.sym !== tSym ? [] : Array.from(f.querySelectorAll("#trTpslRows .tgt")).map((r) => ({ k: (r as HTMLElement).dataset.k, v: Array.from(r.querySelectorAll("input")).map((i) => i.value), at: Array.from(r.querySelectorAll("input")).indexOf(document.activeElement as HTMLInputElement) })); f.dataset.sym = tSym;
-  const bal = trBal(), dec = m ? Math.max(0, -Math.floor(Math.log10(+(m.precision && m.precision.price) || 0.01))) : 2;
+  /* trocou de ativo: preço, gatilho e quantidade do anterior não servem para este */
+  if (tSym){ if (f.dataset.last && f.dataset.last !== tSym) Object.keys(keep).forEach((k) => delete keep[k]); f.dataset.last = tSym; }
+  const bal = trBal();
   const exNote = cs && m && cs.chartEx && cs.chartEx !== acc.ex.toUpperCase() ? '<span class="tr-warn">' + escH(t("gráfico da {0}", cs.chartEx)) + "</span>" : "";
+  /* validade da ordem e post-only: quase nunca mudam, então ficam num botão só, junto de margem e alavancagem */
+  const tifB = TR.type === "market" ? "" : ui.btn(TR.po ? "Post" : TR.tif, { id: "trTif", kind: "quiet", sm: true, title: t("Validade da ordem") });
   const seg = (id: string, cur: string, items: string[][]) => ui.seg(items as [string, string][], cur, { id });
-  f.innerHTML =
+  top.innerHTML =
     '<div class="tr-head">' + ui.btn(acc.label || trExName(acc), { id: "trAccB", cls: "tr-acc-b", kind: "quiet", tail: "caret-down" }) + (acc.demo ? ui.tag(t("teste"), "warn") : "") +
       seg("trKind", TR.kind, [["swap", t("Futuros")], ["spot", t("Spot")]]) + ui.icon("dots-three", t("Opções"), { id: "trMore" }) + "</div>" +
-    '<div class="tr-sym"><b>' + escH(m ? m.symbol.replace(":USDT", "").replace("/", "") : cs ? cs.id : "—") + "</b>" + (m ? '<span class="tr-tag">' + (fut ? "Perp" : "Spot") + "</span>" : "") + exNote +
-      '<span class="tr-px">' + (isFinite(trData.price) ? fmt(trData.price, dec) : "") + "</span>" +
-      (window.TM_MOBILE ? ui.icon("chart-line", t("Gráfico em miniatura"), { id: "trMiniB", on: !!TR.miniOn }) : "") + "</div>" +
+    /* o nome do ativo abre a busca, já filtrada pela corretora da conta */
+    '<div class="tr-sym">' + ui.btn((m ? m.symbol.replace(":USDT", "").replace("/", "") : cs ? cs.id : "—") + (m ? (fut ? " Perp" : " Spot") : ""), { id: "trSymB", kind: "quiet", tail: "caret-down", title: t("Buscar ativo") }) + exNote +
+      (window.TM_MOBILE ? ui.icon("chart-line", t("Gráfico em miniatura"), { id: "trMiniB", on: !!TR.miniOn }) : "") + "</div>";
+  f.innerHTML =
     (!m ? '<p class="note">' + escH(cs ? t("{0} não tem {1} na {2}. Troque o ativo do gráfico ou o tipo (Futuros/Spot).", cs.id, fut ? t("perpétuo") : t("spot"), trExName(acc)) : t("Selecione um gráfico.")) + "</p>" : "") +
-    (fut && m ? '<div class="tr-fund"><span>' + escH(t("Funding / Contagem")) + '</span><b id="trFund">' + trFundTxt() + "</b></div>" : "") +
     '<div class="tr-main"><div class="tr-fcol">' +
     /* 0.46.5: saldo disponível no topo do formulário, como na corretora */
     '<div class="tr-kv tr-avbl"><span>' + escH(t("Disponível")) + "</span><b>" + (isFinite(bal.free) ? fmt(bal.free, bal.ccy === "USDT" ? 2 : 6) + " " + escH(bal.ccy) : "—") + "</b></div>" +
     (fut ? seg("trSide", TR.side, [["open", t("Abrir")], ["close", t("Fechar")]]) +
-      '<div class="tr-row3">' + ui.btn(TR.margin === "cross" ? t("Cruzada") : t("Isolada"), { id: "trMargin", sm: true, title: t("Margem") }) + ui.btn(TR.lev + "x", { id: "trLev", sm: true, title: t("Alavancagem (1–125)") }) +
-        ui.btn(trData.hedge ? "Hedge" : "One-way", { id: "trPmode", sm: true, title: trData.hedge ? t("Modo de posição: Hedge (Long e Short ao mesmo tempo)") : t("Modo de posição: unidirecional (One-way)") }) + "</div>"
-      : seg("trSide", TR.side === "close" ? "sell" : TR.side === "open" ? "buy" : TR.side, [["buy", t("Comprar")], ["sell", t("Vender")]])) +
+      '<div class="tr-row3">' + ui.btn(TR.margin === "cross" ? t("Cruzada") : t("Isolada"), { id: "trMargin", kind: "quiet", sm: true, title: t("Margem") }) + ui.btn(TR.lev + "x", { id: "trLev", kind: "quiet", sm: true, title: t("Alavancagem (1–125)") }) +
+        ui.btn(trData.hedge ? "Hedge" : "One-way", { id: "trPmode", kind: "quiet", sm: true, title: trData.hedge ? t("Modo de posição: Hedge (Long e Short ao mesmo tempo)") : t("Modo de posição: unidirecional (One-way)") }) + tifB + "</div>"
+      : seg("trSide", TR.side === "close" ? "sell" : TR.side === "open" ? "buy" : TR.side, [["buy", t("Comprar")], ["sell", t("Vender")]]) + (tifB ? '<div class="tr-row3 one">' + tifB + "</div>" : "")) +
     seg("trType", TR.type, [["limit", t("Limite")], ["market", t("Mercado")], ["cond", t("Condicional")]]) +
     (TR.type === "cond" ? ui.input({ id: "trTrig", cls: "tr-form-in", lead: t("Gatilho"), unit: m ? m.quote : "", attrs: { inputmode: "decimal", autocomplete: "off" } }) : "") +
     (TR.type !== "market" ? ui.input({ id: "trPrice", cls: "tr-form-in", lead: t("Preço"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(t("Último"), { id: "trLast", kind: "quiet", sm: true }) }) : '<div class="u-in tr-form-in dis"><span>' + escH(t("Preço")) + "</span><span>" + escH(t("Melhor preço de mercado")) + "</span></div>") +
     ui.input({ id: "trQty", cls: "tr-form-in", lead: t("Quantidade"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(m ? (TR.unit === "quote" ? m.quote : m.base) : "", { id: "trUnit", kind: "quiet", sm: true, tail: "caret-down" }) }) +
     '<div id="trPct" class="tm-sl" tabindex="0"><i class="tr"></i><i class="fl"></i>' + [0, 25, 50, 75, 100].map((v) => '<i class="mk" data-v="' + v + '" style="left:' + v + '%"></i>').join("") + '<b class="kn"></b></div>' +
     '<div class="tm-sl-t">' + [0, 25, 50, 75, 100].map((v) => '<span style="left:' + v + '%">' + v + (v === 100 ? "%" : "") + "</span>").join("") + "</div>" +
-    (fut && TR.side === "open" || !fut ? ui.check("TP/SL", { id: "trTpsl", on: !!TR.tpsl }) : "") +
+    (fut && TR.side === "open" || !fut ? '<div class="tr-opts">' + ui.check("TP/SL", { id: "trTpsl", on: !!TR.tpsl }) + (fut ? ui.check(t("Somente reduzir"), { id: "trRo", on: !!TR.ro }) : "") + "</div>" : "") +
     (TR.tpsl && (TR.side === "open" || !fut) ? '<div class="tr-tpsl">' + seg("trTsMode", TR.tpslMode, [["full", t("Posição inteira")], ["part", t("Parcial")]]) + '<div id="trTpslRows"></div>' +
       (TR.tpslMode === "part" ? '<div class="u-row">' + ui.btn("TP", { id: "trAddTp", sm: true, icon: "plus" }) + ui.btn("SL", { id: "trAddSl", sm: true, icon: "plus" }) + "</div>" : "") + "</div>" : "") +
-    '<div class="tr-opts">' + (fut && TR.side === "open" ? ui.check(t("Somente reduzir"), { id: "trRo", on: !!TR.ro }) : "") +
-      (TR.type !== "market" ? ui.check("Post-only", { id: "trPo", on: !!TR.po }) + ui.select([["GTC", "GTC"], ["IOC", "IOC"], ["FOK", "FOK"]], { id: "trTif", value: TR.tif, off: !!TR.po, sm: true }) : "") + "</div>" +
-    (fut ? '<div class="tr-btns">' +
-      '<div class="tr-bcol"><div class="tr-kv sm"><span>' + escH(t("Custo")) + '</span><b id="trCostL">—</b></div>' + ui.btn(TR.side === "close" ? t("Fechar Short") : t("Abrir Long"), { id: "trBuy", kind: "buy", off: trSending }) + "</div>" +
-      '<div class="tr-bcol"><div class="tr-kv sm"><span>' + escH(t("Custo")) + '</span><b id="trCostS">—</b></div>' + ui.btn(TR.side === "close" ? t("Fechar Long") : t("Abrir Short"), { id: "trSell", kind: "sell", off: trSending }) + "</div></div>"
+    '<div class="tr-kv sm tr-cost"><span>' + escH(t("Custo")) + '</span><b id="trCostL">—</b></div>' +
+    /* Long sempre em cima e Short embaixo, ao abrir e ao fechar: fechar Long é venda (vermelho), fechar Short é compra (verde) */
+    (fut ? '<div class="tr-btns">' + (TR.side === "close"
+      ? ui.btn(t("Fechar Long"), { id: "trSell", kind: "sell", off: trSending }) + ui.btn(t("Fechar Short"), { id: "trBuy", kind: "buy", off: trSending })
+      : ui.btn(t("Abrir Long"), { id: "trBuy", kind: "buy", off: trSending }) + ui.btn(t("Abrir Short"), { id: "trSell", kind: "sell", off: trSending })) + "</div>"
       : '<div class="tr-btns one">' + ui.btn((TR.side === "sell" ? t("Vender") : t("Comprar")) + " " + (m ? m.base : ""), { id: "trGo", kind: TR.side === "sell" ? "sell" : "buy", off: trSending }) + "</div>") +
-    '</div><div class="tr-book" id="trBook"></div></div>' +
+    '</div><div class="tr-bcol">' + (fut && m ? '<div class="tr-fund"><span>' + escH(t("Funding / Contagem")) + '</span><b id="trFund">' + trFundTxt() + "</b></div>" : "") + '<div class="tr-book" id="trBook"></div></div></div>' +
     (trData.err ? '<p class="note" style="color:var(--down)">' + escH(trData.err) + "</p>" : "");
   trBookRender();
   Object.entries(keep).forEach(([id, v]) => { const el = $(id) as HTMLInputElement; if (el) el.value = String(v); });
@@ -1172,11 +1176,10 @@ function trRender0(): void {
      ficou focado depois do toque fazia o Android rolar até ele a cada atualização. Agora só campos de digitação recuperam
      o foco, e sem rolar a tela. */
   const fe = ae ? $(ae) as HTMLElement : null; if (fe && fe.tagName === "INPUT" && (fe as HTMLInputElement).type !== "checkbox") fe.focus({ preventScroll: true });
-  const tif = $("trTif") as HTMLSelectElement; if (tif) tif.value = TR.tif;
   const set = (k: string, v: any) => { TR[k] = v; trUiSave(); trRender(); };
-  f.querySelectorAll(".u-seg").forEach((sg) => sg.addEventListener("click", (e) => { const b = (e.target as Element).closest("button"); if (!b) return; const v = (b as HTMLElement).dataset.v;
+  [top, f].forEach((x) => x.querySelectorAll(".u-seg").forEach((sg) => sg.addEventListener("click", (e) => { const b = (e.target as Element).closest("button"); if (!b) return; const v = (b as HTMLElement).dataset.v;
     if (sg.id === "trKind"){ TR.kind = v; TR.side = v === "spot" ? "buy" : "open"; trUiSave(); trData.mkt = null; trSwitch(); }
-    else if (sg.id === "trSide") set("side", v); else if (sg.id === "trType") set("type", v); else if (sg.id === "trTsMode") set("tpslMode", v); }));
+    else if (sg.id === "trSide") set("side", v); else if (sg.id === "trType") set("type", v); else if (sg.id === "trTsMode") set("tpslMode", v); })));
   const on = (id: string, fn: (e?: any) => void, ev = "click") => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   on("trAccB", (e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); menu(r.left, r.bottom + 2, trAccs().map((a) => [(a.id === acc.id ? "✓ " : "") + (a.label || trExName(a)) + (a.demo ? " (" + t("teste") + ")" : ""), () => { if (TR.acc === a.id) return; TR.acc = a.id; trUiSave(); trSwitch(); }]).concat(["-", [t("Gerenciar contas…"), trAccounts]] as any)); });
   { const mb = $("trMiniB"); if (mb) mb.onclick = () => { TR.miniOn = !TR.miniOn; trUiSave(); mb.classList.toggle("on", !!TR.miniOn); trMini(); }; }
@@ -1198,8 +1201,9 @@ function trRender0(): void {
   on("trUnit", () => set("unit", TR.unit === "quote" ? "base" : "quote"));
   on("trTpsl", (e) => set("tpsl", (e.target as HTMLInputElement).checked), "change");
   on("trRo", (e) => set("ro", (e.target as HTMLInputElement).checked), "change");
-  on("trPo", (e) => set("po", (e.target as HTMLInputElement).checked), "change");
-  on("trTif", (e) => set("tif", (e.target as HTMLSelectElement).value), "change");
+  on("trSymB", () => trSymSearch(acc));
+  on("trTif", (e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), put = (po: boolean, tif: string) => { TR.po = po; TR.tif = tif; trUiSave(); trRender(); };
+    menu(r.left, r.bottom + 2, [{ h: t("Validade da ordem") }, ...["GTC", "IOC", "FOK"].map((x) => [x, () => put(false, x), { on: !TR.po && TR.tif === x }]), ["Post-only", () => put(true, TR.tif), { on: !!TR.po }]]); });
   on("trBuy", () => trSubmit("buy")); on("trSell", () => trSubmit("sell")); on("trGo", () => trSubmit(TR.side === "sell" ? "sell" : "buy"));
   const rows = $("trTpslRows"); if (rows){
     const add = (k: string) => { const r = document.createElement("div"); r.className = "tgt"; r.dataset.k = k;
@@ -1212,7 +1216,7 @@ function trRender0(): void {
   const pct = $("trPct") as HTMLElement, qty = $("trQty") as HTMLInputElement;
   const cost = () => { const q = +String(qty.value).replace(",", "."), px = TR.type === "market" ? trData.price : +String((($("trPrice") as HTMLInputElement) || { value: "" }).value).replace(",", ".") || trData.price;
     const base = TR.unit === "quote" ? q / (px || 1) : q, c = fut ? base * px / (TR.lev || 1) : base * px;
-    ["trCostL", "trCostS"].forEach((id) => { const el = $(id); if (el) el.textContent = isFinite(c) && c > 0 ? fmt(c, 2) + " USDT" : "—"; }); };
+    const el = $("trCostL"); if (el) el.textContent = isFinite(c) && c > 0 ? fmt(c, 2) + " USDT" : "—"; };
   if (pct) trSlider(pct, 0);
   if (pct) (pct as any).oninput = () => { const b = trBal(), px = TR.type === "market" ? trData.price : +String((($("trPrice") as HTMLInputElement) || { value: "" }).value).replace(",", ".") || trData.price;
     if (!isFinite(b.free) || !(px > 0) || !m) return; const p = +(pct as any).value / 100;
@@ -1220,6 +1224,15 @@ function trRender0(): void {
     qty.value = TR.unit === "quote" ? String(+(base * px).toFixed(2)) : String(+base.toFixed(8)); cost(); };
   if (qty) qty.oninput = cost; cost();
   trLists();
+}
+/* busca de ativo do painel: abre filtrada pela corretora da conta e pelo tipo (spot, ou perpétuo = ".P") */
+function trSymSearch(acc: TrAcc): void {
+  const id = acc.ex.replace(/^(my)?okx(us)?$/, "okx").replace(/(.)(futures|usdm|advanced|exchange|international)$/, "$1"), code = id.toUpperCase(), src = SRC_LBL[code] || code, spot = TR.kind === "spot";
+  const find = () => openSearch("", { src, only: (s: string) => srcOf(s) === src && /\.P$/i.test(s) !== spot, pick: (s: string) => setSymbol(P.selected, s) });
+  find();
+  /* corretora que a busca ainda não conhece: pede a lista de ativos dela */
+  loadUniverse().then(() => { if (!TM_EX.CX || !TM_EX.CX[id] || TM_EX.CX_SKIP.has(id) || cxLoaded.has(id) || (universe || []).some((s: string) => srcOf(s) === src)) return; cxLoaded.add(id);
+    TM_EX.cxList(id).then((l: string[]) => { if (!l.length){ cxLoaded.delete(id); return; } universe = [...new Set((universe || []).concat(l))]; if ($("srchModal").classList.contains("open")) runSearch(true); }, () => cxLoaded.delete(id)); });
 }
 /* ---------- livro de ofertas e funding ---------- */
 function trFundTxt(): string {
@@ -1298,7 +1311,7 @@ function trLists0(): void {
   if (L === "ord") html += '<div class="tr-chips">' + [["all", t("Todas"), ordAll.length], ["basic", t("Básicas"), ordAll.filter((o: any) => !isCond(o)).length], ["cond", t("Condicionais"), ordAll.filter(isCond).length]]
     .map(([k, l, n]) => ui.btn(l + " (" + n + ")", { sm: true, on: ordF === k, data: { of: k } })).join("") + "</div>";
   html += '<div class="tr-hide">' + ui.check(t("Ocultar outros ativos"), { id: "trHideOther", on: !!TR.hideOther }) +
-    (L === "pos" ? ui.select([["roi", t("Maior ROI")], ["roiAsc", t("Menor ROI")], ["pnl", t("Maior PNL")], ["size", t("Maior tamanho")], ["sym", t("Ativo (A–Z)")]], { id: "trPosSort", title: t("Ordenar"), value: PS, sm: true }) : "") + "</div>";
+    (L === "pos" ? ui.icon("sort-descending", t("Ordenar"), { id: "trPosSort", sm: true }) : "") + "</div>";
   const kv = (k: string, v: string, cls = "") => '<div class="kv"><span>' + escH(k) + '</span><b class="' + cls + '">' + v + "</b></div>";
   if (L === "pos") html += pos.length ? pos.map((p: any) => { const i = trData.pos.indexOf(p);
     const pnl = +p.unrealizedPnl || 0, d = decFor(+p.entryPrice || +p.markPrice || 1), mk = trData.mkt && trData.mkt.symbol === p.symbol ? trData.mkt : null;
@@ -1326,7 +1339,8 @@ function trLists0(): void {
   box.innerHTML = html;
   box.querySelectorAll(".tr-ltabs button").forEach((b) => ((b as HTMLElement).onclick = () => { TR.list = (b as HTMLElement).dataset.l; trUiSave(); trLists(); }));
   box.querySelectorAll("[data-of]").forEach((b) => ((b as HTMLElement).onclick = () => { TR.ordF = (b as HTMLElement).dataset.of; trUiSave(); trLists(); }));
-  const so = $("trPosSort") as HTMLSelectElement; if (so) so.onchange = () => { TR.posSort = so.value; trUiSave(); trLists(); };
+  const so = $("trPosSort"); if (so) so.onclick = (e: MouseEvent) => { const r = so.getBoundingClientRect(); e.stopPropagation();
+    menu(r.right - 200, r.bottom + 2, [{ h: t("Ordenar") }, ...[["roi", t("Maior ROI")], ["roiAsc", t("Menor ROI")], ["pnl", t("Maior PNL")], ["size", t("Maior tamanho")], ["sym", t("Ativo (A–Z)")]].map(([k, l]) => [l, () => { TR.posSort = k; trUiSave(); trLists(); }, { on: PS === k }])]); };
   const ho = $("trHideOther") as HTMLInputElement; if (ho) ho.onchange = () => { TR.hideOther = ho.checked; trUiSave(); trLists(); };
   box.querySelectorAll(".tr-symlink").forEach((b) => ((b as HTMLElement).onclick = () => trOpenSym((b as HTMLElement).dataset.sym)));
   box.querySelectorAll("[data-close]").forEach((b) => ((b as HTMLElement).onclick = () => trClosePos(trData.pos[+(b as HTMLElement).dataset.close])));
@@ -1388,8 +1402,8 @@ function trMini(): void {
   const box = $("trMini"), pane = $("tradePane"), sc = pane && pane.querySelector(".tr-scroll") as HTMLElement; if (!box || !pane || !sc) return;
   const show = !!TR.miniOn && !!window.TM_MOBILE && store.sideTab === "tradePane" && document.body.classList.contains("m-list");
   pane.classList.toggle("mini-bottom", TR.mini === "bottom");
-  /* 0.46.3: a miniatura rola junto com a tela (sai de vista ao rolar para baixo), no topo ou no fim da lista */
-  if (TR.mini === "bottom"){ if (sc.lastElementChild !== box) sc.appendChild(box); } else if (sc.firstElementChild !== box) sc.insertBefore(box, sc.firstElementChild);
+  /* 0.46.3: a miniatura rola junto com a tela (sai de vista ao rolar para baixo), logo abaixo do nome do ativo ou no fim da lista */
+  if (TR.mini === "bottom"){ if (sc.lastElementChild !== box) sc.appendChild(box); } else if (box.nextElementSibling !== $("trForm")) sc.insertBefore(box, $("trForm"));
   if (!show){ trMiniRestore(); box.style.display = "none"; return; }
   box.style.display = "block";
   const g = $("grid"), cell = g && g.querySelector('.cell[data-i="' + P.selected + '"]') as HTMLElement | null;

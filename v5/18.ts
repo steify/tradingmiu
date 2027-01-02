@@ -163,8 +163,12 @@ function drawFilters(){
 let srchPool = [];
 const modalOpen = () => ui.isOpen() || !!document.querySelector(".modal.open");
 let srchSel = 0, srchRes = [];
-let srchAdd = null;
+let srchAdd = null, srchKeep: [string, string] | null = null;
+/* addTo.src e addTo.only: a busca já abre filtrada por essa corretora e só mostra os ativos que passam em only (painel Negociar).
+   Os filtros que a pessoa usava voltam na próxima abertura normal */
 function openSearch(initial?, addTo?){
+  if (srchKeep){ [srchCat, srchSrc] = srchKeep; srchKeep = null; }
+  if (addTo && addTo.src){ srchKeep = [srchCat, srchSrc]; srchCat = "crypto"; srchSrc = addTo.src; }
   srchAdd = addTo || null; $("srchIn").placeholder = srchAdd && srchAdd.pick ? t("Escolha o ativo (ex.: BTC, BINANCE:ETHUSDT.P)") : srchAdd ? "Adicionar à lista: digite o ativo (ex.: SOL, OKX:BTCUSDT.P)" : "Buscar ativo (ex.: BTC, SOL, BINANCE:ETHUSDT.P)";
   closePops(); closeCtx();
   const m = $("srchModal"), inp = $("srchIn");
@@ -198,7 +202,7 @@ function symBest(raw: string, n: number): string[] {
 }
 function runSearch(fromYh?){
   const raw = $("srchIn").value.trim(), q = raw.toUpperCase().replace(/\s+/g, "");
-  if (fromYh !== true){ yahooSearch(raw); predSearch(raw); dexFind(raw); }
+  if (fromYh !== true && !(srchAdd && srchAdd.only)){ yahooSearch(raw); predSearch(raw); dexFind(raw); }
   /* 0.46.0: outras corretoras do CCXT — digitando "CORRETORA:" (ex.: PHEMEX:, BITMART:, WHITEBIT:) carrega os ativos dela */
   { const mm = /^([A-Z0-9]+):/.exec(q), id = mm && mm[1].toLowerCase();
     if (id && TM_EX.CX && TM_EX.CX[id] && !TM_EX.CX_SKIP.has(id) && !cxLoaded.has(id)){ cxLoaded.add(id);
@@ -207,6 +211,7 @@ function runSearch(fromYh?){
   const scored = [], pool = [];
   (universe || []).forEach((sym?) => {
     const sc = symScore(sym, q, raw, inList); if (sc === undefined) return;
+    if (srchAdd && srchAdd.only && !srchAdd.only(sym)) return;
     if (srchCat !== "all" && catOf(sym) !== srchCat) return;
     pool.push(sym);
     if (srchSrc && srcOf(sym) !== srchSrc) return;

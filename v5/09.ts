@@ -104,7 +104,8 @@ function endDrag(){
   document.querySelectorAll(".drop.over").forEach((d?) => d.classList.remove("over"));
   document.querySelectorAll(".cell.source").forEach((c?) => c.classList.remove("source"));
 }
-function cellAt(i?){ return grid.querySelector('.cell[data-i="' + i + '"]'); }
+/* no celular o gráfico selecionado pode estar na miniatura do Negociar, fora da grade (trMini, 29.ts) */
+function cellAt(i?){ return grid.querySelector('.cell[data-i="' + i + '"]') || document.querySelector('#trMini > .cell[data-i="' + i + '"]'); }
 function mount(i?){
   if (panes[i]) panes[i].destroy();
   const cell = cellAt(i); if (!cell) return;
