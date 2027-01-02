@@ -15,16 +15,8 @@ function symData(sym?, tf?){
     const f = chartSource(sym); if (!f) throw new Error(t("sem dados para {0}", sym));
     const plan = planIv(f.src, tf); if (!plan) throw new Error(t("{0} sem o tempo gráfico {1}", sym, ivLabel(tf)));
     d.base = await loadBars(f.src, f.s, plan.nat); d.bars = aggregate(d.base, plan); d.dec = decOfBars(d.base);
-    d.unsub = Hub.sub(f.src, f.s, plan.nat, (b?) => {
-      const B = d.base, last = B[B.length - 1];
-      if (last && b.t === last.t) B[B.length - 1] = {...b}; else if (!last || b.t > last.t) B.push({...b}); else return;
-      const bt = bucketOf(b.t, plan), A = d.bars, la = A[A.length - 1];
-      let agg = null; for (let i = B.length - 1; i >= 0 && bucketOf(B[i].t, plan) === bt; i--){ const x = B[i];
-        agg = agg ? {t:bt, o:x.o, h:Math.max(agg.h, x.h), l:Math.min(agg.l, x.l), c:agg.c, v:agg.v + x.v} : {t:bt, o:x.o, h:x.h, l:x.l, c:x.c, v:x.v}; }
-      if (!agg) return;
-      if (la && la.t === bt) A[A.length - 1] = agg; else A.push(agg);
-      d.cbs.forEach((cb?) => cb());
-    });
+    d.src = f; d.plan = plan; d.seen = Date.now();
+    d.unsub = Hub.sub(f.src, f.s, plan.nat, (b?) => feedNat(d, b, () => d.cbs.forEach((cb?) => cb())));   // com a busca das velas que faltam
   })().catch((e?) => { d.err = e; throw e; });
   return d;
 }
