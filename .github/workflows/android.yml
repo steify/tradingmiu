@@ -345,6 +345,8 @@ jobs:
           V=$(node -p "require('./package.json').version")
           [ "$PUBLICAR" = true ] || { echo "só teste: não anexei à release"; exit 0; }
           gh release upload "v$V" "TradingMiu-$V-ios.ipa" --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: TradingMiu-ios, path: "TradingMiu-*-ios.ipa", if-no-files-found: error }
   # a release fica em rascunho até todas as plataformas terminarem: ninguém baixa uma versão pela metade
   lancar:
     needs: [apk, win, mac, linux, ios]
