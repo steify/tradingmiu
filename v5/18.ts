@@ -13,7 +13,10 @@ function loadUniverse(){
     (IS_APP ? httpJSON("https://api.binance.com/api/v3/ticker/price") : WsApi.call("ticker.price", {})).then((l?) => l.forEach((x?) => { if (okQ(x.symbol)) set.add("BINANCE:" + x.symbol); }))
   ];
   if (IS_APP) jobs.push(httpJSON("https://fapi.binance.com/fapi/v1/ticker/price").then((l?) => l.forEach((x?) => { if (/(USDT|USDC)$/.test(x.symbol)) set.add("BINANCE:" + x.symbol + ".P"); })));
-  jobs.push(httpJSON("https://www.okx.com/api/v5/public/instruments?instType=SWAP").then((j?) => j.data.forEach((x?) => { const m = x.instId.match(/^(.+)-(USDT|USDC)-SWAP$/); if (m) set.add("OKX:" + m[1] + m[2] + ".P"); })));
+  /* COIN-M (contratos inversos): BTCUSD.P */
+  jobs.push(httpJSON("https://api.bybit.com/v5/market/tickers?category=inverse").then((j?) => j.result.list.forEach((x?) => { if (/USD$/.test(x.symbol)) set.add("BYBIT:" + x.symbol + ".P"); })));
+  if (IS_APP) jobs.push(httpJSON("https://dapi.binance.com/dapi/v1/ticker/price").then((l?) => l.forEach((x?) => { const m = String(x.symbol).match(/^(.+USD)_PERP$/); if (m) set.add("BINANCE:" + m[1] + ".P"); })));
+  jobs.push(httpJSON("https://www.okx.com/api/v5/public/instruments?instType=SWAP").then((j?) => j.data.forEach((x?) => { const m = x.instId.match(/^(.+)-(USDT|USDC|USD)-SWAP$/); if (m) set.add("OKX:" + m[1] + m[2] + ".P"); })));
   jobs.push(httpJSON("https://api.bitget.com/api/v2/mix/market/tickers?productType=usdt-futures").then((j?) => j.data.forEach((x?) => set.add("BITGET:" + x.symbol + ".P"))));
   if (IS_APP) jobs.push(httpJSON("https://open-api.bingx.com/openApi/swap/v2/quote/contracts").then((j?) => (j.data || []).forEach((x?) => { const m = String(x.symbol || "").match(/^(.+)-(USDT|USDC)$/); if (m) set.add("BINGX:" + m[1] + m[2] + ".P"); })));
   const cbOk = (x?) => !x.trading_disabled && !x.is_disabled && (!x.status || /online/i.test(x.status));
@@ -49,7 +52,7 @@ function fullName(sym?){
   if (sym === "TM:FEARGREED") return t("Índice de Medo e Ganância (cripto)");
   if (predMeta[sym]) return predMeta[sym].n;
   if (sym.startsWith("BCB:") && BCB_SERIES[sym.slice(4)]) return t(BCB_SERIES[sym.slice(4)].n);
-  if (CRYPTO_EX.has(exOf(sym))) return COIN_NAMES[symInfo(sym).name] || "";
+  if (CRYPTO_EX.has(exOf(sym))) { const n = symInfo(sym).name; return COIN_NAMES[n] || COIN_NAMES[n.replace(/USD$/, "")] || ""; }
   return "";
 }
 const CATS = [["all","Todos"],["crypto","Cripto"],["stock","Ações"],["index","Índices"],["forex","Forex"],["futures","Futuros"],["etf","Fundos/ETFs"],["pred","Previsões"],["macro","Indicadores econômicos"]];
