@@ -222,8 +222,8 @@ body.m-alerts .foot{display:none!important}
 /* 0.10: deslize acompanhando o dedo e animação do logo a cada volta */
 body.m-drag #center, body.m-drag #aside{display:flex!important;will-change:transform}
 #mEdge{position:fixed;top:0;bottom:0;width:64px;z-index:30;pointer-events:none;opacity:0;transform:scaleX(.4)}
-#mEdge.l{left:0;transform-origin:left center;background:radial-gradient(ellipse 100% 55% at 0 50%,rgba(91,97,234,.6),rgba(91,97,234,0) 100%)}
-#mEdge.r{right:0;transform-origin:right center;background:radial-gradient(ellipse 100% 55% at 100% 50%,rgba(91,97,234,.6),rgba(91,97,234,0) 100%)}
+#mEdge.l{left:0;transform-origin:left center;background:radial-gradient(ellipse 100% 55% at 0 50%,rgba(34,195,201,.6),rgba(34,195,201,0) 100%)}
+#mEdge.r{right:0;transform-origin:right center;background:radial-gradient(ellipse 100% 55% at 100% 50%,rgba(34,195,201,.6),rgba(34,195,201,0) 100%)}
 aside .side-body{position:relative}
 aside .tabpane.mdr{display:flex!important;flex-direction:column;position:absolute;inset:0;background:#000;z-index:2}
 /* aba Perfil */
