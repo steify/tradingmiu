@@ -554,6 +554,7 @@ async function trTrigOpen(ex: any, sym?: string): Promise<any[]> {
 const trTrigSum = (ex: any, L: any[], sym: string, side: string, price: number) => L.reduce((a, o) => a + (o.symbol === sym && o.side === side && trSamePx(ex, sym, trOrdTrig(o), price) ? +o.amount || 0 : 0), 0);
 /* p: {symbol, closeSide, size, targets:[{kind:"tp"|"sl", price, pct}]} — cada alvo vira uma ordem condicional "somente reduzir".
    Envia todos, o stop primeiro, e devolve os que falharam. g.base = quanto já havia naquele preço antes do envio. */
+const trOkx = (ex: any) => /okx/.test(ex.id);   /* na OKX cada ordem diz a margem (cruzada/isolada); a errada abriria outra posição em vez de agir na atual */
 async function trPlaceTpsl(ex: any, p: any): Promise<{ kind: string; price: number; pct: number; err: string; unsure: boolean; amb?: boolean }[]> {
   if (!TR_STOP[trKind(p.symbol, ex)].test(ex.id)) return p.targets.map((g: any) => Object.assign({}, g, { err: trNoStop(ex), unsure: false }));
   const bad: any[] = [], L = p.targets.slice().sort((a: any, b: any) => (a.kind === "sl" ? 0 : 1) - (b.kind === "sl" ? 0 : 1));
@@ -562,7 +563,7 @@ async function trPlaceTpsl(ex: any, p: any): Promise<{ kind: string; price: numb
       const amt = ex.amountToPrecision(p.symbol, g.q || p.size * (g.pct || 100) / 100); if (!(+amt > 0)) throw new Error(t("Quantidade abaixo do mínimo da corretora."));
       const prm: any = /:/.test(p.symbol) ? { reduceOnly: true } : {}; if (g.kind === "tp") prm.takeProfitPrice = +g.price; else prm.stopLossPrice = +g.price;
       if (p.hedged) prm.hedged = true;
-      if (p.margin && ex.id === "okx") prm.marginMode = p.margin;   /* na OKX cada ordem diz a margem; a errada abriria outra posição em vez de proteger esta */
+      if (p.margin && trOkx(ex)) prm.marginMode = p.margin;
       if (ex.id === "bybit") prm.tpslMode = p.partial ? "Partial" : "Full";
       if (ex.id === "bitget") prm.planType = g.kind === "tp" ? "profit_plan" : "loss_plan";   /* só a quantidade pedida; sem isto valeria para a posição inteira */
       if (p.trig){ if (/^binance/.test(ex.id)) prm.workingType = p.trig === "mark" ? "MARK_PRICE" : "CONTRACT_PRICE"; else if (ex.id === "bybit") prm.triggerBy = p.trig === "mark" ? "MarkPrice" : "LastPrice"; }
@@ -725,12 +726,12 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
     const prm: any = {};
     if (fut && (TR.ro || closing)) prm.reduceOnly = true;
     const hedged = !fut ? false : closing ? await trHedge(acc, ex, m.symbol).then((h) => (h == null ? !!trData.hedge : h), () => !!trData.hedge) : (trHedgeBad.delete(trHedgeKey(acc, m.symbol)), await trHedgeOpen(acc, ex, m.symbol));   /* envio manual: pergunta de novo mesmo logo após uma falha */
+    const held = fut && prm.reduceOnly ? trData.pos.find((p: any) => p.symbol === m.symbol && p.side === (dir === "buy" ? "short" : "long")) : null;
+    const margin = fut && trOkx(ex) ? (held && held.marginMode) || (TR.margin === "cross" ? "cross" : "isolated") : undefined; if (margin) prm.marginMode = margin;
     if (hedged) prm.hedged = true;   /* Hedge: o CCXT põe positionSide (Binance) / positionIdx (Bybit) */
     if (TR.type !== "market"){ if (TR.po) prm.postOnly = true; else if (!(TR.type === "cond" && /^(weex|revolutx)$/.test(ex.id))) prm.timeInForce = TR.tif; }   /* estas duas recusam validade em ordem com gatilho */
     if (TR.type === "cond") prm.triggerPrice = trig;
     /* na OKX a margem vai em cada ordem: ao fechar, vale a da posição */
-    const held = closing ? trData.pos.find((p: any) => p.symbol === m.symbol && p.side === (dir === "buy" ? "short" : "long")) : null;
-    const margin = inv && ex.id === "okx" ? (held && held.marginMode) || (TR.margin === "cross" ? "cross" : "isolated") : undefined; if (margin) prm.marginMode = margin;
     const targets = !closing && TR.tpsl ? trTargets() : [];
     if (targets.length && !TR_STOP[kind].test(ex.id)) throw new Error(trNoStop(ex));
     /* sem consultar a ordem o app não saberia quando ela executou, e o stop nunca sairia (BTSE) */
@@ -751,7 +752,7 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
       targets.length && TR.type !== "market" ? t("O TP/SL é enviado quando a ordem executar, com o app aberto.") : ""].filter(Boolean);
     if (TR.confirm && !(await trConfirm(sideTxt, lines))) return;
     if (fut && !closing){
-      /* na OKX alavancagem e margem vão no mesmo pedido; isolada em Hedge é por lado */
+      /* OKX: margem e alavancagem vão juntas num pedido só; o setMarginMode sozinho é recusado pelo CCXT */
       if (margin) await ex.setLeverage(+TR.lev, m.symbol, { marginMode: margin, ...(margin === "isolated" && hedged ? { posSide: dir === "buy" ? "long" : "short" } : {}) });
       if (!margin && ex.has.setMarginMode) try { await ex.setMarginMode(TR.margin === "cross" ? "cross" : "isolated", m.symbol); } catch (e) { if (!/No need|not modified|110026|-4046|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
       if (!margin && ex.has.setLeverage) try { await ex.setLeverage(+TR.lev, m.symbol); } catch (e) { if (!/not modified|110043|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
@@ -809,7 +810,7 @@ async function trClosePos(p: any): Promise<void> {
 async function trClosePos0(p: any): Promise<void> {
   const acc = trAcc(); if (!acc) return;
   if (TR.confirm && !(await trConfirm(t("Fechar posição"), [trSymLong(p.symbol) + " " + (p.side === "long" ? "Long" : "Short") + " " + p.contracts + (p.tmInv ? " USD" : ""), t("A mercado, somente reduzir.")]))) return;
-  try { const ex = await trEx(acc, p.tmInv ? "inv" : "swap"); await trSend(ex, p.symbol, "market", p.side === "long" ? "sell" : "buy", Math.abs(+p.contracts), undefined, { reduceOnly: true, ...(trPosHedged(p) ? { hedged: true } : {}), ...(p.tmInv && ex.id === "okx" && p.marginMode ? { marginMode: p.marginMode } : {}) }, trCid(ex)); (trData.ordForce = true, setTimeout)(trPoll, 600); }
+  try { const ex = await trEx(acc, p.tmInv ? "inv" : "swap"); await trSend(ex, p.symbol, "market", p.side === "long" ? "sell" : "buy", Math.abs(+p.contracts), undefined, { reduceOnly: true, ...(trPosHedged(p) ? { hedged: true } : {}), ...(p.marginMode && trOkx(ex) ? { marginMode: p.marginMode } : {}) }, trCid(ex)); (trData.ordForce = true, setTimeout)(trPoll, 600); }
   catch (e) { if ((e as any).tmUnsure) trWarn(t("Ordem sem confirmação"), [trErr(e), t("Ela pode ter sido executada. Confira em Ordens e Posições antes de enviar de novo.")]); else toast(t("Não foi possível fechar"), trErr(e)); }
 }
 async function trCancel(o: any): Promise<void> {
@@ -877,7 +878,7 @@ function trTpslDlg(p: any): void {
         const had = want.length ? await trTrigOpen(ex, p.symbol).catch(() => null) : null, cs = p.side === "long" ? "sell" : "buy";
         if (had) want.forEach((g) => { g.base = trTrigSum(ex, had, p.symbol, cs, g.price); });
         /* os novos entram antes de os antigos saírem: se a corretora recusar um novo, o antigo do mesmo tipo continua valendo */
-        const bad = !want.length ? [] : await trPlaceTpsl(ex, { symbol: p.symbol, closeSide: cs, size, targets: want, partial: mode === "part", hedged: trPosHedged(p), side: p.side, trig, margin: p.tmInv ? p.marginMode : undefined });
+        const bad = !want.length ? [] : await trPlaceTpsl(ex, { symbol: p.symbol, closeSide: cs, size, targets: want, partial: mode === "part", hedged: trPosHedged(p), side: p.side, trig, margin: p.marginMode });
         const now = ex.id === "bybit" && want.length ? await trTrigOpen(ex, p.symbol).catch(() => null) : null, left: string[] = [];   /* na Bybit o alvo novo pode ficar com o número do antigo */
         for (const x of drop){ if (bad.some((g) => g.kind === x.k)) continue;
           const re = now && now.find((o) => o.id === x.o.id); if (re && !trSamePx(ex, p.symbol, trOrdTrig(re), x.price)) continue;
