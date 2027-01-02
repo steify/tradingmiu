@@ -75,7 +75,7 @@ $("fxBtn").addEventListener("click", () => togglePop("fxPop"));
 $("layBtn").addEventListener("click", () => togglePop("layPop"));
 $("profBtn").addEventListener("click", () => togglePop("profPop"));
 $("colBtn").addEventListener("click", () => togglePop("colPop"));
-$("alertBtn").addEventListener("click", () => { const pn = panes[P.selected]; const last = pn && pn.bars.length ? pn.bars[pn.bars.length - 1].close : ""; openAlertDlg({symbol:cur().symbol, price:last ? +last.toFixed(pn.dec) : ""}); });
+$("alertBtn").addEventListener("click", () => { const pn = panes[P.selected]; const last = pn && pn.bars.length ? rpLivePx(pn) : ""; openAlertDlg({symbol:cur().symbol, price:last ? +last.toFixed(pn.dec) : ""}); });
 function syncTop(){
   const s = cur();
   $("curSym").innerHTML = ""; $("curSym").appendChild(symLabel(s.symbol, {size:18})); paintAltSrc(P.selected);

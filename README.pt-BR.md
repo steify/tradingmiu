@@ -82,7 +82,7 @@ Na categoria **Padrões** estão cunhas, bandeiras, flâmulas, OCO/OCOI, triâng
 ![Configurações de agentes de IA com o token do MCP na nuvem](docs/img/pt/mcp.png)
 
 - Conecte o Claude (Desktop ou Code) e outros clientes MCP em **Configurações › Geral › Agentes de IA (MCP)**.
-- **No computador** (Windows, macOS e Linux): um servidor MCP local em 127.0.0.1 dá acesso a cotações, velas, gráficos abertos, indicadores, desenhos, scripts Pine e alertas. Os agentes também podem desenhar no gráfico, organizar listas e receber a imagem do gráfico, sem posições nem ordens da corretora.
+- **No computador** (Windows, macOS e Linux): um servidor MCP local em 127.0.0.1 dá acesso a cotações, velas, gráficos abertos, indicadores, desenhos, scripts Pine e alertas. Os agentes também podem desenhar no gráfico, organizar listas e receber a imagem do gráfico, sem posições nem ordens da corretora. Com o catálogo de comandos, eles também controlam o app: layouts e grade, tipo e período do gráfico, entradas dos indicadores, scripts Pine, testador de estratégia e painéis. O que apaga algo fica numa ferramenta à parte, para o seu agente poder pedir confirmação.
 - **Na nuvem**: um token pessoal dá acesso às listas, ao plano e aos alertas na nuvem da conta, além de cotações, velas, indicadores com nota técnica e a varredura técnica de uma lista inteira — mesmo com o app fechado. Dá para revogar a qualquer momento.
 - Nenhuma ferramenta envia ordens nem lê chaves de corretora.
 

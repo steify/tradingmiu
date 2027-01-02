@@ -80,6 +80,17 @@
     try { var a = JSON.parse(chosen), j = joinPine(a, JSON.parse(raw)); if (!j.changed) return chosen;
       a.pineLate = Object.assign({}, a.pineLate, j.was); return JSON.stringify(a); } catch(e) { return chosen; }
   }
+  /* o mesmo para alertas, desenhos e listas: o que mudou aqui desde a última vez em que este aparelho e a conta ficaram iguais é refeito sobre a cópia dela */
+  function withLocal(store, uid, chosen, raw, ver){
+    var out = withPine(chosen, raw), M = typeof tmMerge !== "undefined" ? tmMerge : null; if (!M) return out;
+    try { var a = JSON.parse(out), b = JSON.parse(raw); if (b.drawTz != null && a.drawTz != null && a.drawTz !== b.drawTz){ M.shift(b.drawings, a.drawTz - b.drawTz); b.drawTz = a.drawTz; }
+      if (!M.getBase(store, uid)) return out;
+      var ops = ver == null ? M.since(store, uid, b) : M.ownOps(store, uid, b, a, ver);
+      var w = M.snap(a); M.apply(a, ops); if (!M.diff(w, a, M.snap(a), 0).length) return out;
+      if (ops.some(function(o){ return o.c === "lists" || o.c === "flags"; }) && b.syncAt && b.syncAt.lists) a.syncAt = Object.assign({}, a.syncAt, {lists:Math.max(b.syncAt.lists, ((a.syncAt || {}).lists || 0) + 1)});
+      return JSON.stringify(a); } catch(e) { return out; }
+  }
+  function forget(store){ if (typeof tmMerge !== "undefined") tmMerge.dropBase(store); }
   /* Não envia. Não copia anônimo, legado, semente nem outra pessoa para a conta. */
   function commitSession(store, q){
     q = q || {};
@@ -99,14 +110,14 @@
     if (q.action === "logout" || !uid){
       store.del("tm-relogin");
       if (raw) park(store, raw, owner);
-      store.del(APP); store.set("tm-owner", "anon"); store.set("tm-nopush", "1"); epoch();
+      store.del(APP); forget(store); store.set("tm-owner", "anon"); store.set("tm-nopush", "1"); epoch();
       res.reload = true; return res;
     }
     if (q.action === "startup" && q.remoteOk && owner === uid && raw){
       var held = Number(store.get("tm-sync-ver") || 0);
       var same = readDraft(store, uid, ver);
       if (same){
-        var draftRaw = withPine(JSON.stringify(same), raw);
+        var draftRaw = withLocal(store, uid, JSON.stringify(same), raw);
         if (raw !== draftRaw){ park(store, raw, owner); store.set(APP, draftRaw); epoch(); res.reload = true; }
         /* o rascunho vira o app local e sai da fila (fica marcado como pendente de envio): sem isso, cada abertura
            que ajustasse o app (migração, fuso dos desenhos) o trocava de novo pelo rascunho e recarregava em loop */
@@ -138,6 +149,7 @@
       res.bind = true; res.pushLocal = true; return res;
     }
     if (!q.remoteOk || ver <= 0 || !q.remoteApp){
+      forget(store);
       baseRaw = JSON.stringify(blankApp());
       bind = !!q.remoteOk;
     } else {
@@ -155,7 +167,7 @@
       var draft = readDraft(store, uid, ver);
       if (draft){ chosen = JSON.stringify(draft); restored = chosen !== baseRaw; }
     }
-    if (owner === uid && raw){ var own = withPine(chosen, raw); if (own !== chosen){ chosen = own; store.set("tm-sync-dirty", "1"); } }
+    if (owner === uid && raw){ var own = withLocal(store, uid, chosen, raw, restored ? null : ver); if (own !== chosen){ chosen = own; store.set("tm-sync-dirty", "1"); } }
     store.del("tm-relogin");
     if (raw && raw !== chosen) park(store, raw, owner);
     if (raw !== chosen){ store.set(APP, chosen); epoch(); res.reload = true; }

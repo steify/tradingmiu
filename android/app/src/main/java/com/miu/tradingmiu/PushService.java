@@ -62,12 +62,16 @@ public class PushService extends FirebaseMessagingService {
 
     static final String CH_UPD = "updates", OPEN_ME = "tm_open_me";
     static final int NID_UPD = 0x7A11;
+    /** a versão do servidor é mais nova? Quem está numa versão de teste (1.0.5a) também recebe a final de mesmo número (1.0.5) */
+    static boolean newer(long remote, long local, String localName) {
+        return remote > local || (remote == local && localName != null && localName.matches(".*[a-z]"));
+    }
     static void onUpdate(Context c, String ver, String vcs) {
         try {
             long vc = 0; try { vc = Long.parseLong(vcs); } catch (Exception ignored) {}
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             long mine = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
-            if (vc > 0 && vc <= mine) return;   // já está nesta versão (ou mais nova)
+            if (vc > 0 && !newer(vc, mine, pi.versionName)) return;   // já está nesta versão (ou mais nova)
             NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
             NotificationChannel ch = new NotificationChannel(CH_UPD, Tx.s(c, "chUpd"), NotificationManager.IMPORTANCE_DEFAULT);
             ch.setDescription(Tx.s(c, "chUpdDesc"));

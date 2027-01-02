@@ -36,7 +36,9 @@ async function pmcJob(PMC?, o?, prov?, libs?){
     pend = []; feeds(o.sym, o.tf); await Promise.all(pend); pend = [];
     run = new PMC.Run(prog, {feeds, symInfo, sym:o.sym, tf:o.tf, inputs:o.inputs || {}, chart:true, bg:o.bg, fg:o.fg, visL:o.visL, visR:o.visR, maxSecs:64});   /* até 64 request.*() únicos, como no TradingView profissional */
     let err = null;
-    try { run.runHistory(); } catch(e){ if (e && e.name === "Unsupported") return {fallback:e.message}; err = e; }
+    /* replay: timenow é a hora da vela atual (o relógio continua andando por causa do limite de tempo dos laços) */
+    const real = Date.now, t0 = real(); if (o.now) Date.now = () => o.now + real() - t0;
+    try { run.runHistory(); } catch(e){ if (e && e.name === "Unsupported") return {fallback:e.message}; err = e; } finally { Date.now = real; }
     if (!pend.length){ if (err) throw err; break; }
     await Promise.all(pend);
   }
@@ -95,7 +97,7 @@ function pmcMissing(why?){ return t("O Pineapple Compiler ainda não cobre: {0}"
 /* roda um script: {src, inputs, sym, tf, n, prov} → {r (resultado enxuto), logs} */
 async function pineExec(o?){
   const w = await pineWorker(), libs = pmcLibs(o.src);
-  if (w){ const job = ++pineJob; try { return await new Promise((ok?, ko?) => { pineJobs.set(job, {ok, ko, prov:o.prov}); w.postMessage({t:"run", job, sym:o.sym, tf:o.tf, n:o.n, src:o.src, inputs:o.inputs || {}, bg:o.bg, fg:o.fg, visL:o.visL, visR:o.visR, libs}); }); }
+  if (w){ const job = ++pineJob; try { return await new Promise((ok?, ko?) => { pineJobs.set(job, {ok, ko, prov:o.prov}); w.postMessage({t:"run", job, sym:o.sym, tf:o.tf, n:o.n, src:o.src, inputs:o.inputs || {}, bg:o.bg, fg:o.fg, visL:o.visL, visR:o.visR, now:o.now, libs}); }); }
     catch(e){ if (!e.workerFail) throw e; } }
   /* sem Worker: roda na tela principal */
   const x = await pmcJob(Pineapple, o, o.prov, libs);
@@ -438,7 +440,7 @@ CUSTOM.pine = {
     const run = async () => { const t0 = performance.now(), prov = pineProvider(pane, used);
       let bg = "#131722", fg = "#d1d4dc"; try { const lo = pane.chart.options().layout; bg = (lo.background && (lo.background.color || lo.background.topColor)) || bg; fg = lo.textColor || fg; } catch(e) {}
       const pp = (ctx.ind || ind).params || p, vis = pineVis(pane); ctx.runKey = pineRunKey(pane, pp);   /* lê na hora: as entradas podem ter mudado (o objeto de parâmetros pode ser trocado) */
-      const o: any = await pineExec({src:pineApplyProps(pp.src, pp.props || (store.pineDefP && store.pineDefP[pineDefKey(pp)])), inputs:Object.assign({}, pp.inputs || {}), sym:pane.slot.symbol, tf:appToPine(pane.slot.interval), n:pane.raw.length, prov, bg:pineHex(bg), fg:pineHex(fg), ...vis});
+      const o: any = await pineExec({src:pineApplyProps(pp.src, pp.props || (store.pineDefP && store.pineDefP[pineDefKey(pp)])), inputs:Object.assign({}, pp.inputs || {}), sym:pane.slot.symbol, tf:appToPine(pane.slot.interval), n:pane.raw.length, prov, bg:pineHex(bg), fg:pineHex(fg), now:pane.rp ? pane.rp.clock : 0, ...vis});
       ctx.ms = Math.round(performance.now() - t0); ctx.logs = o.logs || []; ctx.err = null; ctx.engine = "pineapple"; if (o.r && vis.visR != null && /chart\.right_visible_bar_time/.test(pp.src || "")) { o.r._pinT = vis.visR; o.r._pinT0 = vis.visL; } return o.r; };
     const fail = (e?) => { let msg = String(e && e.message || e || t("sem resultado"));
       const lm = /Import "([^"]+)" could not be resolved|Unresolved Pine Script imports?: "([^"]+)"/.exec(msg);

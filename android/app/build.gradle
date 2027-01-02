@@ -12,7 +12,7 @@ android {
         applicationId 'com.miu.tradingmiu'
         minSdk 26
         targetSdk 36
-        versionName ver
+        versionName ver + (System.getenv('TM_TESTE') ?: '')   // versão de teste: 1.0.5a, com o mesmo versionCode da final
         versionCode ver.tokenize('.').inject(0) { a, b -> a * 100 + (b as int) }
     }
     signingConfigs {

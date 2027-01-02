@@ -20,6 +20,9 @@ Este guia mostra como o código está organizado e como montar e publicar o app.
 - `npx tsc -p tsconfig.app.json`: confere os tipos.
 - `npm i -g @tauri-apps/cli@^2` e `npm run desktop`: monta o app de computador (precisa do Rust estável; no Linux, também de `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libdbus-1-dev`, `libxdo-dev` e `patchelf`).
 
+## Versão de teste
+Rode a Action **android.yml** no ramo da versão com `teste` = `a` (depois `b`, `c`...) e `publicar` desmarcado. O app mostra `1.0.5a`, e quem está com ela recebe o aviso de atualização quando a `1.0.5` final sair. A letra não fica no repositório e não muda o `package.json`.
+
 ## Publicar uma versão
 1. Mude `"version"` no `package.json` e registre a versão no `CHANGELOG.md`.
 2. Monte com `node tools/build.js && node tools/build-mobile.js`, faça o commit e envie para `main`.

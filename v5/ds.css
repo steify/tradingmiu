@@ -3,7 +3,7 @@
    O HTML sai sempre das funções de v5/ds.ts (ui.btn, ui.input…). Tela nova não cria botão nem campo à mão: npm run ds:check acusa.
    Exemplos de tudo, em todos os estados: npm run ds:page → docs/design-system.html */
 :root{
-  --u-accent:#5b61ea;--u-accent-h:#6d73f5;--u-soft:rgba(91,97,234,.18);--u-link:#a5a9ff;
+  --u-accent:#0e7c80;--u-accent-h:#12959a;--u-soft:rgba(34,195,201,.16);--u-link:#22c3c9;
   --u-surface:#14161c;--u-raise:#1d2028;--u-line:#2a2e39;--u-line-h:#434959;--u-field:#0c0d11;
   --u-ink:#e3e5ea;--u-mute:#9aa0ad;--u-ok:#2fb5a4;--u-bad:#f4606c;--u-warn:#f5a524;
   --u-t1:12px;--u-t2:14px;--u-t3:17px;--u-t4:22px;       /* letras: apoio, texto, título, destaque */
