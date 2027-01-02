@@ -12,7 +12,7 @@ import java.util.Set;
 final class Http {
     static final class Res { int status; String body = ""; int retryAfter; }
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-        "fapi.binance.com", "api.binance.com", "api.bybit.com", "www.okx.com", "api.bitget.com", "open-api.bingx.com", "api.coingecko.com",
+        "fapi.binance.com", "dapi.binance.com", "api.binance.com", "api.bybit.com", "www.okx.com", "api.bitget.com", "open-api.bingx.com", "api.coingecko.com",
         "query1.finance.yahoo.com", "economic-calendar.tradingview.com",
         "api.coinbase.com", "api.binance.us", "api.alternative.me", "gamma-api.polymarket.com", "clob.polymarket.com", "api.elections.kalshi.com", "api.bcb.gov.br",
         "api.upbit.com", "api.gateio.ws", "api.kucoin.com", "api.mexc.com", "contract.mexc.com", "api.huobi.pro", "api.crypto.com", "api-pub.bitfinex.com", "api.kraken.com", "api.gemini.com", "api.deepcoin.com", "api.poloniex.com", "api.foxbit.com.br", "api.mercadobitcoin.net", "sapi.xt.com", "www.deribit.com", "api.geckoterminal.com", "fapi.asterdex.com", "api.primexbt.com",

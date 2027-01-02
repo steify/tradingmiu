@@ -21,8 +21,10 @@ function symInfo(sym?){
     const perp = /\.P$|PERP$/.test(t), core = t.replace(/\.P$/, "").replace(/PERP$/, "");
     let name = core, base = null, kind = "";
     if (CRYPTO_EX.has(ex)){
-      const q = QUOTES_HIDE.find((q?) => core.endsWith(q) && core.length > q.length);
-      if (q){ base = core.slice(0, -q.length); name = base; }
+      /* COIN-M: o nome leva o USD, para não se confundir com o USDT-M da mesma moeda (e BNBUSD não é "BN" + "BUSD") */
+      const inv = perp && /^(BINANCE|BYBIT|OKX)$/.test(ex) && /.USD$/.test(core);
+      const q = inv ? "USD" : QUOTES_HIDE.find((q?) => core.endsWith(q) && core.length > q.length);
+      if (q){ base = core.slice(0, -q.length); name = inv ? core : base; }
       else { const q2 = QUOTES_OTHER.find((q?) => core.endsWith(q) && core.length > q.length); base = q2 ? core.slice(0, -q2.length) : core; }
       kind = perp ? "P" : SPOT_EX.has(ex) ? "S" : "";
     }

@@ -108,6 +108,7 @@ public class QuotesScreen extends Screen implements DefaultLifecycleObserver {
             String url; boolean bybit = false;
             switch (q.src) {
                 case "bf": url = "https://fapi.binance.com/fapi/v1/klines?interval=1d&limit=1&symbol=" + q.s; break;
+                case "bd": url = "https://dapi.binance.com/dapi/v1/klines?interval=1d&limit=1&symbol=" + q.s; break;   // COIN-M
                 case "bs": url = "https://api.binance.com/api/v3/klines?interval=1d&limit=1&symbol=" + q.s; break;
                 case "bu": url = "https://api.binance.us/api/v3/klines?interval=1d&limit=1&symbol=" + q.s; break;
                 case "cb": {   // Coinbase Advanced: vela diária mais recente (a primeira da lista)
@@ -148,6 +149,7 @@ public class QuotesScreen extends Screen implements DefaultLifecycleObserver {
                     q.price = fmt(c, 0); q.pct = o != 0 ? (c - o) / o * 100 : Double.NaN;
                     return;
                 }
+                case "yi": url = "https://api.bybit.com/v5/market/kline?category=inverse&interval=D&limit=1&symbol=" + q.s; bybit = true; break;   // COIN-M
                 case "yl": url = "https://api.bybit.com/v5/market/kline?category=linear&interval=D&limit=1&symbol=" + q.s; bybit = true; break;
                 case "ys": url = "https://api.bybit.com/v5/market/kline?category=spot&interval=D&limit=1&symbol=" + q.s; bybit = true; break;
                 case "yh": {   // Yahoo: último preço e variação sobre o fechamento anterior

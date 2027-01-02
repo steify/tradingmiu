@@ -2,7 +2,7 @@
    Regras combinadas com o Miu:
    - as chaves de API ficam SÓ no aparelho, criptografadas (Windows: cofre do sistema; Android: Keystore). Nada de chave na
      nuvem; o servidor só recebe os AVISOS das operações (para Telegram, push e o registro de alertas);
-   - Binance (spot e Futuros USDT-M) e Bybit (spot e perpétuos USDT); conta de teste (demo/testnet) opcional;
+   - Binance (spot e Futuros USDT-M) e Bybit (spot e perpétuos USDT); COIN-M na Binance, Bybit e OKX; conta de teste (demo/testnet) opcional;
    - Windows: botão abaixo do Pineapple, painel à parte que empurra a lista; Android: aba ao lado de Alertas;
    - futuros: margem cruzada/isolada, alavancagem, Limite/Mercado/Condicional, TP/SL (inteira ou parciais, como na Bybit),
      somente reduzir, post-only, validade; spot: Comprar/Vender, sem margem e sem alavancagem;
@@ -154,13 +154,38 @@ const trMktCache = new Map<string, any>();
 /* ---------- moeda × contratos ----------
    Nos futuros o CCXT fala em CONTRATOS, e em várias corretoras 1 contrato não é 1 moeda (OKX: 0,01 BTC; DOGE: 1000). O app fala
    sempre em moeda: a troca acontece só aqui, na ida (ordens) e na volta (ordens, posições, execuções e livro). */
-function trCs(ex: any, sym: string): number { const m = ex.markets && ex.markets[sym]; return m && !m.spot && +m.contractSize > 0 ? +m.contractSize : 1; }
+function trCs(ex: any, sym: string): number { const m = ex.markets && ex.markets[sym]; if (m && m.inverse && trInvEx(ex)) return trInvCs(ex, m); return m && !m.spot && +m.contractSize > 0 ? +m.contractSize : 1; }
+/* ---------- COIN-M (contratos inversos) ----------
+   O contrato vale um tanto fixo de DÓLARES (Binance: US$ 100 no BTC e US$ 10 nos outros; OKX: ctVal; Bybit: US$ 1), e a margem e o
+   resultado são na própria moeda. Aqui o "tamanho" que o app usa por dentro é sempre o valor em USD (contratos × valor do contrato):
+   a mesma troca de trCoin, só que o resultado é USD em vez de moeda. Resultado na moeda = USD × (1/entrada − 1/saída).
+   Só entram corretoras em que a unidade e os pedidos foram conferidos na documentação. A Bitget, por exemplo, pede a quantidade na moeda. */
+type TrMk = "swap" | "inv" | "spot";
+const TR_INV = /^(binance|bybit|okx)$/;
+const trInvEx = (ex: any) => /^(binancecoinm|bybit|okx)$/.test(ex.id);   /* nas outras, tudo segue como era */
+const trInvOk = (a: TrAcc | null) => !!a && TR_INV.test(a.ex);
+/* "BTC/USD:BTC" e "BTC/USD:BTC-270326": liquida na própria moeda */
+const trInvSym = (sym: string) => { const m = /^([^/]+)\/[^:]+:([^-]+)/.exec(String(sym || "")); return !!m && m[1] === m[2]; };
+function trInvCs(ex: any, m: any): number {
+  if (ex.id === "bybit") return 1;   /* quantidade e posição já são em USD; no CCXT o contractSize dela é o pedido mínimo, não o valor do contrato */
+  const c = +m.contractSize; if (!(c > 0)) throw new Error(t("A corretora não informou o valor do contrato de {0}. Nada foi enviado.", m.id || m.symbol)); return c; }
+const trInvPnl = (usd: number, entry: number, exit: number, dir: number) => (entry > 0 && exit > 0 ? usd * (1 / entry - 1 / exit) * dir : NaN);
+/* número na moeda (BTC pede mais casas que DOGE) ou em dólar */
+const trNum = (v: number, ccy: string) => fmt(v, /^(USDT|USDC|USD)$/.test(ccy) ? 2 : Math.abs(v) >= 1000 ? 2 : Math.abs(v) >= 1 ? 4 : 6);
+/* posição de COIN-M: a Binance não manda o valor da posição, e sem ele o CCXT não diz o lado nem a margem */
+function trInvPos(ex: any, p: any): any {
+  const i = p.info || {}, m = ex.markets[p.symbol] || {}, raw = Math.abs(+p.contracts || 0), usd = trTidy(raw * trCs(ex, p.symbol)), ps = String(i.positionSide || "").toUpperCase(), amt = +i.positionAmt;
+  const side = ps === "LONG" ? "long" : ps === "SHORT" ? "short" : i.positionAmt != null && amt ? (amt > 0 ? "long" : "short") : p.side;
+  const px = +p.markPrice || +p.entryPrice || 0, val = px ? usd / px : 0, im0 = +p.initialMargin || 0, lev = +p.leverage || (im0 ? Math.round(val / im0) : 0), im = im0 || (lev ? val / lev : 0) || +p.collateral || 0;
+  const pnl = p.unrealizedPnl != null && isFinite(+p.unrealizedPnl) ? +p.unrealizedPnl : trInvPnl(usd, +p.entryPrice, +p.markPrice, side === "long" ? 1 : -1) || 0;
+  return Object.assign({}, p, { contracts: usd, contractSize: 1, nCont: raw, side, notional: usd, leverage: lev || undefined, initialMargin: im || undefined, unrealizedPnl: pnl, percentage: im ? pnl / im * 100 : undefined, settle: m.settle || m.base, tmInv: true });
+}
 const trTidy = (x: number) => +x.toPrecision(12);   /* 0,07 / 0,01 = 7, e não 7,000000000000001 */
 const trMul = (o: any, c: number, keys: string[]) => { const r = Object.assign({}, o); keys.forEach((k) => { if (r[k] != null && isFinite(+r[k])) r[k] = trTidy(+r[k] * c); }); return r; };
 function trBookCoin(ex: any, sym: string, b: any): any { const c = trCs(ex, sym); if (!b || c === 1) return b;
   const f = (L: any[]) => (L || []).map((x) => [x[0], trTidy(+x[1] * c)]); return Object.assign({}, b, { asks: f(b.asks), bids: f(b.bids) }); }
 function trCoin(ex: any): any {
-  if (!Object.keys(ex.markets || {}).some((s) => trCs(ex, s) !== 1)) return ex;
+  if (!Object.values(ex.markets || {}).some((m: any) => (m.inverse && trInvEx(ex)) || (!m.spot && +m.contractSize > 0 && +m.contractSize !== 1))) return ex;
   /* na XT o CCXT já devolve ordens e execuções em moeda (só o envio é em contratos) */
   const back = (s: string) => (ex.id === "xt" ? 1 : trCs(ex, s));
   const ord = (o: any, sym?: string) => { if (!o) return o; const s = o.symbol || sym, r = trMul(o, back(s), ["amount", "filled", "remaining"]); if (ex.id === "xt" && trCs(ex, s) !== 1 && r.amount != null && r.filled != null) r.remaining = trTidy(r.amount - r.filled); return r; };
@@ -171,28 +196,29 @@ function trCoin(ex: any): any {
       try { return String(trTidy(+ex.amountToPrecision(sym, trTidy(+amt / c)) * c)); } catch (e) { if ((e as any).name === "InvalidOrder") return "0"; throw e; } },   /* menos de um contrato */
     fetchOrder: async (id: any, sym: string, ...r: any[]) => ord(await ex.fetchOrder(id, sym, ...r), sym),
     fetchOrderBook: async (sym: string, ...r: any[]) => trBookCoin(ex, sym, await ex.fetchOrderBook(sym, ...r)),
-    fetchPositions: list("fetchPositions", (p) => (trCs(ex, p.symbol) === 1 ? p : Object.assign(trMul(p, trCs(ex, p.symbol), ["contracts"]), { contractSize: 1 }))),
+    fetchPositions: list("fetchPositions", (p) => (trInvEx(ex) && trInvSym(p.symbol) && (ex.markets || {})[p.symbol] ? trInvPos(ex, p) : trCs(ex, p.symbol) === 1 ? p : Object.assign(trMul(p, trCs(ex, p.symbol), ["contracts"]), { contractSize: 1 }))),
     fetchMyTrades: list("fetchMyTrades", (f, sym) => trMul(f, back(f.symbol || sym), ["amount"])) };
   ["fetchOpenOrders", "fetchClosedOrders", "fetchCanceledAndClosedOrders"].forEach((k) => { over[k] = list(k, ord); });
   /* por fora do CCXT, e não dentro dele: as contas internas dele continuam em contratos */
   return new Proxy(ex, { get: (o, k: any) => { const v = o[k]; return typeof v !== "function" ? v : over[k] || v.bind(o); } });
 }
-async function trEx(acc: TrAcc, kind: "swap" | "spot", creds?: { apiKey: string; secret: string }): Promise<any> {
+async function trEx(acc: TrAcc, kind: TrMk, creds?: { apiKey: string; secret: string }): Promise<any> {
+  if (kind === "inv" && !trInvOk(acc)) throw new Error(t("O app ainda não opera COIN-M na {0}.", trExName(acc)));
   const k = acc.id + ":" + kind; if (!creds && trInst.has(k)) return trInst.get(k);
   const L = await trLoadLib();
   const c = creds || JSON.parse((await trVaultGet("ex:" + acc.id)) || "null");
   if (!c || !(c.apiKey || c.privateKey || c.walletAddress)) throw new Error(t("Chave da corretora não encontrada neste aparelho. Conecte a conta de novo."));
-  const types = kind === "spot" ? ["spot"] : ["linear"];
-  const C = acc.ex === "binance" ? (kind === "spot" ? L.binance : L.binanceusdm) : L[acc.ex];
+  const types = kind === "spot" ? ["spot"] : kind === "inv" ? ["inverse"] : ["linear"];
+  const C = acc.ex === "binance" ? (kind === "spot" ? L.binance : kind === "inv" ? L.binancecoinm : L.binanceusdm) : L[acc.ex];
   if (!C) throw new Error(t("Corretora não suportada: {0}", acc.ex));
-  const opts: any = { defaultType: kind, adjustForTimeDifference: true, warnOnFetchOpenOrdersWithoutSymbol: false }; if (acc.ex === "binance" || acc.ex === "bybit") opts.fetchMarkets = { types };
+  const opts: any = { defaultType: kind === "spot" ? "spot" : "swap", ...(kind === "inv" ? { defaultSubType: "inverse" } : {}), adjustForTimeDifference: true, warnOnFetchOpenOrdersWithoutSymbol: false }; if (acc.ex === "binance" || acc.ex === "bybit") opts.fetchMarkets = { types };
   const cfg: any = { enableRateLimit: true, options: opts }; Object.keys(TR_CRED).forEach((k) => { if (c[k]) cfg[k] = c[k]; });
   let ex = new C(cfg);
   ex.fetchImplementation = trFetch; if (!ex.has) ex.has = {};
   if (acc.demo) trDemo(ex);
   /* 0.46.5: a lista de mercados é a mesma para todas as contas da mesma corretora —
      carrega uma vez e reaproveita; nos futuros não busca a lista de moedas (consulta privada lenta que o painel não usa) */
-  if (kind === "swap") ex.has = Object.assign({}, ex.has, { fetchCurrencies: false });
+  if (kind !== "spot") ex.has = Object.assign({}, ex.has, { fetchCurrencies: false });
   const mk = acc.ex + ":" + kind + ":" + (acc.demo ? 1 : 0), cached = trMktCache.get(mk);
   if (cached && ex.setMarkets && cached.markets.length && Date.now() - cached.at < 6 * 3600000) ex.setMarkets(cached.markets, cached.currencies);
   else { await ex.loadMarkets(); trMktCache.set(mk, { markets: Object.values(ex.markets || {}), currencies: ex.currencies, at: Date.now() }); }
@@ -210,13 +236,13 @@ function trErr(e: any): string {
   const m = String((e && e.message) || e || "");
   const j = m.indexOf("{"); let txt = m;
   if (j >= 0) try { const o = JSON.parse(m.slice(j)); txt = o.msg || o.retMsg || o.message || m; } catch (_) {}
-  txt = txt.replace(/^(binance|binanceusdm|bybit)\s*/i, "").slice(0, 240);
+  txt = txt.replace(/^(binanceusdm|binancecoinm|binance|bybit)\s*/i, "").slice(0, 240);
   if (/-2015|Invalid API-key, IP, or permissions/i.test(m)) txt += " — " + t("a chave não tem permissão para esta ação (ou ela expirou). Confira em Contas › escudo (Verificar permissões).");
   return txt;
 }
 
 /* ---------- estado ---------- */
-const TR: any = Object.assign({ acc: "", kind: "swap", side: "open", type: "limit", unit: "base", tif: "GTC", tpsl: false, tpslMode: "full", ro: false, po: false,
+const TR: any = Object.assign({ acc: "", kind: "swap", side: "open", type: "limit", unit: "base", unitInv: "usd", tif: "GTC", tpsl: false, tpslMode: "full", ro: false, po: false,
   margin: "cross", lev: 10, mini: "top", miniOn: false, list: "pos", confirm: true }, trUi());
 let trData: any = { bal: null, pos: [], ord: [], price: NaN, mkt: null, sym: "", err: "", at: 0, book: null, fund: null, fundAt: 0, hedge: false };
 
@@ -229,6 +255,8 @@ function trChartSym(): { id: string; perp: boolean; chartEx: string } | null {
 }
 const TR_QUOTES = ["USDT", "USDC", "FDUSD", "USD1", "BUSD", "TUSD", "USD", "EUR", "BRL", "KRW", "BTC", "ETH", "BNB", "TRY"];
 function trMarket(ex: any, id: string, kind: string): any {
+  /* COIN-M: BTCUSD, ou o da mesma moeda quando o gráfico está em BTCUSDT. À parte da lista de cotações: nela DOTUSD viraria "DO" + "TUSD" */
+  if (kind === "inv"){ const b = (/^(.+?)(USDT|USDC|USD)$/.exec(id) || [])[1]; return (b && Object.values(ex.markets || {}).find((m: any) => m.swap && m.inverse && m.base === b && m.quote === "USD")) || null; }
   const L = (ex.markets_by_id && ex.markets_by_id[id]) || [];
   const arr = Array.isArray(L) ? L : [L];
   const hit = arr.find((m: any) => (kind === "spot" ? m.spot : m.swap && m.linear)); if (hit) return hit;
@@ -239,20 +267,24 @@ function trMarket(ex: any, id: string, kind: string): any {
 }
 
 /* ---------- leitura periódica (posições, ordens, saldo, preço) e avisos ---------- */
+/* COIN-M escolhido numa conta e a conta atual não tem: volta para USDT-M */
+function trKindFix(acc: TrAcc | null): void { if (TR.kind === "inv" && acc && !trInvOk(acc)){ TR.kind = "swap"; trUiSave(); } }
+/* a OKX devolve USDT-M e COIN-M na mesma consulta: cada aba fica com o seu */
+const trOfKind = (L: any, kind: string, acc: TrAcc) => { if (kind === "spot" || !L || !trInvOk(acc)) return L; const out = L.filter((x: any) => trInvSym(x.symbol) === (kind === "inv")); if (L.tmPartial) out.tmPartial = true; return out; };
 let trBusy = "", trTimer: any = 0;   /* leitura em andamento (conta:tipo); outra conta não espera a anterior terminar */
 function trVisible(): boolean { return !!(store.tradeOpen || (document.body.classList.contains("m-list") && store.sideTab === "tradePane")); }
 async function trPoll(): Promise<void> {
-  const acc = trAcc(); if (!acc || !trPlat()) return; const ctx0 = acc.id + ":" + TR.kind; if (trBusy === ctx0) return; trBusy = ctx0;
+  const acc = trAcc(); if (!acc || !trPlat()) return; trKindFix(acc); const ctx0 = acc.id + ":" + TR.kind; if (trBusy === ctx0) return; trBusy = ctx0;
   try {
-    const kind = TR.kind, ex = await trEx(acc, kind), cs = trChartSym();
+    const kind = TR.kind, fut = kind !== "spot", ex = await trEx(acc, kind), cs = trChartSym();
     const mkt = cs ? trMarket(ex, cs.id, kind) : null;
     trData.mkt = mkt; trData.sym = mkt ? mkt.symbol : "";
     /* algumas corretoras só listam as ordens de um ativo por vez: aí lista as do ativo do gráfico */
-    const openOrd0 = async () => { try { return await ex.fetchOpenOrders(undefined, undefined, undefined, acc.ex === "bybit" ? { settleCoin: kind === "swap" ? "USDT" : undefined } : {}); }
+    const openOrd0 = async () => { try { return await ex.fetchOpenOrders(undefined, undefined, undefined, acc.ex === "bybit" ? { settleCoin: kind === "swap" ? "USDT" : undefined } : {});   /* COIN-M na Bybit: sem moeda, vêm as ordens de todas */ }
       catch (e) { if (mkt && /ArgumentsRequired|requires a `?symbol|symbol argument/i.test(String(e && (e.name + " " + e.message)))) return ex.fetchOpenOrders(mkt.symbol); throw e; } };
     /* 0.46.3: TP/SL e demais ordens condicionais ficam numa lista à parte em algumas corretoras (Binance: "algo orders"; OKX, Bitget, KuCoin, Gate) */
     const TRIG_SEP = ["binance", "okx", "okxus", "bitget", "kucoin", "kucoinfutures", "gate", "htx", "blofin", "weex"];
-    const openOrd = async () => { const base = await openOrd0(); if (!TRIG_SEP.includes(acc.ex) || kind !== "swap") return base;
+    const openOrd = async () => { const base = await openOrd0(); if (!TRIG_SEP.includes(acc.ex) || !fut) return base;
       let tr: any[] = [], part = false; try { tr = await trTrigOpen(ex); }
       catch (e) { part = true; if (mkt) { try { tr = await trTrigOpen(ex, mkt.symbol); } catch (_) {} } }
       const ids = new Set(base.map((o: any) => o.id)), out: any = base.concat((tr || []).filter((o: any) => !ids.has(o.id)).map((o: any) => Object.assign(o, { tmTrig: true })));
@@ -262,31 +294,31 @@ async function trPoll(): Promise<void> {
     const ordDue = trData.ordForce || Date.now() - (trData.ordAt || 0) > 8500 || trData.ordKey !== acc.id + kind; trData.ordForce = false;
     const jobs: Promise<any>[] = [ex.fetchBalance(), !ordDue ? Promise.resolve(trData.ord) : ex.has.fetchOpenOrders === false ? Promise.resolve([]) : openOrd()];
     /* 0.46.2: todas as posições da conta (na 0.46.0 a Binance passou a pedir só as do ativo do gráfico) */
-    jobs.push(kind === "swap" && ex.has.fetchPositions ? ex.fetchPositions(undefined, acc.ex === "bybit" ? { settleCoin: "USDT" } : {}).catch((e: any) => { if (mkt && acc.ex !== "binance" && acc.ex !== "bybit") return ex.fetchPositions([mkt.symbol]); throw e; }) : Promise.resolve([]));
+    jobs.push(fut && ex.has.fetchPositions ? ex.fetchPositions(undefined, acc.ex === "bybit" && kind === "swap" ? { settleCoin: "USDT" } : {}).catch((e: any) => { if (mkt && acc.ex !== "binance" && acc.ex !== "bybit") return ex.fetchPositions([mkt.symbol]); throw e; }) : Promise.resolve([]));
     jobs.push(mkt ? ex.fetchTicker(mkt.symbol) : Promise.resolve(null));
     /* livro de ofertas (20 níveis) e funding (a cada 30 s) — Miu, 08/12/2026 */
     const wsOn = mkt && trVisible() ? trBookWs(acc, ex, kind, mkt.symbol) : (trBookWsStop(), false);
     const bookFresh = wsOn && trData.book && trData.book.symbol === (mkt && mkt.symbol) && Date.now() - (trData.bookAt || 0) < 5000;
     jobs.push(mkt && trVisible() && !bookFresh ? ex.fetchOrderBook(mkt.symbol, 50) : Promise.resolve(trData.book));
-    const fundDue = kind === "swap" && mkt && (Date.now() - trData.fundAt > 30000 || !trData.fund || trData.fund.symbol !== mkt.symbol);
-    jobs.push(fundDue && ex.has.fetchFundingRate ? ex.fetchFundingRate(mkt.symbol).catch(() => null) : Promise.resolve(kind === "swap" ? trData.fund : null));
+    const fundDue = fut && mkt && (Date.now() - trData.fundAt > 30000 || !trData.fund || trData.fund.symbol !== mkt.symbol);
+    jobs.push(fundDue && ex.has.fetchFundingRate ? ex.fetchFundingRate(mkt.symbol).catch(() => null) : Promise.resolve(fut ? trData.fund : null));
     /* cada consulta por si: se uma falhar (ex.: ordens), as outras (posições, saldo) continuam aparecendo, com o erro de cada uma */
     const got = await Promise.allSettled(jobs), errs: string[] = [], val = (i: number, lab: string, dflt: any) => { const g = got[i]; if (g.status === "fulfilled") return g.value; errs.push(lab + ": " + trErr(g.reason)); return dflt; };
-    const bal = val(0, t("Saldo"), trData.bal), ord = val(1, t("Ordens"), trData.ord), pos = val(2, t("Posições"), trData.pos), tk = val(3, t("Preço"), null), book = got[4].status === "fulfilled" ? (trData.bookErr = "", (got[4] as any).value) : (trData.bookErr = trErr((got[4] as any).reason), null), fund = val(5, "Funding", trData.fund);
+    const bal = val(0, t("Saldo"), trData.bal), ord = trOfKind(val(1, t("Ordens"), trData.ord), kind, acc), pos = trOfKind(val(2, t("Posições"), trData.pos), kind, acc), tk = val(3, t("Preço"), null), book = got[4].status === "fulfilled" ? (trData.bookErr = "", (got[4] as any).value) : (trData.bookErr = trErr((got[4] as any).reason), null), fund = val(5, "Funding", trData.fund);
     if (book && mkt && book.symbol === mkt.symbol){ if (book !== trData.book){ trData.book = book; trData.bookAt = Date.now(); } }
     else if (!mkt || !trData.book || trData.book.symbol !== mkt.symbol) trData.book = null;   /* falha passageira: mantém o último livro */
     if (ordDue && got[1].status === "fulfilled"){ trData.ordAt = Date.now(); trData.ordKey = acc.id + kind; }
     if (fundDue){ trData.fund = fund; trData.fundAt = Date.now(); }
     /* modo de posição (Unidirecional × Hedge) desta conta */
-    let hedge = false; if (kind === "swap" && mkt) try { hedge = !!(await trHedge(acc, ex, mkt.symbol)); } catch (_) {}
+    let hedge = false; if (fut && mkt) try { hedge = !!(await trHedge(acc, ex, mkt.symbol)); } catch (_) {}
     /* 0.46.5: trocou de conta/tipo enquanto esta leitura rodava → descarta (antes misturava as contas e gerava avisos falsos de fechamento) */
     if (!trSameCtx(acc, kind)) return;
     trData.bal = bal; trData.ord = ord || []; trData.pos = (pos || []).filter((p: any) => Math.abs(+p.contracts || 0) > 0);
     trData.hedge = hedge;
     /* posição com lado próprio (LONG/SHORT) = conta em modo hedge, mesmo se a consulta do modo falhou */
-    if (kind === "swap" && trData.pos.some((p: any) => p.hedged === true || /^(LONG|SHORT)$/i.test(String(p.info && p.info.positionSide || "")))) trData.hedge = true;
+    if (fut && trData.pos.some((p: any) => p.hedged === true || /^(LONG|SHORT)$/i.test(String(p.info && p.info.positionSide || "")))) trData.hedge = true;
     trData.price = tk ? +(tk.last || tk.close) : NaN; trData.pxSym = acc.ex + ":" + (mkt ? mkt.symbol : ""); trData.err = errs.join(" · "); trData.at = Date.now(); trData.ctx = acc.id + ":" + kind;
-    await trDiff(acc, ex, kind, { ord: ordDue && got[1].status === "fulfilled" && !(ord && ord.tmPartial), pos: got[2].status === "fulfilled" && kind === "swap" });
+    await trDiff(acc, ex, kind, { ord: ordDue && got[1].status === "fulfilled" && !(ord && ord.tmPartial), pos: got[2].status === "fulfilled" && fut });
     /* 0.51.1 (Negociação › Marcas de execução): execuções do ativo do gráfico (últimos 30 dias), só se a opção estiver ligada, a cada 60 s */
     const wantFills = typeof panes !== "undefined" && panes.some((p: any) => p && !p.dead && lookOf(p.i).trExec);
     if (wantFills && mkt && ex.has.fetchMyTrades && (Date.now() - (trData.fillsAt || 0) > 60000 || trData.fillsSym !== mkt.symbol)) {
@@ -301,7 +333,7 @@ async function trPoll(): Promise<void> {
 /* modo Hedge da conta, perguntado à corretora: true/false; null = ela não informa. Falha de rede: vale a última resposta (até 10 min);
    sem nenhuma, lança o erro — abrir no modo errado seria recusado ou iria para o lado errado */
 const trHedgeMem = new Map<string, { v: boolean | null; at: number }>(), trHedgeBad = new Map<string, { e: any; at: number }>();
-const trHedgeKey = (acc: TrAcc, sym: string) => acc.id + ":" + (/^(bybit|bitget)/.test(acc.ex) ? sym : "*");
+const trHedgeKey = (acc: TrAcc, sym: string) => acc.id + ":" + (/^(bybit|bitget)/.test(acc.ex) ? sym : trInvSym(sym) ? "inv" : "*");
 async function trHedge(acc: TrAcc, ex: any, sym: string): Promise<boolean | null> {
   const k = trHedgeKey(acc, sym), old = trHedgeMem.get(k); if (old && Date.now() - old.at < 60000) return old.v;
   const no = trHedgeBad.get(k);
@@ -325,6 +357,7 @@ function trSameCtx(acc: TrAcc, kind: string): boolean { const a = trAcc(); retur
 /* troca de conta ou de tipo (futuros/spot): limpa o que era da outra conta na hora e lê a nova assim que possível */
 let trPollAgain = false;
 function trSwitch(): void {
+  trKindFix(trAcc());
   trData.pos = []; trData.ord = []; trData.bal = null; trData.book = null; trData.fund = null; trData.err = ""; trData.at = 0; trData.ordKey = ""; trData.ctx = ""; trData.hedge = false;
   trBookWsStop(); trRender(); trLinesSync();
   trPoll();
@@ -336,9 +369,9 @@ function trBookWsStop(): void { const w = trWs; trWs = null; if (w){ w.stop = tr
 function trBookWs(acc: TrAcc, ex: any, kind: string, sym: string): boolean {
   const k = acc.id + ":" + kind + ":" + sym; if (trWs && trWs.k === k) return true;
   trBookWsStop(); if (trWsFail[k] && Date.now() - trWsFail[k] < 120000) return false;
-  const LP = window.TmCcxtPro, id = acc.ex === "binance" ? (kind === "spot" ? "binance" : "binanceusdm") : acc.ex, C = LP && LP[id];
+  const LP = window.TmCcxtPro, id = acc.ex === "binance" ? (kind === "spot" ? "binance" : kind === "inv" ? "binancecoinm" : "binanceusdm") : acc.ex, C = LP && LP[id];
   if (!C || typeof WebSocket === "undefined") return false;
-  let pro: any; try { pro = new C({ enableRateLimit: true, options: { defaultType: kind, watchOrderBookLimit: 100 } }); pro.fetchImplementation = trFetch; if (acc.demo) trDemo(pro); pro.setMarkets(ex.markets, ex.currencies); }
+  let pro: any; try { pro = new C({ enableRateLimit: true, options: { defaultType: kind === "spot" ? "spot" : "swap", ...(kind === "inv" ? { defaultSubType: "inverse" } : {}), watchOrderBookLimit: 100 } }); pro.fetchImplementation = trFetch; if (acc.demo) trDemo(pro); pro.setMarkets(ex.markets, ex.currencies); }
   catch (_) { trWsFail[k] = Date.now(); return false; }
   if (!pro.has || !pro.has.watchOrderBook){ trWsFail[k] = Date.now(); return false; }
   const w: any = { k, pro, stop: false, t0: Date.now(), got: 0 }; trWs = w;
@@ -370,7 +403,7 @@ async function trDiff(acc: TrAcc, ex: any, kind: string, ok: { ord: boolean; pos
   const key = acc.id + ":" + kind, now = new Map<string, any>(trData.ord.map((o: any) => [String(o.id), o]));
   const posNow = new Map<string, any>(trData.pos.map((p: any) => [p.symbol + ":" + (p.side || ""), p]));
   let st = trDiffSt.get(key);
-  if (!st){ if (!ok.ord || (kind === "swap" && !ok.pos)) return; trDiffSt.set(key, { seen: now, pos: posNow, gone: new Map() }); return; }
+  if (!st){ if (!ok.ord || (kind !== "spot" && !ok.pos)) return; trDiffSt.set(key, { seen: now, pos: posNow, gone: new Map() }); return; }
   if (ok.ord){
     for (const [id, o] of Array.from(st.seen.entries())){
       if (now.has(id)){ st.gone.delete("o:" + id); continue; }
@@ -386,7 +419,7 @@ async function trDiff(acc: TrAcc, ex: any, kind: string, ok: { ord: boolean; pos
     }
     now.forEach((o, k) => { if (!st.seen.has(k)) st.seen.set(k, o); });
   }
-  if (ok.pos && kind === "swap"){
+  if (ok.pos && kind !== "spot"){
     for (const [k, p] of Array.from(st.pos.entries())){
       if (posNow.has(k)){ st.gone.delete("p:" + k); continue; }
       const n = (st.gone.get("p:" + k) || 0) + 1; st.gone.set("p:" + k, n); if (n < 2) continue;
@@ -408,11 +441,11 @@ const TR_KIND_LABEL: Record<string, string> = { buy: "Compra executada", sell: "
   liq: "Posição liquidada", cancel: "Ordem cancelada", close: "Posição encerrada", fill: "Ordem executada" };
 const TR_KIND_ICON: Record<string, string> = { buy: "trend-up", sell: "trend-down", tp: "target", sl: "warning-octagon", liq: "warning-octagon", cancel: "x-circle", close: "stop-circle", fill: "check-circle" };
 function trNotify(acc: TrAcc, kind: string, o: any, st: any): void {
-  const m = (o.symbol || "").replace(/:USDT$/, "").replace("/", ""), px = st && (st.average || st.price) || o.price || o.triggerPrice || o.stopPrice;
+  const inv = trInvSym(o.symbol), m = inv ? trSymTxt(o.symbol) + " COIN-M" : (o.symbol || "").replace(/:USDT$/, "").replace("/", ""), px = st && (st.average || st.price) || o.price || o.triggerPrice || o.stopPrice;
   const amt = st && st.filled || o.amount || o.contracts;
   const title = t(TR_KIND_LABEL[kind] || "Operação");
   const text = [m, kind === "close" || kind === "liq" ? (o.side === "long" ? "Long" : o.side === "short" ? "Short" : "") : String(o.side || "").toUpperCase(),
-    amt ? fmt(+amt, 4).replace(/[,.]?0+$/, "") : "", px ? t("a {0}", fmt(+px, decFor(+px))) : "", "· " + trExName(acc) + (acc.demo ? " (" + t("teste") + ")" : "")].filter(Boolean).join(" ");
+    amt ? (inv ? trQtyTxt(+amt) + " USD" : fmt(+amt, 4).replace(/[,.]?0+$/, "")) : "", px ? t("a {0}", fmt(+px, decFor(+px))) : "", "· " + trExName(acc) + (acc.demo ? " (" + t("teste") + ")" : "")].filter(Boolean).join(" ");
   trSound(kind);
   const key = acc.ex + ":" + (o.id || "x") + ":" + kind;
   const logged = !!(window.tmAuth && tmAuth.user && tmAuth.authed);
@@ -441,7 +474,7 @@ function trSound(kind: string): void {
 /* ---------- envio seguro ----------
    Cada ordem leva um identificador próprio. Se a resposta da corretora não chega (rede, tempo esgotado), a ordem PODE ter sido
    executada: o app procura pelo identificador e nunca reenvia por conta própria. */
-const TR_CID = /^(binance|binanceusdm|bybit|okx|bitget|kucoin|kucoinfutures|gate)$/;   /* corretoras em que a busca pelo identificador foi conferida */
+const TR_CID = /^(binance|binanceusdm|binancecoinm|bybit|okx|bitget|kucoin|kucoinfutures|gate)$/;   /* corretoras em que a busca pelo identificador foi conferida */
 /* em janela escondida o timer pode atrasar até 1 min: o pedido de outra janela (trHeadWake) solta o que já venceu */
 const trWaits = new Map<() => void, number>();
 const trWait = (ms: number) => new Promise<void>((ok) => { const go = () => { trWaits.delete(go); ok(); }; trWaits.set(go, Date.now() + ms); setTimeout(go, ms); });
@@ -502,10 +535,10 @@ function trWarn(title: string, lines: string[]): void {
 /* gatilhos (TP/SL) abertos do ativo */
 /* corretoras em que o pedido foi conferido no CCXT. Nas outras, muitas ignoram o preço do TP/SL ou do gatilho e a ordem sairia
    a mercado (ou valendo na hora): o app não envia. MEXC e XT ficam de fora até a ordem condicional própria delas ser conferida */
-const TR_STOP = { swap: /^(binance|binanceusdm|bybit|bybitid|okx|okxus|bitget|gate|htx|bingx|kucoin|kucoinfutures|aster|cryptocom|deribit|krakenfutures|blofin|btse|weex)$/, spot: /^(binance|binanceusdm|binanceus|bybit|bybiteu|bybitid|okx|okxus|myokx|kucoin|cryptocom|kraken|btse|bingx|revolutx)$/ };
-const TR_TRIG = { swap: /^(binance|binanceusdm|bybit|bybitid|okx|okxus|bitget|gate|htx|bingx|kucoin|kucoinfutures|aster|krakenfutures|blofin|btse|weex)$/, spot: /^(binance|binanceusdm|binanceus|bybit|bybiteu|bybitid|okx|okxus|myokx|bitget|htx|bingx|kucoin|aster|revolutx|coinbase)$/ };
+const TR_STOP = { inv: /^(binancecoinm|bybit|okx)$/, swap: /^(binance|binanceusdm|bybit|bybitid|okx|okxus|bitget|gate|htx|bingx|kucoin|kucoinfutures|aster|cryptocom|deribit|krakenfutures|blofin|btse|weex)$/, spot: /^(binance|binanceusdm|binanceus|bybit|bybiteu|bybitid|okx|okxus|myokx|kucoin|cryptocom|kraken|btse|bingx|revolutx)$/ };
+const TR_TRIG = { inv: /^(binancecoinm|bybit|okx)$/, swap: /^(binance|binanceusdm|bybit|bybitid|okx|okxus|bitget|gate|htx|bingx|kucoin|kucoinfutures|aster|krakenfutures|blofin|btse|weex)$/, spot: /^(binance|binanceusdm|binanceus|bybit|bybiteu|bybitid|okx|okxus|myokx|bitget|htx|bingx|kucoin|aster|revolutx|coinbase)$/ };
 const TR_TRIG_ANY = /^(bybit|bybiteu|bybitid|okx|okxus|myokx|bitget|blofin)$/;   /* aceitam o gatilho dos dois lados do preço; nas outras, a compra dispara subindo e a venda, caindo */
-const trKind = (sym: string): "swap" | "spot" => (/:/.test(sym) ? "swap" : "spot");
+const trKind = (sym: string, ex: any): TrMk => (!/:/.test(sym) ? "spot" : trInvEx(ex) && trInvSym(sym) ? "inv" : "swap");
 const trNoStop = (ex: any) => t("A {0} não recebe TP/SL pelo app neste mercado: ele sairia como ordem a mercado. Programe o TP/SL direto na corretora.", ex.name || ex.id);
 /* stops e alvos abertos. OKX, Bitget e HTX guardam o TP/SL numa lista e as ordens com gatilho em outra */
 async function trTrigOpen(ex: any, sym?: string): Promise<any[]> {
@@ -521,14 +554,16 @@ async function trTrigOpen(ex: any, sym?: string): Promise<any[]> {
 const trTrigSum = (ex: any, L: any[], sym: string, side: string, price: number) => L.reduce((a, o) => a + (o.symbol === sym && o.side === side && trSamePx(ex, sym, trOrdTrig(o), price) ? +o.amount || 0 : 0), 0);
 /* p: {symbol, closeSide, size, targets:[{kind:"tp"|"sl", price, pct}]} — cada alvo vira uma ordem condicional "somente reduzir".
    Envia todos, o stop primeiro, e devolve os que falharam. g.base = quanto já havia naquele preço antes do envio. */
+const trOkx = (ex: any) => /okx/.test(ex.id);   /* na OKX cada ordem diz a margem (cruzada/isolada); a errada abriria outra posição em vez de agir na atual */
 async function trPlaceTpsl(ex: any, p: any): Promise<{ kind: string; price: number; pct: number; err: string; unsure: boolean; amb?: boolean }[]> {
-  if (!TR_STOP[trKind(p.symbol)].test(ex.id)) return p.targets.map((g: any) => Object.assign({}, g, { err: trNoStop(ex), unsure: false }));
+  if (!TR_STOP[trKind(p.symbol, ex)].test(ex.id)) return p.targets.map((g: any) => Object.assign({}, g, { err: trNoStop(ex), unsure: false }));
   const bad: any[] = [], L = p.targets.slice().sort((a: any, b: any) => (a.kind === "sl" ? 0 : 1) - (b.kind === "sl" ? 0 : 1));
   for (const g of L){
     try {
       const amt = ex.amountToPrecision(p.symbol, g.q || p.size * (g.pct || 100) / 100); if (!(+amt > 0)) throw new Error(t("Quantidade abaixo do mínimo da corretora."));
       const prm: any = /:/.test(p.symbol) ? { reduceOnly: true } : {}; if (g.kind === "tp") prm.takeProfitPrice = +g.price; else prm.stopLossPrice = +g.price;
       if (p.hedged) prm.hedged = true;
+      if (p.margin && trOkx(ex)) prm.marginMode = p.margin;
       if (ex.id === "bybit") prm.tpslMode = p.partial ? "Partial" : "Full";
       if (ex.id === "bitget") prm.planType = g.kind === "tp" ? "profit_plan" : "loss_plan";   /* só a quantidade pedida; sem isto valeria para a posição inteira */
       if (p.trig){ if (/^binance/.test(ex.id)) prm.workingType = p.trig === "mark" ? "MARK_PRICE" : "CONTRACT_PRICE"; else if (ex.id === "bybit") prm.triggerBy = p.trig === "mark" ? "MarkPrice" : "LastPrice"; }
@@ -550,7 +585,7 @@ function trWarnTpsl(sym: string, bad: any[]): void {
 
 /* ---------- TP/SL que esperam a ordem executar ----------
    Ficam gravados no aparelho, por conta: continuam valendo depois de recarregar o app ou trocar de conta. */
-interface TrPend { k: string; w: string; acc: string; kind: "swap" | "spot"; cid: string; id: string; now: boolean; at: number; next?: number; miss?: number; symbol: string; closeSide: string; size: number; targets: any[]; partial: boolean; hedged: boolean;
+interface TrPend { k: string; w: string; acc: string; kind: TrMk; margin?: string; cid: string; id: string; now: boolean; at: number; next?: number; miss?: number; symbol: string; closeSide: string; size: number; targets: any[]; partial: boolean; hedged: boolean;
   got?: number[];   /* quanto cada alvo já cobre (sem ele = gravado por uma versão anterior) */
   seen?: number; since?: number;   /* executado na última recusa, e desde quando há parte sem stop */
   hit?: boolean; told?: boolean; small?: boolean;   /* já executou algo; avisos já dados */
@@ -598,7 +633,7 @@ async function trPendStep(acc: TrAcc, p: TrPend): Promise<void> {
       if (Date.now() - p.at > 86400000){ del(p.k); trWarn(t("Atenção: confira o stop"), [t("Não foi possível confirmar a ordem em {0}. O TP/SL dela não foi enviado.", trSymTxt(p.symbol))]); return; }
       return later(); } }
   /* a posição pode ter sido fechada enquanto o app estava fechado: aí o stop ficaria solto na corretora */
-  const held = async () => { if (p.kind !== "swap" || !ex.has.fetchPositions) return true; const side = p.closeSide === "sell" ? "long" : "short";
+  const held = async () => { if (p.kind === "spot" || !ex.has.fetchPositions) return true; const side = p.closeSide === "sell" ? "long" : "short";
     return (await ex.fetchPositions([p.symbol])).some((x: any) => x.symbol === p.symbol && (!x.side || x.side === side) && Math.abs(+x.contracts || 0) > 0); };
   const got = () => (p.got = p.got || p.targets.map(() => 0)), key = (g: any) => [p.acc, p.symbol, p.closeSide, +g.price].join("|"), claim = (g: any, q: number) => trPendSent.set(key(g), (trPendSent.get(key(g)) || 0) + q),
     add = (g: any) => { const G = got(); G[g.i] = trTidy(G[g.i] + g.q); claim(g, g.q); };
@@ -670,7 +705,7 @@ async function trSubmit(dir: "buy" | "sell"): Promise<void> {
 async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
   if (TR.side !== "close" && typeof planAllowOrders === "function" && !planAllowOrders()) return;   /* 0.54.1: Free vê saldo/posições; fechar continua liberado */
   const acc = trAcc(); if (!acc) return trAccounts();
-  const kind = TR.kind, fut = kind === "swap";
+  const kind: TrMk = TR.kind, fut = kind !== "spot", inv = kind === "inv";
   try {
     const ex = await trEx(acc, kind), cs = trChartSym(), m = cs ? trMarket(ex, cs.id, kind) : null; if (!m) throw new Error(t("Este ativo não existe nesta corretora ({0}).", trExName(acc)));
     if (trData.mkt && trData.mkt.symbol !== m.symbol) throw new Error(t("O ativo do gráfico mudou. Confira os dados e envie de novo."));
@@ -681,44 +716,49 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
     if (TR.type !== "market" && !(price > 0)) throw new Error(t("Informe o preço."));
     if (TR.type === "cond" && !(trig > 0)) throw new Error(t("Informe o preço de gatilho."));
     /* valor em USDT vira quantidade pela cotação: sem uma cotação recente a ordem não sai */
-    if (TR.type === "market" && TR.unit === "quote" && (!(px > 0) || Date.now() - trData.at > 10000 || trData.pxSym !== acc.ex + ":" + m.symbol)){
+    if (TR.type === "market" && (inv ? TR.unitInv === "coin" : TR.unit === "quote") && (!(px > 0) || Date.now() - trData.at > 10000 || trData.pxSym !== acc.ex + ":" + m.symbol)){
       let tk: any = null; try { tk = await ex.fetchTicker(m.symbol); } catch (_) {}
-      px = tk ? +(tk.last || tk.close) : NaN; if (!(px > 0)) throw new Error(t("Sem cotação agora para converter {0} em quantidade. Tente de novo em instantes ou informe a quantidade em {1}.", m.quote, m.base)); }
-    let amount = TR.unit === "quote" ? q / px : q;
+      px = tk ? +(tk.last || tk.close) : NaN; if (!(px > 0)) throw new Error(t("Sem cotação agora para converter {0} em quantidade. Tente de novo em instantes ou informe a quantidade em {1}.", inv ? m.base : m.quote, inv ? "USD" : m.base)); }
+    let amount = inv ? trInvUsd(ex, m, q, px) : TR.unit === "quote" ? q / px : q;
     amount = +ex.amountToPrecision(m.symbol, amount);
-    if (!(amount > 0)) throw new Error(t("Quantidade abaixo do mínimo da corretora."));
+    if (!(amount > 0)) throw new Error(inv ? t("Quantidade abaixo do mínimo: 1 contrato de {0} vale {1} USD.", trSymTxt(m.symbol), trCs(ex, m.symbol)) : t("Quantidade abaixo do mínimo da corretora."));
     const closing = fut && TR.side === "close";
     const prm: any = {};
     if (fut && (TR.ro || closing)) prm.reduceOnly = true;
     const hedged = !fut ? false : closing ? await trHedge(acc, ex, m.symbol).then((h) => (h == null ? !!trData.hedge : h), () => !!trData.hedge) : (trHedgeBad.delete(trHedgeKey(acc, m.symbol)), await trHedgeOpen(acc, ex, m.symbol));   /* envio manual: pergunta de novo mesmo logo após uma falha */
+    const held = fut && prm.reduceOnly ? trData.pos.find((p: any) => p.symbol === m.symbol && p.side === (dir === "buy" ? "short" : "long")) : null;
+    const margin = fut && trOkx(ex) ? (held && held.marginMode) || (TR.margin === "cross" ? "cross" : "isolated") : undefined; if (margin) prm.marginMode = margin;
     if (hedged) prm.hedged = true;   /* Hedge: o CCXT põe positionSide (Binance) / positionIdx (Bybit) */
     if (TR.type !== "market"){ if (TR.po) prm.postOnly = true; else if (!(TR.type === "cond" && /^(weex|revolutx)$/.test(ex.id))) prm.timeInForce = TR.tif; }   /* estas duas recusam validade em ordem com gatilho */
     if (TR.type === "cond") prm.triggerPrice = trig;
+    /* na OKX a margem vai em cada ordem: ao fechar, vale a da posição */
     const targets = !closing && TR.tpsl ? trTargets() : [];
-    if (targets.length && !TR_STOP[kind as "swap" | "spot"].test(ex.id)) throw new Error(trNoStop(ex));
+    if (targets.length && !TR_STOP[kind].test(ex.id)) throw new Error(trNoStop(ex));
     /* sem consultar a ordem o app não saberia quando ela executou, e o stop nunca sairia (BTSE) */
     if (targets.length && TR.type !== "market" && !ex.has.fetchOrder) throw new Error(t("Na {0}, envie esta ordem sem TP/SL e programe o TP/SL quando ela executar.", trExName(acc)));
     if (TR.type === "cond"){
-      if (!TR_TRIG[kind as "swap" | "spot"].test(ex.id)) throw new Error(t("A {0} não recebe ordem condicional pelo app neste mercado. Programe-a direto na corretora.", trExName(acc)));
+      if (!TR_TRIG[kind].test(ex.id)) throw new Error(t("A {0} não recebe ordem condicional pelo app neste mercado. Programe-a direto na corretora.", trExName(acc)));
       /* depois do gatilho só na Bybit (futuros) e na Binance (spot) a ordem continua com o mesmo número: nas outras o app não saberia quando pôr o stop */
       if (targets.length && !(fut ? /^bybit/ : /^binance/).test(ex.id)) throw new Error(t("Na {0}, envie a ordem condicional sem TP/SL e programe o TP/SL quando ela executar.", trExName(acc)));
       const tk = await ex.fetchTicker(m.symbol), last = +(tk.last || tk.close); if (!(last > 0)) throw new Error(t("Sem cotação"));
       const up = trig > last; if (up !== (dir === "buy") && !TR_TRIG_ANY.test(ex.id)) throw new Error(t("Na {0}, o gatilho de compra precisa ficar acima do preço atual, e o de venda, abaixo.", trExName(acc)));
       if (fut && /^bybit/.test(ex.id)) prm.triggerDirection = up ? "ascending" : "descending"; }
     const sideTxt = fut ? (closing ? (dir === "buy" ? t("Fechar Short") : t("Fechar Long")) : (dir === "buy" ? t("Abrir Long") : t("Abrir Short"))) : (dir === "buy" ? t("Comprar") : t("Vender"));
-    const lines = [sideTxt + " · " + m.symbol.replace(":USDT", ""), t("Tipo: {0}", TR.type === "market" ? t("Mercado") : TR.type === "cond" ? t("Condicional (gatilho {0})", trig) : t("Limite")),
-      t("Quantidade: {0} {1}", amount, m.base) + (px ? " ≈ " + fmt(amount * px, 2) + " " + m.quote : ""), TR.type !== "market" ? t("Preço: {0}", price) : "",
+    const lines = [sideTxt + " · " + trSymLong(m.symbol), t("Tipo: {0}", TR.type === "market" ? t("Mercado") : TR.type === "cond" ? t("Condicional (gatilho {0})", trig) : t("Limite")),
+      inv ? t("Quantidade: {0} {1}", amount, "USD") + " (" + t("{0} contrato(s)", trTidy(amount / trCs(ex, m.symbol))) + ")" + (px ? " ≈ " + trNum(amount / px, m.base) + " " + m.base : "") : t("Quantidade: {0} {1}", amount, m.base) + (px ? " ≈ " + fmt(amount * px, 2) + " " + m.quote : ""), TR.type !== "market" ? t("Preço: {0}", price) : "",
       fut && !closing ? t("Margem {0} · {1}x", TR.margin === "cross" ? t("cruzada") : t("isolada"), TR.lev) : "",
       targets.length ? t("Alvos: {0}", targets.map((g: any) => g.kind.toUpperCase() + " " + g.price + (g.pct < 100 ? " (" + g.pct + "%)" : "")).join(", ")) : "",
       acc.demo ? t("Conta de teste") : t("CONTA REAL — {0}", trExName(acc)),
       targets.length && TR.type !== "market" ? t("O TP/SL é enviado quando a ordem executar, com o app aberto.") : ""].filter(Boolean);
     if (TR.confirm && !(await trConfirm(sideTxt, lines))) return;
     if (fut && !closing){
-      if (ex.has.setMarginMode) try { await ex.setMarginMode(TR.margin === "cross" ? "cross" : "isolated", m.symbol); } catch (e) { if (!/No need|not modified|110026|-4046|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
-      if (ex.has.setLeverage) try { await ex.setLeverage(+TR.lev, m.symbol); } catch (e) { if (!/not modified|110043|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
+      /* OKX: margem e alavancagem vão juntas num pedido só; o setMarginMode sozinho é recusado pelo CCXT */
+      if (margin) await ex.setLeverage(+TR.lev, m.symbol, { marginMode: margin, ...(margin === "isolated" && hedged ? { posSide: dir === "buy" ? "long" : "short" } : {}) });
+      if (!margin && ex.has.setMarginMode) try { await ex.setMarginMode(TR.margin === "cross" ? "cross" : "isolated", m.symbol); } catch (e) { if (!/No need|not modified|110026|-4046|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
+      if (!margin && ex.has.setLeverage) try { await ex.setLeverage(+TR.lev, m.symbol); } catch (e) { if (!/not modified|110043|NotSupported/i.test(String(e && (e.name + e.message)))) throw e; }
     }
     const market = TR.type === "market", cid = trCid(ex);
-    const pend: TrPend | null = targets.length ? { k: cid || "p" + Date.now().toString(36), w: TR_WIN, acc: acc.id, kind, cid, id: "", now: market, at: Date.now(), symbol: m.symbol, closeSide: dir === "buy" ? "sell" : "buy", size: amount, targets, partial: TR.tpslMode === "part", hedged, got: targets.map(() => 0) } : null;
+    const pend: TrPend | null = targets.length ? { k: cid || "p" + Date.now().toString(36), w: TR_WIN, acc: acc.id, kind, margin, cid, id: "", now: market, at: Date.now(), symbol: m.symbol, closeSide: dir === "buy" ? "sell" : "buy", size: amount, targets, partial: TR.tpslMode === "part", hedged, got: targets.map(() => 0) } : null;
     if (pend){   /* gravado antes do envio: se o app fechar no meio, o stop não se perde. */
       if (!trPendPut(pend) || !trRoom()){ trPendDel(pend.k); throw new Error(trNoRoom()); }
       trPendHold.add(pend.k); }
@@ -729,7 +769,7 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
         if (pend && market) before = trTrigOpen(ex, m.symbol).catch(() => null);   /* o que já estava programado, pedido junto com a entrada para não atrasar o stop */
         o = await sent; }
       catch (e) { if (pend && !(e as any).tmUnsure) trPendDel(pend.k); throw e; }
-      toast(t("Ordem enviada"), sideTxt + " " + amount + " " + m.base);
+      toast(t("Ordem enviada"), sideTxt + " " + amount + " " + (inv ? "USD" : m.base));
       if (pend){ pend.id = String(o.id || ""); trPendPut(pend);
         if (market){ const near = await Promise.race([before, trWait(1000).then(() => null)]);
           pend.job = { w: TR_WIN, end: true, filled: amount, L: targets.map((g: any, i: number) => { let q = 0; try { q = +ex.amountToPrecision(m.symbol, amount * (g.pct || 100) / 100); } catch (_) {} return { ...g, i, q, base: near ? trTrigSum(ex, near, m.symbol, pend.closeSide, +g.price) : undefined }; }) }; trPendPut(pend);
@@ -769,8 +809,8 @@ async function trClosePos(p: any): Promise<void> {
 }
 async function trClosePos0(p: any): Promise<void> {
   const acc = trAcc(); if (!acc) return;
-  if (TR.confirm && !(await trConfirm(t("Fechar posição"), [p.symbol.replace(":USDT", "") + " " + (p.side === "long" ? "Long" : "Short") + " " + p.contracts, t("A mercado, somente reduzir.")]))) return;
-  try { const ex = await trEx(acc, "swap"); await trSend(ex, p.symbol, "market", p.side === "long" ? "sell" : "buy", Math.abs(+p.contracts), undefined, trPosHedged(p) ? { reduceOnly: true, hedged: true } : { reduceOnly: true }, trCid(ex)); (trData.ordForce = true, setTimeout)(trPoll, 600); }
+  if (TR.confirm && !(await trConfirm(t("Fechar posição"), [trSymLong(p.symbol) + " " + (p.side === "long" ? "Long" : "Short") + " " + p.contracts + (p.tmInv ? " USD" : ""), t("A mercado, somente reduzir.")]))) return;
+  try { const ex = await trEx(acc, p.tmInv ? "inv" : "swap"); await trSend(ex, p.symbol, "market", p.side === "long" ? "sell" : "buy", Math.abs(+p.contracts), undefined, { reduceOnly: true, ...(trPosHedged(p) ? { hedged: true } : {}), ...(p.marginMode && trOkx(ex) ? { marginMode: p.marginMode } : {}) }, trCid(ex)); (trData.ordForce = true, setTimeout)(trPoll, 600); }
   catch (e) { if ((e as any).tmUnsure) trWarn(t("Ordem sem confirmação"), [trErr(e), t("Ela pode ter sido executada. Confira em Ordens e Posições antes de enviar de novo.")]); else toast(t("Não foi possível fechar"), trErr(e)); }
 }
 async function trCancel(o: any): Promise<void> {
@@ -797,7 +837,7 @@ function trTpslDlg(p: any): void {
   let trig = /MARK/.test(String(old[0] && old[0].o.info && (old[0].o.info.workingType || old[0].o.info.triggerBy) || "").toUpperCase()) ? "mark" : "last";
   const draw = () => {
     body.innerHTML = ui.seg([["full", t("Posição inteira")], ["part", t("Parcial")]], mode, { id: "tsMode", key: "m" }) +
-      '<p class="note">' + escH(t("Entrada {0} · marca {1} · tamanho {2}", fmt(entry, d), fmt(+p.markPrice, d), fmt(size, size >= 100 ? 1 : 4).replace(/[.,]?0+$/, ""))) + "</p>" +
+      '<p class="note">' + escH(t("Entrada {0} · marca {1} · tamanho {2}", fmt(entry, d), fmt(+p.markPrice, d), p.tmInv ? trQtyTxt(size) + " USD" : fmt(size, size >= 100 ? 1 : 4).replace(/[.,]?0+$/, ""))) + "</p>" +
       '<div class="ts-trig"><span>' + escH(t("Gatilho")) + '</span>' + ui.seg([["last", t("Último preço")], ["mark", t("Preço de marca")]], trig, { id: "tsTrig", key: "t" }) + "</div>" +
       '<div id="tsRows"></div>' + (mode === "part" ? '<div class="u-row">' + ui.btn("TP", { id: "tsAddTp", sm: true, icon: "plus" }) + ui.btn("SL", { id: "tsAddSl", sm: true, icon: "plus" }) + "</div>" : "") +
       (old.length ? '<p class="note">' + escH(t("Os alvos já programados aparecem preenchidos: altere o preço ou a % para ajustar, ou apague para cancelar.")) + "</p>" : "") +
@@ -806,8 +846,8 @@ function trTpslDlg(p: any): void {
     const est = (r: HTMLElement) => { const pr = +String((r.querySelector(".tp-p") as HTMLInputElement).value).replace(",", "."), q = r.querySelector(".tp-q") as HTMLInputElement, e = r.querySelector(".ts-est") as HTMLElement;
       const pc = mode === "part" && q ? Math.max(1, Math.min(100, +q.value || 100)) : 100;
       if (!(pr > 0) || !entry || !size){ e.textContent = ""; return; }
-      const pnl = (pr - entry) * size * pc / 100 * dir, roi = im ? pnl / (im * pc / 100) * 100 : NaN;
-      e.className = "ts-est " + (pnl >= 0 ? "up" : "dn"); e.textContent = "≈ " + (pnl >= 0 ? "+" : "") + fmt(pnl, 2) + " USDT" + (isFinite(roi) ? " (" + (roi >= 0 ? "+" : "") + fmt(roi, 2) + "%)" : ""); };
+      const pnl = p.tmInv ? trInvPnl(size * pc / 100, entry, pr, dir) : (pr - entry) * size * pc / 100 * dir, roi = im ? pnl / (im * pc / 100) * 100 : NaN;
+      e.className = "ts-est " + (pnl >= 0 ? "up" : "dn"); e.textContent = "≈ " + (pnl >= 0 ? "+" : "") + (p.tmInv ? trNum(pnl, p.settle) + " " + p.settle : fmt(pnl, 2) + " USDT") + (isFinite(roi) ? " (" + (roi >= 0 ? "+" : "") + fmt(roi, 2) + "%)" : ""); };
     const add = (k: string, pre?: any) => { const r = document.createElement("div"); r.className = "tgt"; r.dataset.k = k; if (pre) r.dataset.oid = pre.o.id;
       r.innerHTML = '<span class="tk ' + k + '">' + k.toUpperCase() + '</span>' + ui.input({ cls: "p", ph: t("Preço de gatilho"), attrs: { class: "tp-p", inputmode: "decimal", "aria-label": t("Preço de gatilho") } }) +
         (mode === "part" ? ui.input({ cls: "q", type: "number", value: pre ? pre.pct : 50, unit: "%", attrs: { class: "tp-q", min: 1, max: 100, "aria-label": "%" } }) : "") +
@@ -833,12 +873,12 @@ function trTpslDlg(p: any): void {
       const drop = old.filter((x) => !keep.has(x.o.id));
       if (!want.length && !drop.length){ close(); return; }
       const acc = trAcc(); if (!acc) return; const okBtn = $("tsOk") as HTMLButtonElement; okBtn.disabled = true;
-      try { const ex = await trEx(acc, "swap");
-        if (want.length && !TR_STOP.swap.test(ex.id)) throw new Error(trNoStop(ex));
+      try { const ex = await trEx(acc, p.tmInv ? "inv" : "swap");
+        if (want.length && !TR_STOP[trKind(p.symbol, ex)].test(ex.id)) throw new Error(trNoStop(ex));
         const had = want.length ? await trTrigOpen(ex, p.symbol).catch(() => null) : null, cs = p.side === "long" ? "sell" : "buy";
         if (had) want.forEach((g) => { g.base = trTrigSum(ex, had, p.symbol, cs, g.price); });
         /* os novos entram antes de os antigos saírem: se a corretora recusar um novo, o antigo do mesmo tipo continua valendo */
-        const bad = !want.length ? [] : await trPlaceTpsl(ex, { symbol: p.symbol, closeSide: cs, size, targets: want, partial: mode === "part", hedged: trPosHedged(p), side: p.side, trig });
+        const bad = !want.length ? [] : await trPlaceTpsl(ex, { symbol: p.symbol, closeSide: cs, size, targets: want, partial: mode === "part", hedged: trPosHedged(p), side: p.side, trig, margin: p.marginMode });
         const now = ex.id === "bybit" && want.length ? await trTrigOpen(ex, p.symbol).catch(() => null) : null, left: string[] = [];   /* na Bybit o alvo novo pode ficar com o número do antigo */
         for (const x of drop){ if (bad.some((g) => g.kind === x.k)) continue;
           const re = now && now.find((o) => o.id === x.o.id); if (re && !trSamePx(ex, p.symbol, trOrdTrig(re), x.price)) continue;
@@ -896,7 +936,7 @@ function trAccMgr(onChange: () => void): void {
       if (await busy() || !(await trConfirm(t("Remover conta"), [accName(id), t("A chave é apagada deste aparelho. As ordens e posições abertas continuam na corretora, e o app deixa de acompanhá-las.")], false)) || await busy()) return;
       let gone = false; try { gone = await trVaultDel("ex:" + id); } catch (_) {}
       if (!gone){ toast(t("Conta não removida"), t("Não foi possível apagar a chave do cofre deste aparelho. Tente de novo.")); return; }   /* sem isso a chave ficaria guardada sem aparecer em lugar nenhum */
-      trInst.delete(id + ":swap"); trInst.delete(id + ":spot");
+      ["swap", "inv", "spot"].forEach((k) => trInst.delete(id + ":" + k));
       trAccsSave(trAccs().filter((a) => a.id !== id)); if (TR.acc === id){ TR.acc = ""; trUiSave(); } draw(); onChange(); trRender(); trLinesSync(); }));
     body.querySelectorAll("[data-chk]").forEach((b) => ((b as HTMLElement).onclick = () => { const a = trAccs().find((x) => x.id === (b as HTMLElement).dataset.chk); if (a) trKeyCheck(a); }));
   };
@@ -1007,7 +1047,7 @@ async function trPairKeep(it: any): Promise<string> {
   let kept = false; try { kept = await trVaultSet("ex:" + id, JSON.stringify(creds)); } catch (_) {}
   if (!kept) return t("Não foi possível guardar a chave no cofre do aparelho.");
   const acc: TrAcc = { id, ex: exId, label: String(a.label || "").slice(0, 40), demo: !!a.demo, at: Date.now() }; if (a.name) acc.name = String(a.name).slice(0, 60);
-  trInst.delete(id + ":swap"); trInst.delete(id + ":spot"); if (!trAccsSave(trAccs().filter((x) => x.id !== id).concat(acc))){ if (!cur) try { await trVaultDel("ex:" + id); } catch (_) {} return t("Armazenamento do app cheio"); } return "";
+  ["swap", "inv", "spot"].forEach((k) => trInst.delete(id + ":" + k)); if (!trAccsSave(trAccs().filter((x) => x.id !== id).concat(acc))){ if (!cur) try { await trVaultDel("ex:" + id); } catch (_) {} return t("Armazenamento do app cheio"); } return "";
 }
 function trPairReady(body: HTMLElement): boolean {
   if (!trPlat()){ body.innerHTML = '<p class="note">' + escH(t("O trade só funciona no app instalado (Windows ou Android).")) + "</p>"; return false; }
@@ -1103,9 +1143,13 @@ function trPane(): HTMLElement {
 }
 function trBal(): { free: number; ccy: string } {
   const b = trData.bal, m = trData.mkt; if (!b || !m) return { free: NaN, ccy: m ? m.quote : "USDT" };
-  const ccy = TR.kind === "spot" && TR.side === "sell" ? m.base : m.quote;
+  const ccy = TR.kind === "inv" ? m.settle || m.base : TR.kind === "spot" && TR.side === "sell" ? m.base : m.quote;
   return { free: +((b.free || {})[ccy] ?? (b[ccy] && b[ccy].free) ?? 0), ccy };
 }
+/* quantidade digitada em COIN-M → USD. "cont" = contratos, "coin" = na moeda, pela cotação */
+function trInvUsd(ex: any, m: any, q: number, px: number): number { return TR.unitInv === "cont" ? trTidy(q * trInvCs(ex, m)) : TR.unitInv === "coin" ? q * px : q; }
+const trInvUnit = (m: any) => (TR.unitInv === "cont" ? t("Contratos") : TR.unitInv === "coin" ? (m ? m.base : "") : "USD");
+const trQtyTxt = (x: number) => fmt(x, 2).replace(/[.,]0+$/, "");
 /* 0.46.3: barra de porcentagem de ponta a ponta — o centro da bolinha vai do começo ao fim da barra (0% na ponta
    esquerda, 100% na direita), com marcas em 0/25/50/75/100 e preenchimento até a bolinha; tocar além da ponta dá 0 ou 100 */
 function trSlider(el: HTMLElement, v0: number): void {
@@ -1123,7 +1167,7 @@ function trKeepScroll<T>(fn: () => T): T { const sc = document.querySelector("#t
   try { return fn(); } finally { if (sc && sc.scrollTop !== y) sc.scrollTop = y; } }
 function trRender(): void { trKeepScroll(trRender0); }
 function trRender0(): void {
-  const f = $("trForm"); if (!f) return; const acc = trAcc(), m = trData.mkt, fut = TR.kind === "swap", cs = trChartSym();
+  const f = $("trForm"); if (!f) return; const acc = trAcc(), m = trData.mkt, fut = TR.kind !== "spot", inv = TR.kind === "inv", cs = trChartSym();
   if (!trPlat()){ f.innerHTML = ui.empty("wallet", t("Negociar"), t("O trade só funciona no app instalado (Windows ou Android)."), ui.btn(t("Página de downloads"), { id: "trDl", kind: "main", icon: "download-simple" })); ($("trDl") as HTMLElement).onclick = () => window.open("https://tradingmiu.steify.com/downloads", "_blank", "noopener"); ($("trLists") as HTMLElement).innerHTML = ""; return; }
   if (!acc){ f.innerHTML = ui.empty("wallet", t("Negociar"), t("Conecte a carteira de uma corretora de cripto para operar dentro do app."), ui.btn(t("Conectar carteira"), { id: "trConn", kind: "main", icon: "plugs-connected" }));
     ($("trConn") as HTMLElement).onclick = trAccounts; ($("trLists") as HTMLElement).innerHTML = ""; return; }
@@ -1132,15 +1176,16 @@ function trRender0(): void {
   /* TP/SL digitado também sobrevive ao redesenho (a leitura periódica redesenha o formulário a cada 3 s) */
   const tSym = m ? m.symbol : "", tRows = f.dataset.sym !== tSym ? [] : Array.from(f.querySelectorAll("#trTpslRows .tgt")).map((r) => ({ k: (r as HTMLElement).dataset.k, v: Array.from(r.querySelectorAll("input")).map((i) => i.value), at: Array.from(r.querySelectorAll("input")).indexOf(document.activeElement as HTMLInputElement) })); f.dataset.sym = tSym;
   const bal = trBal(), dec = m ? Math.max(0, -Math.floor(Math.log10(+(m.precision && m.precision.price) || 0.01))) : 2;
-  const exNote = cs && m && cs.chartEx && cs.chartEx !== acc.ex.toUpperCase() ? '<span class="tr-warn">' + escH(t("gráfico da {0}", cs.chartEx)) + "</span>" : "";
+  const exNote = cs && m && cs.chartEx && cs.chartEx !== acc.ex.toUpperCase() ? '<span class="tr-warn">' + escH(t("gráfico da {0}", cs.chartEx)) + "</span>"
+    : inv && cs && m && cs.id !== trSymTxt(m.symbol) ? '<span class="tr-warn">' + escH(t("gráfico de {0}", cs.id)) + "</span>" : "";
   const seg = (id: string, cur: string, items: string[][]) => ui.seg(items as [string, string][], cur, { id });
   f.innerHTML =
     '<div class="tr-head">' + ui.btn(acc.label || trExName(acc), { id: "trAccB", cls: "tr-acc-b", kind: "quiet", tail: "caret-down" }) + (acc.demo ? ui.tag(t("teste"), "warn") : "") +
-      seg("trKind", TR.kind, [["swap", t("Futuros")], ["spot", t("Spot")]]) + ui.icon("dots-three", t("Opções"), { id: "trMore" }) + "</div>" +
-    '<div class="tr-sym"><b>' + escH(m ? m.symbol.replace(":USDT", "").replace("/", "") : cs ? cs.id : "—") + "</b>" + (m ? '<span class="tr-tag">' + (fut ? "Perp" : "Spot") + "</span>" : "") + exNote +
+      seg("trKind", TR.kind, trInvOk(acc) ? [["swap", "USDT-M"], ["inv", "COIN-M"], ["spot", t("Spot")]] : [["swap", t("Futuros")], ["spot", t("Spot")]]) + ui.icon("dots-three", t("Opções"), { id: "trMore" }) + "</div>" +
+    '<div class="tr-sym"><b>' + escH(m ? trSymTxt(m.symbol) : cs ? cs.id : "—") + "</b>" + (m ? '<span class="tr-tag">' + (inv ? "COIN-M" : fut ? "Perp" : "Spot") + "</span>" : "") + exNote +
       '<span class="tr-px">' + (isFinite(trData.price) ? fmt(trData.price, dec) : "") + "</span>" +
       (window.TM_MOBILE ? ui.icon("chart-line", t("Gráfico em miniatura"), { id: "trMiniB", on: !!TR.miniOn }) : "") + "</div>" +
-    (!m ? '<p class="note">' + escH(cs ? t("{0} não tem {1} na {2}. Troque o ativo do gráfico ou o tipo (Futuros/Spot).", cs.id, fut ? t("perpétuo") : t("spot"), trExName(acc)) : t("Selecione um gráfico.")) + "</p>" : "") +
+    (!m ? '<p class="note">' + escH(cs ? t("{0} não tem {1} na {2}. Troque o ativo do gráfico ou o tipo (Futuros/Spot).", cs.id, inv ? "COIN-M" : fut ? t("perpétuo") : t("spot"), trExName(acc)) : t("Selecione um gráfico.")) + "</p>" : "") +
     (fut && m ? '<div class="tr-fund"><span>' + escH(t("Funding / Contagem")) + '</span><b id="trFund">' + trFundTxt() + "</b></div>" : "") +
     '<div class="tr-main"><div class="tr-fcol">' +
     /* 0.46.5: saldo disponível no topo do formulário, como na corretora */
@@ -1152,7 +1197,7 @@ function trRender0(): void {
     seg("trType", TR.type, [["limit", t("Limite")], ["market", t("Mercado")], ["cond", t("Condicional")]]) +
     (TR.type === "cond" ? ui.input({ id: "trTrig", cls: "tr-form-in", lead: t("Gatilho"), unit: m ? m.quote : "", attrs: { inputmode: "decimal", autocomplete: "off" } }) : "") +
     (TR.type !== "market" ? ui.input({ id: "trPrice", cls: "tr-form-in", lead: t("Preço"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(t("Último"), { id: "trLast", kind: "quiet", sm: true }) }) : '<div class="u-in tr-form-in dis"><span>' + escH(t("Preço")) + "</span><span>" + escH(t("Melhor preço de mercado")) + "</span></div>") +
-    ui.input({ id: "trQty", cls: "tr-form-in", lead: t("Quantidade"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(m ? (TR.unit === "quote" ? m.quote : m.base) : "", { id: "trUnit", kind: "quiet", sm: true, tail: "caret-down" }) }) +
+    ui.input({ id: "trQty", cls: "tr-form-in", lead: t("Quantidade"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(m ? (inv ? trInvUnit(m) : TR.unit === "quote" ? m.quote : m.base) : "", { id: "trUnit", kind: "quiet", sm: true, tail: "caret-down" }) }) +
     '<div id="trPct" class="tm-sl" tabindex="0"><i class="tr"></i><i class="fl"></i>' + [0, 25, 50, 75, 100].map((v) => '<i class="mk" data-v="' + v + '" style="left:' + v + '%"></i>').join("") + '<b class="kn"></b></div>' +
     '<div class="tm-sl-t">' + [0, 25, 50, 75, 100].map((v) => '<span style="left:' + v + '%">' + v + (v === 100 ? "%" : "") + "</span>").join("") + "</div>" +
     (fut && TR.side === "open" || !fut ? ui.check("TP/SL", { id: "trTpsl", on: !!TR.tpsl }) : "") +
@@ -1189,13 +1234,16 @@ function trRender0(): void {
   on("trMargin", () => set("margin", TR.margin === "cross" ? "isolated" : "cross"));
   on("trPmode", async () => { if (!m) return; const to = !trData.hedge;
     if (!(await trConfirm(t("Modo de posição"), [to ? t("Mudar para Hedge: Long e Short do mesmo ativo ao mesmo tempo.") : t("Mudar para unidirecional (One-way): uma posição por ativo."),
+      inv ? (acc.ex === "bybit" ? t("Na Bybit vale para este ativo. Só dá para mudar sem posição e ordens abertas nele.") : t("Vale para todos os futuros desta conta, USDT-M e COIN-M. Só dá para mudar sem posições e ordens abertas.")) :
       acc.ex === "binance" ? t("Na Binance vale para todos os ativos de Futuros USDT-M. Só dá para mudar sem posições e ordens abertas.") : t("Na Bybit vale para este ativo. Só dá para mudar sem posição e ordens abertas nele.")]))) return;
-    try { const ex = await trEx(acc, "swap"); await ex.setPositionMode(to, m.symbol); trData.hedge = to; trHedgeMem.set(trHedgeKey(acc, m.symbol), { v: to, at: Date.now() });
+    try { const ex = await trEx(acc, TR.kind); await ex.setPositionMode(to, m.symbol); trData.hedge = to; if (acc.ex !== "bybit") trHedgeMem.clear(); trHedgeMem.set(trHedgeKey(acc, m.symbol), { v: to, at: Date.now() });
       trUiSave(); toast(t("Modo de posição"), to ? "Hedge" : t("Unidirecional")); trRender(); }
     catch (e) { toast(t("Não foi possível mudar o modo"), trErr(e)); } });
   on("trLev", async () => { const v = await ask(t("Alavancagem (1–125)"), String(TR.lev)); const n = Math.round(+v); if (n >= 1 && n <= 125) set("lev", n); });
   on("trLast", () => { const el = $("trPrice") as HTMLInputElement; if (el && isFinite(trData.price)) el.value = String(trData.price); });
-  on("trUnit", () => set("unit", TR.unit === "quote" ? "base" : "quote"));
+  on("trUnit", (e) => { if (!inv) return; const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), pick = (u: string) => { if (TR.unitInv === u) return; const el = $("trQty") as HTMLInputElement; if (el) el.value = ""; set("unitInv", u); };   /* apaga o número: 1 contrato, 1 USD e 1 BTC são coisas bem diferentes */
+    menu(r.left, r.bottom + 2, [["usd", "USD"], ["cont", t("Contratos")], ["coin", m ? m.base : ""]].map(([u, l]) => [(TR.unitInv === u ? "✓ " : "") + l, () => pick(u)]) as any); });
+  if (!inv) on("trUnit", () => set("unit", TR.unit === "quote" ? "base" : "quote"));
   on("trTpsl", (e) => set("tpsl", (e.target as HTMLInputElement).checked), "change");
   on("trRo", (e) => set("ro", (e.target as HTMLInputElement).checked), "change");
   on("trPo", (e) => set("po", (e.target as HTMLInputElement).checked), "change");
@@ -1210,12 +1258,17 @@ function trRender0(): void {
     else { add("tp"); add("sl"); }
     on("trAddTp", () => add("tp")); on("trAddSl", () => add("sl")); }
   const pct = $("trPct") as HTMLElement, qty = $("trQty") as HTMLInputElement;
+  const invEx = (acc && trInst.get(acc.id + ":inv")) || { id: acc.ex };
   const cost = () => { const q = +String(qty.value).replace(",", "."), px = TR.type === "market" ? trData.price : +String((($("trPrice") as HTMLInputElement) || { value: "" }).value).replace(",", ".") || trData.price;
+    if (inv){ const usd = m && q > 0 ? trInvUsd(invEx, m, q, px) : NaN, v = usd / px / (TR.lev || 1); ["trCostL", "trCostS"].forEach((id) => { const el = $(id); if (el) el.textContent = TR.side !== "close" && isFinite(v) && v > 0 ? trNum(v, m.base) + " " + m.base : "—"; }); return; }
     const base = TR.unit === "quote" ? q / (px || 1) : q, c = fut ? base * px / (TR.lev || 1) : base * px;
     ["trCostL", "trCostS"].forEach((id) => { const el = $(id); if (el) el.textContent = isFinite(c) && c > 0 ? fmt(c, 2) + " USDT" : "—"; }); };
   if (pct) trSlider(pct, 0);
   if (pct) (pct as any).oninput = () => { const b = trBal(), px = TR.type === "market" ? trData.price : +String((($("trPrice") as HTMLInputElement) || { value: "" }).value).replace(",", ".") || trData.price;
     if (!isFinite(b.free) || !(px > 0) || !m) return; const p = +(pct as any).value / 100;
+    if (inv){ const cs = trInvCs(invEx, m), held = Math.max(0, ...trData.pos.filter((x: any) => x.symbol === m.symbol).map((x: any) => +x.contracts || 0));   /* fechar: % da posição; abrir: % do saldo na moeda */
+      const usd = TR.side === "close" ? held * p : b.free * p * TR.lev * px * 0.995, whole = Math.floor(usd / cs + 1e-9);
+      qty.value = String(TR.unitInv === "cont" ? (TR.side === "close" ? trTidy(usd / cs) : whole) : TR.unitInv === "coin" ? +(usd / px).toFixed(8) : TR.side === "close" ? trTidy(usd) : trTidy(whole * cs)); cost(); return; }
     let base = TR.kind === "spot" && TR.side === "sell" ? b.free * p : b.free * p * (fut ? TR.lev : 1) / px * 0.995;
     qty.value = TR.unit === "quote" ? String(+(base * px).toFixed(2)) : String(+base.toFixed(8)); cost(); };
   if (qty) qty.oninput = cost; cost();
@@ -1244,7 +1297,7 @@ function trBookRender(): void {
   const sv = (bk.bids || []).reduce((a: number, x: number[]) => a + x[1], 0), sa = (bk.asks || []).reduce((a: number, x: number[]) => a + x[1], 0), pb = sv + sa ? Math.round(sv / (sv + sa) * 100) : 50;
   const row = (x: number[], c: string) => '<div class="tb-r ' + c + '" data-p="' + x[0].toFixed(dec) + '"><i style="width:' + Math.round(x[1] / mx * 100) + '%"></i><span>' + fmt(x[0], dec) + "</span><span>" + fmt(x[1], x[1] >= 100 ? 1 : x[1] >= 1 ? 3 : 4) + "</span></div>";
   const last = trData.price, d0 = m ? Math.max(0, -Math.floor(Math.log10(tick) + 1e-9)) : 2;
-  box.innerHTML = '<div class="tb-h"><span>' + escH(t("Preço")) + " (" + escH(m.quote) + ")</span><span>" + escH(t("Qtd.")) + " (" + escH(m.base) + ")</span></div>" +
+  box.innerHTML = '<div class="tb-h"><span>' + escH(t("Preço")) + " (" + escH(m.quote) + ")</span><span>" + escH(t("Qtd.")) + " (" + escH(m.inverse ? "USD" : m.base) + ")</span></div>" +
     asks.map((x) => row(x, "a")).join("") + '<div class="tb-mid" data-p="' + (isFinite(last) ? last : "") + '">' + (isFinite(last) ? fmt(last, d0) : "—") + "</div>" + bids.map((x) => row(x, "b")).join("") +
     '<div class="tb-ratio"><span class="b">' + pb + '%</span><i><b style="width:' + pb + '%"></b></i><span class="a">' + (100 - pb) + "%</span></div>" +
     ui.select([1, 10, 100, 1000].map((g) => [g, fmt(tick * g, Math.max(0, -Math.floor(Math.log10(tick * g) + 1e-9)))] as [number, string]), { id: "trGroup", value: TR.group || 1, sm: true });
@@ -1255,7 +1308,9 @@ function trBookRender(): void {
 setInterval(() => { const el = $("trFund"); if (el) el.textContent = trFundTxt(); }, 1000);
 /* 0.46.3: posições e ordens com os mesmos detalhes do app da corretora (PNL e ROI, tamanho, margem, taxa de margem,
    entrada, marca, liquidação, TP/SL da posição; ordens com tipo, horário, condição de gatilho, "fechar posição", somente reduzir) */
-const trSymTxt = (s: string) => String(s || "").replace(/:.*$/, "").replace("/", "");
+const trSymTxt = (s: string) => String(s || "").replace(/:.*$/, "").replace("/", "") + (trInvSym(s) ? String(s).replace(/^[^-]*/, "").replace("-", " ") : "");   /* COIN-M com vencimento: BTCUSD 270326 */
+const trSymLong = (s: string) => (trInvSym(s) ? trSymTxt(s) + " COIN-M" : String(s || "").replace(":USDT", ""));
+const trPerpTag = (s: string) => (!/:/.test(s) ? "Spot" : trInvSym(s) ? "COIN-M" : "Perp");
 function trOrdTrig(o: any): number { return +(o.triggerPrice || o.stopPrice || o.takeProfitPrice || o.stopLossPrice) || 0; }
 function trOrdKind(o: any): string { const ty = String(o.type || "").toLowerCase(), it = String(o.info && (o.info.type || o.info.orderType || o.info.stopOrderType || o.info.algoType) || "").toUpperCase();
   if (o.takeProfitPrice || /TAKE_PROFIT/.test(it) || ty.startsWith("take_profit")) return /MARKET/.test(it) || ty.endsWith("market") || !o.price ? "Take Profit Market" : "Take Profit Limit";
@@ -1277,13 +1332,13 @@ function trPosTpsl(p: any): { tp: number[]; sl: number[] } {
     const k = trOrdKind(o); if (/Take Profit/.test(k)) out.tp.push(trOrdTrig(o)); else if (/Stop/.test(k)) out.sl.push(trOrdTrig(o)); });
   return out; }
 /* 0.46.4: tocar no ativo de uma posição/ordem abre o gráfico dela (BINANCE:AAVEUSDT.P) no gráfico selecionado */
-function trOpenSym(sym: string): void { const acc = trAcc(); if (!acc || !sym) return; const m = String(sym).match(/^([^/]+)\/([^:]+)(:.+)?$/); if (!m) return;
+function trOpenSym(sym: string): void { const acc = trAcc(); if (!acc || !sym || (trInvSym(sym) && /-/.test(sym))) return; const m = String(sym).match(/^([^/]+)\/([^:]+)(:.+)?$/); if (!m) return;
   const chart = acc.ex.toUpperCase() + ":" + m[1] + m[2] + (m[3] ? ".P" : "");
   try { setSymbol(P.selected, chart); } catch (_) {}
   if (window.TM_MOBILE && !TR.miniOn){ const b = document.querySelector('#mNav [data-s="chart"]') as HTMLElement; if (b) b.click(); } }
 function trLists(): void { trKeepScroll(trLists0); }
 function trLists0(): void {
-  const box = $("trLists"); if (!box) return; const fut = TR.kind === "swap", m = trData.mkt;
+  const box = $("trLists"); if (!box) return; const fut = TR.kind !== "spot", m = trData.mkt;
   const same = (s: string) => !TR.hideOther || !m || s === m.symbol;
   /* 0.46.5: posições com maior retorno (ROI) no topo por padrão, com opção de ordenar por PNL, tamanho ou ativo */
   const roiOf = (p: any) => { const im = +p.initialMargin || +p.collateral || 0, pnl = +p.unrealizedPnl || 0; return p.percentage != null && isFinite(+p.percentage) ? +p.percentage : im ? pnl / im * 100 : pnl; };
@@ -1302,25 +1357,25 @@ function trLists0(): void {
   const kv = (k: string, v: string, cls = "") => '<div class="kv"><span>' + escH(k) + '</span><b class="' + cls + '">' + v + "</b></div>";
   if (L === "pos") html += pos.length ? pos.map((p: any) => { const i = trData.pos.indexOf(p);
     const pnl = +p.unrealizedPnl || 0, d = decFor(+p.entryPrice || +p.markPrice || 1), mk = trData.mkt && trData.mkt.symbol === p.symbol ? trData.mkt : null;
-    const size = Math.abs(+p.contracts || 0) * (+p.contractSize || 1), base = (p.symbol.split("/")[0] || "");
+    const size = Math.abs(+p.contracts || 0) * (+p.contractSize || 1), ccy = p.tmInv ? p.settle : "USDT", base = p.tmInv ? "USD" : (p.symbol.split("/")[0] || "");
     const im = +p.initialMargin || +p.collateral || 0, roi = isFinite(+p.percentage) && p.percentage != null ? +p.percentage : im ? pnl / im * 100 : NaN;
     const lev = +p.leverage || (im && +p.notional ? Math.round(Math.abs(+p.notional) / im) : 0), mr = +p.marginRatio;
     const cross = String(p.marginMode || (p.info && p.info.marginType) || "cross").toLowerCase().startsWith("cross");
     const ts = trPosTpsl(p), rp = p.info && (p.info.realizedPnl ?? p.info.cumRealisedPnl ?? p.info.curRealisedPnl), up = (x: number) => x >= 0 ? "up" : "dn";
-    return '<div class="tr-item tr-pos"><div class="l1"><span class="tr-ls ' + (p.side === "long" ? "l" : "s") + '">' + (p.side === "long" ? "L" : "S") + "</span>" + '<b class="tr-symlink" data-sym="' + escH(p.symbol) + '">' + escH(trSymTxt(p.symbol)) + '</b><span class="tr-tag">Perp</span><span class="tr-tag">' + escH(cross ? t("Cruzada") : t("Isolada")) + (lev ? " " + lev + "x" : "") + "</span></div>" +
-      '<div class="pnlrow"><div><span>PNL (' + escH(p.settle || "USDT") + ')</span><b class="' + up(pnl) + '">' + (pnl >= 0 ? "+" : "") + fmt(pnl, 2) + '</b></div><div class="r"><span>ROI</span><b class="' + up(isFinite(roi) ? roi : 0) + '">' + (isFinite(roi) ? (roi >= 0 ? "+" : "") + fmt(roi, 2) + "%" : "—") + "</b></div></div>" +
-      '<div class="grid3">' + kv(t("Tamanho") + " (" + base + ")", fmt(size, size >= 100 ? 1 : size >= 1 ? 3 : 4)) + kv(t("Margem") + " (USDT)", im ? fmt(im, 2) : "—") + kv(t("Taxa de margem"), isFinite(mr) && mr > 0 ? fmt(mr * 100, 2) + "%" : "—", "up") +
+    return '<div class="tr-item tr-pos"><div class="l1"><span class="tr-ls ' + (p.side === "long" ? "l" : "s") + '">' + (p.side === "long" ? "L" : "S") + "</span>" + '<b class="tr-symlink" data-sym="' + escH(p.symbol) + '">' + escH(trSymTxt(p.symbol)) + '</b><span class="tr-tag">' + trPerpTag(p.symbol) + '</span><span class="tr-tag">' + escH(cross ? t("Cruzada") : t("Isolada")) + (lev ? " " + lev + "x" : "") + "</span></div>" +
+      '<div class="pnlrow"><div><span>PNL (' + escH(p.settle || "USDT") + ')</span><b class="' + up(pnl) + '">' + (pnl >= 0 ? "+" : "") + (p.tmInv ? trNum(pnl, ccy) : fmt(pnl, 2)) + '</b></div><div class="r"><span>ROI</span><b class="' + up(isFinite(roi) ? roi : 0) + '">' + (isFinite(roi) ? (roi >= 0 ? "+" : "") + fmt(roi, 2) + "%" : "—") + "</b></div></div>" +
+      '<div class="grid3">' + kv(t("Tamanho") + " (" + base + ")", p.tmInv ? trQtyTxt(size) : fmt(size, size >= 100 ? 1 : size >= 1 ? 3 : 4)) + kv(t("Margem") + " (" + ccy + ")", im ? (p.tmInv ? trNum(im, ccy) : fmt(im, 2)) : "—") + kv(t("Taxa de margem"), isFinite(mr) && mr > 0 ? fmt(mr * 100, 2) + "%" : "—", "up") +
         kv(t("Entrada"), fmt(+p.entryPrice, d)) + kv(t("Marca"), isFinite(+p.markPrice) && +p.markPrice ? fmt(+p.markPrice, d) : "—") + kv(t("Liq."), +p.liquidationPrice > 0 ? fmt(+p.liquidationPrice, d) : "—", "liq") + "</div>" +
       '<div class="tpslrow"><span>' + escH(t("TP/SL da posição")) + '</span> <b class="up">' + (ts.tp.length ? ts.tp.map((x) => fmt(x, d)).join(", ") : "--") + '</b> / <b class="dn">' + (ts.sl.length ? ts.sl.map((x) => fmt(x, d)).join(", ") : "--") + '</b>' + ui.icon("pencil-simple", "TP/SL", { sm: true, data: { tpsl: i } }) + "</div>" +
-      (rp != null && rp !== "" && isFinite(+rp) ? '<div class="rprow"><span>' + escH(t("PNL realizado")) + ' (USDT)</span><b class="' + up(+rp) + '">' + (+rp >= 0 ? "+" : "") + fmt(+rp, 2) + "</b></div>" : "") +
+      (rp != null && rp !== "" && isFinite(+rp) ? '<div class="rprow"><span>' + escH(t("PNL realizado")) + ' (' + escH(ccy) + ')</span><b class="' + up(+rp) + '">' + (+rp >= 0 ? "+" : "") + (p.tmInv ? trNum(+rp, ccy) : fmt(+rp, 2)) + "</b></div>" : "") +
       '<div class="l3">' + ui.btn("TP/SL", { sm: true, data: { tpsl: i } }) + ui.btn(t("Fechar"), { sm: true, kind: "bad", data: { close: i } }) + "</div></div>"; }).join("") : '<p class="note">' + escH(t("Nenhuma posição aberta.")) + "</p>";
   else html += ord.length ? ord.map((o: any) => { const i = trData.ord.indexOf(o), trig = trOrdTrig(o), d = decFor(trig || +o.price || 1), close = trOrdClose(o), whole = close && !(+o.amount > 0);
     const wt = String(o.info && (o.info.workingType || o.info.triggerBy || o.info.tpTriggerBy) || "").toUpperCase(), ref = /MARK/.test(wt) ? t("Preço de marca") : t("Último preço");
     const kd = trOrdKind(o), cmp = !trig ? "" : /Take Profit|Stop/.test(kd) ? (/Take Profit/.test(kd) === (o.side === "buy") ? "≤" : "≥")
       : isFinite(trData.price) && trData.mkt && trData.mkt.symbol === o.symbol ? (trig <= trData.price ? "≤" : "≥") : "";
-    return '<div class="tr-item tr-ord"><div class="l1"><b class="tr-symlink" data-sym="' + escH(o.symbol) + '">' + escH(trSymTxt(o.symbol)) + '</b><span class="tr-tag">' + (/:/.test(o.symbol) ? "Perp" : "Spot") + '</span>' + ui.btn(t("Cancelar"), { sm: true, cls: "cx", data: { cancel: i } }) + "</div>" +
+    return '<div class="tr-item tr-ord"><div class="l1"><b class="tr-symlink" data-sym="' + escH(o.symbol) + '">' + escH(trSymTxt(o.symbol)) + '</b><span class="tr-tag">' + trPerpTag(o.symbol) + '</span>' + ui.btn(t("Cancelar"), { sm: true, cls: "cx", data: { cancel: i } }) + "</div>" +
       '<div class="l2o"><span class="' + (o.side === "buy" ? "up" : "dn") + '">' + escH(trOrdKind(o)) + " / " + escH(trOrdAct(o)) + "</span><span>" + escH(trTime(+o.timestamp)) + "</span></div>" +
-      (whole ? kv(t("Fechar posição"), escH(t("Sim"))) : kv(t("Quantidade"), String(o.amount ?? "—") + (+o.filled ? " · " + escH(t("Executado")) + " " + o.filled : ""))) +
+      (whole ? kv(t("Fechar posição"), escH(t("Sim"))) : kv(t("Quantidade"), String(o.amount ?? "—") + (trInvSym(o.symbol) ? " USD" : "") + (+o.filled ? " · " + escH(t("Executado")) + " " + o.filled : ""))) +
       kv(t("Preço"), +o.price ? fmt(+o.price, d) : escH(t("Mercado"))) + (trig ? kv(t("Condição"), escH(ref) + " " + cmp + " " + fmt(trig, d)) : "") + (close ? kv(t("Somente reduzir"), escH(t("Sim"))) : "") + "</div>"; }).join("")
     : '<p class="note">' + escH(t("Nenhuma ordem aberta.")) + "</p>";
   box.innerHTML = html;
@@ -1336,11 +1391,13 @@ function trLists0(): void {
 
 /* ---------- linhas no gráfico (posição, liquidação, TP/SL, ordens) ---------- */
 /* 0.51.1 (Configurações do gráfico › Negociação): mostrar ou não, e lucro/prejuízo em dinheiro, ticks ou % na posição e nos TP/SL */
-function trPnlTxt(diff: number, qty: number, entry: number, mode: string): string {
+/* inv (COIN-M): moeda em que o resultado é pago e direção da posição */
+function trPnlTxt(diff: number, qty: number, entry: number, mode: string, inv?: { ccy: string; dir: number }): string {
   if (!isFinite(diff) || !isFinite(entry) || entry <= 0) return "";
   const sg = (x: number) => (x >= 0 ? "+" : "");
   if (mode === "pct") { const v = diff / entry * 100; return sg(v) + fmt(v, 2) + "%"; }
   if (mode === "ticks") { const tk = (trData.mkt && trData.mkt.precision && +trData.mkt.precision.price) || 0, step = tk > 0 ? tk : 0;   /* ccxt: precisão em tamanho do tick */ if (!step) return ""; const v = Math.round(diff / step); return sg(v) + v + " ticks"; }
+  if (inv){ const x = trInvPnl(Math.abs(qty) || 0, entry, entry + diff * inv.dir, inv.dir); return isFinite(x) ? sg(x) + trNum(x, inv.ccy) + " " + inv.ccy : ""; }
   const v = diff * (Math.abs(qty) || 0); return sg(v) + fmt(v, 2) + " " + ((trData.mkt && trData.mkt.settle) || "USDT");
 }
 function trLinesFor(symbol: string, lk?: any): any[] {
@@ -1348,18 +1405,18 @@ function trLinesFor(symbol: string, lk?: any): any[] {
   if (lk && lk.trShow === false) return [];
   const pnl = !lk || lk.trPnl !== false, mPos = (lk && lk.trPnlPos) || "money", mBr = (lk && lk.trPnlBr) || "money";
   const sp = splitSym(symbol), tk = String(sp.t || ""), perp = /\.P$/i.test(tk), id = tk.replace(/\.P$/i, "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-  const same = (s: string) => String(s || "").replace(/:USDT$/, "").replace("/", "").toUpperCase() === id && (/:USDT$/.test(s) === perp);
+  const same = (s: string) => trInvSym(s) ? perp && trSymTxt(s) === id : String(s || "").replace(/:USDT$/, "").replace("/", "").toUpperCase() === id && (/:USDT$/.test(s) === perp);
   const out: any[] = [];
   const posL = trData.pos.filter((p: any) => same(p.symbol)), pos0 = posL[0];
   posL.forEach((p: any) => {
     const c = p.side === "long" ? "#26a69a" : "#ef5350", sgn = p.side === "long" ? 1 : -1, mk = +(p.markPrice || trData.price);
-    const pl = pnl ? (mPos === "money" && isFinite(+p.unrealizedPnl) ? ((+p.unrealizedPnl >= 0 ? "+" : "") + fmt(+p.unrealizedPnl, 2) + " " + ((trData.mkt && trData.mkt.settle) || "USDT")) : trPnlTxt((mk - +p.entryPrice) * sgn, +p.contracts, +p.entryPrice, mPos)) : "";
-    out.push({ price: +p.entryPrice, color: c, style: 1, width: 2,   /* 0.46.5: linha da operação pontilhada */ title: (p.side === "long" ? "Long " : "Short ") + p.contracts + (pl ? " · " + pl : "") });
+    const pl = pnl ? (mPos === "money" && isFinite(+p.unrealizedPnl) ? p.tmInv ? (+p.unrealizedPnl >= 0 ? "+" : "") + trNum(+p.unrealizedPnl, p.settle) + " " + p.settle : ((+p.unrealizedPnl >= 0 ? "+" : "") + fmt(+p.unrealizedPnl, 2) + " " + ((trData.mkt && trData.mkt.settle) || "USDT")) : trPnlTxt((mk - +p.entryPrice) * sgn, +p.contracts, +p.entryPrice, mPos, p.tmInv ? { ccy: p.settle, dir: sgn } : undefined)) : "";
+    out.push({ price: +p.entryPrice, color: c, style: 1, width: 2,   /* 0.46.5: linha da operação pontilhada */ title: (p.side === "long" ? "Long " : "Short ") + p.contracts + (p.tmInv ? " USD" : "") + (pl ? " · " + pl : "") });
     if (+p.liquidationPrice > 0) out.push({ price: +p.liquidationPrice, color: "#ff9800", style: 2, width: 1, title: t("Liq.") });
   });
   trData.ord.filter((o: any) => same(o.symbol)).forEach((o: any) => {
     const kd = trOrdKind(o), tg = trOrdTrig(o), tp = /Take Profit/.test(kd) ? tg : 0, sl = !tp && /Stop/.test(kd) ? tg : 0;
-    const br = (px: number) => { if (!pnl || !pos0) return ""; const sgn = pos0.side === "long" ? 1 : -1; const x = trPnlTxt((px - +pos0.entryPrice) * sgn, +o.amount || +pos0.contracts, +pos0.entryPrice, mBr); return x ? " · " + x : ""; };
+    const br = (px: number) => { if (!pnl || !pos0) return ""; const sgn = pos0.side === "long" ? 1 : -1; const x = trPnlTxt((px - +pos0.entryPrice) * sgn, +o.amount || +pos0.contracts, +pos0.entryPrice, mBr, pos0.tmInv ? { ccy: pos0.settle, dir: sgn } : undefined); return x ? " · " + x : ""; };
     if (tp) out.push({ price: +tp, color: "#26a69a", style: 1, width: 1, title: "TP " + (+o.amount ? o.amount : "") + br(+tp) });
     else if (sl) out.push({ price: +sl, color: "#ef5350", style: 1, width: 1, title: "SL " + (+o.amount ? o.amount : "") + br(+sl) });
     else if (o.price) out.push({ price: +o.price, color: o.side === "buy" ? "#4caf50" : "#e57373", style: 3, width: 1, title: (o.side === "buy" ? t("Compra") : t("Venda")) + " " + (o.amount || "") });
@@ -1370,6 +1427,7 @@ function trLinesFor(symbol: string, lk?: any): any[] {
 function trFillsFor(symbol: string): any[] {
   if (!trData.fills || !trData.fillsKey || !trData.mkt || trData.mkt.symbol !== trData.fillsKey) return [];
   const sp = splitSym(symbol), tk = String(sp.t || ""), perp = /\.P$/i.test(tk), id = tk.replace(/\.P$/i, "").replace(/[^A-Z0-9]/gi, "").toUpperCase(), s = trData.fillsKey;
+  if (trInvSym(s)) return perp && trSymTxt(s) === id ? trData.fills : [];
   return String(s || "").replace(/:USDT$/, "").replace("/", "").toUpperCase() === id && (/:USDT$/.test(s) === perp) ? trData.fills : [];
 }
 function trLinesSync(): void { if (typeof panes === "undefined") return; panes.forEach((p: any) => { try { if (p && p.series && p.syncLines) p.syncLines(); } catch (_) {} }); }

@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::Semaphore;
 
 const ALLOWED: &[&str] = &[
-    "fapi.binance.com", "api.binance.com", "api.bybit.com", "www.okx.com", "api.bitget.com", "open-api.bingx.com",
+    "fapi.binance.com", "dapi.binance.com", "api.binance.com", "api.bybit.com", "www.okx.com", "api.bitget.com", "open-api.bingx.com",
     "api.coingecko.com", "query1.finance.yahoo.com", "economic-calendar.tradingview.com", "api.coinbase.com",
     "api.binance.us", "api.alternative.me", "gamma-api.polymarket.com", "clob.polymarket.com", "api.elections.kalshi.com",
     "api.bcb.gov.br", "api.upbit.com", "api.gateio.ws", "api.kucoin.com", "api.mexc.com", "contract.mexc.com",
@@ -69,7 +69,7 @@ fn now_ms() -> u64 {
 }
 fn bn_budget(h: &str) -> Option<u64> {
     match h {
-        "fapi.binance.com" => Some(1200),
+        "fapi.binance.com" | "dapi.binance.com" => Some(1200),
         "api.binance.com" => Some(3000),
         _ => None,
     }
