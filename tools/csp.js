@@ -14,7 +14,7 @@ let HOSTS = null;
 function hosts(){
   if (HOSTS) return HOSTS;
   const files = fs.readdirSync(path.join(d, 'v5')).filter(f => /\.(ts|js)$/.test(f) && !/^i18n/.test(f)).map(f => 'v5/' + f).concat('shared/exchanges.js', 'mobile/mobile.js', 'mobile/shim.js');
-  const set = new Set(EXTRA);
+  const set = new Set(EXTRA.concat(JSON.parse(fs.readFileSync(path.join(d, 'vendor/ccxt-ws-hosts.json'), 'utf8'))));   /* livro de ofertas ao vivo (trFeed) */
   for (const f of files) for (const m of fs.readFileSync(path.join(d, f), 'utf8').matchAll(/\b(https|wss):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(:\d+)?/gi)) if (!LINKS.has(m[2].toLowerCase())) set.add((m[1] + '://' + m[2] + (m[3] === ':443' ? '' : m[3] || '')).toLowerCase());
   return HOSTS = [...set].sort();
 }

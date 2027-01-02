@@ -23,6 +23,11 @@ const walk = (v, ex) => { if (typeof v === 'string'){ const u = v.replace(/\{hos
 for (const id of ids){ try { const ex = new ccxt[id](); Object.entries(ex.urls || {}).forEach(([k, v]) => { if (!/^(www|doc|fees|referral|logo|api_management|discount)$/i.test(k)) walk(v, ex); });
   (ex.hostnames || []).forEach((h) => hosts.add(String(h).toLowerCase())); } catch (_) {} }
 fs.writeFileSync(path.join(root, 'vendor/ccxt-hosts.json'), JSON.stringify([...hosts].sort()));
+/* servidores de tempo real (só os de produção) para a política da página: tools/csp.js */
+const ws = new Set(), wsWalk = (v, ex) => { if (typeof v === 'string'){ try { const u = new URL(v.replace(/\{hostname\}/g, ex.hostname || '').replace(/\{[^}]+\}/g, 'x')); if (u.protocol === 'wss:') ws.add('wss://' + u.host); } catch (_) {} }
+  else if (v && typeof v === 'object') Object.values(v).forEach((x) => wsWalk(x, ex)); };
+for (const id of ids.filter(pro)){ try { const ex = new ccxt.pro[id](); wsWalk(ex.urls.api, ex); } catch (_) {} }
+fs.writeFileSync(path.join(root, 'vendor/ccxt-ws-hosts.json'), JSON.stringify([...ws].sort()));
 console.log(ids.length, 'corretoras;', hosts.size, 'domínios');
 /* nomes das corretoras no shared/exchanges.js (fonte "cx" dos gráficos, alertas e busca) */
 const names = {}; for (const id of ids){ try { names[id] = new ccxt[id]().name || id; } catch (_) { names[id] = id; } }
