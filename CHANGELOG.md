@@ -5,17 +5,23 @@ What changes in each TradingMiu version (Windows, macOS, Linux, Android and web)
 
 ## 1.0.5 — 2026
 **Português**
-- Replay de barras: nova função para voltar no tempo e ver o gráfico avançar vela a vela.
-- Alertas, desenhos e listas: correção na sincronização entre janelas e aparelhos.
-- Celular: voltar agora leva à lista de ativos.
-- Agentes de IA via MCP (computador): agora também comandam gráficos, layouts, indicadores, desenhos e listas, sem enviar ordens.
+- Replay de barras: volte no tempo e veja o gráfico vela a vela.
+- Negociar: tela mais simples, livro e preço em tempo real, COIN-M na Binance, Bybit e OKX e correção nas ordens da OKX.
+- Preços e alertas: correção após quedas de conexão.
+- Alertas, desenhos e listas: correção na sincronização.
+- Celular: voltar leva à lista de ativos.
+- Agentes de IA via MCP (computador): agora comandam o app, sem enviar ordens.
+- Visual: nova cor de destaque.
 - Correções menores de bugs.
 
 **English**
-- Bar replay: new feature to go back in time and watch the chart move forward candle by candle.
-- Alerts, drawings and lists: fix to syncing between windows and devices.
-- Phone: going back now takes you to the asset list.
-- AI agents via MCP (desktop): they can now also control charts, layouts, indicators, drawings and lists, without sending orders.
+- Bar replay: go back in time and watch the chart move candle by candle.
+- Trade: simpler screen, real-time order book and price, COIN-M on Binance, Bybit and OKX, and a fix to OKX orders.
+- Prices and alerts: fix after connection drops.
+- Alerts, drawings and lists: fix to syncing.
+- Phone: going back takes you to the asset list.
+- AI agents via MCP (desktop): they now control the app, without sending orders.
+- Look: new accent color.
 - Minor bug fixes.
 
 ## 1.0.4 — 2026
