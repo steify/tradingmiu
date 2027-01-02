@@ -107,6 +107,44 @@ function calcInd(ind?, bars?){
 /* ----------------------------------------------------------------------
    Dados de outros tempos gráficos (equivalente ao request.security)
    ---------------------------------------------------------------------- */
+/* velas ao vivo de outro tempo gráfico ou ativo (TfData e symData): o = {src:{src, s}, plan, base, bars, seen}.
+   App suspenso ou conexão caída: a vela nova chegava e era emendada logo depois da última conhecida, sem as do meio — o
+   request.security de 1h ficava sem as velas das horas paradas e as EMAs saíam erradas até reabrir o app (jan/2027). */
+async function feedHeal(o?){
+  if (o.healing) return false;
+  o.healing = true; o.healAt = Date.now();
+  try {
+    const {src, s} = o.src, nat = o.plan.nat, st = ivSec(nat) * 1000, lastT = o.base.length ? o.base[o.base.length - 1].t : 0;
+    let fresh = await loadBarsRaw(src, s, nat);
+    for (let k = 0; k < 6 && fresh.length && fresh[0].t > lastT + st; k++){   // buraco maior que uma página
+      const older = await loadBarsRaw(src, s, nat, fresh[0].t - 1), add = older.filter((x?) => x.t < fresh[0].t);
+      if (!add.length) break; fresh = add.concat(fresh);
+    }
+    if (!fresh.length) return false;
+    const end = fresh[fresh.length - 1].t;
+    o.base = o.base.filter((x?) => x.t < fresh[0].t).concat(fresh, o.base.filter((x?) => x.t > end));
+    o.bars = aggregate(o.base, o.plan).map((x?) => ({t:x.t, o:x.o, h:x.h, l:x.l, c:x.c, v:x.v || 0}));
+    return true;
+  } catch(e){ console.warn("velas de outro tempo", e); return false; }
+  finally { o.healing = false; }
+}
+/* vela nativa ao vivo → base e vela agregada. done: avisa quando as velas mudaram; forced: o buraco já foi conferido (mercado fechado) */
+function feedNat(o?, b?, done?, forced?){
+  const now = Date.now(), quiet = now - (o.seen || now) > 30000, B = o.base, last = B[B.length - 1]; o.seen = now;
+  if (!forced && last && o.plan.nat !== "M" && b.t > last.t + ivSec(o.plan.nat) * 1500){
+    if (!o.healing && now - (o.healAt || 0) > 5000) feedHeal(o).then((ok?) => { if (ok) feedNat(o, b, done, true); });
+    return;
+  }
+  if (last && b.t === last.t) B[B.length - 1] = {...b}; else if (!last || b.t > last.t) B.push({...b}); else return;
+  const bt = bucketOf(b.t, o.plan), A = o.bars, la = A[A.length - 1];
+  let agg = null;
+  for (let i = B.length - 1; i >= 0 && bucketOf(B[i].t, o.plan) === bt; i--){ const x = B[i];
+    agg = agg ? {t:bt, o:x.o, h:Math.max(agg.h, x.h), l:Math.min(agg.l, x.l), c:agg.c, v:agg.v + (x.v || 0)} : {t:bt, o:x.o, h:x.h, l:x.l, c:x.c, v:x.v || 0}; }
+  if (la && la.t === bt) A[A.length - 1] = agg; else if (!la || bt > la.t) A.push(agg);
+  if (done) done();
+  /* ficou sem receber nada: a última vela conhecida pode ter fechado com outro valor */
+  if (!forced && quiet && !o.healing && now - (o.healAt || 0) > 60000) feedHeal(o).then((ok?) => { if (ok && done) done(); });
+}
 class TfData { [k: string]: any;
   constructor(pane?, tf?){ this.pane = pane; this.tf = tf; this.bars = []; this.ready = this.load(); }
   async load(){
@@ -134,21 +172,14 @@ class TfData { [k: string]: any;
       }
     }
     this.bars = aggregate(base, plan).map((b?) => ({t:b.t, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v || 0}));   // com volume: request.security(..., volume) em outro tempo gráfico dava 0
-    this.base = base; this.used = Date.now();
+    this.base = base; this.used = this.seen = Date.now(); this.src = src; this.plan = plan;
     /* ao vivo pelas velas da corretora (como o gráfico): antes só o tick() dos indicadores embutidos atualizava; o Pine lia estas velas
        e, num gráfico aberto há horas, o request.security de 1h/5m ficava parado no valor da abertura (RSI Bands, 19/11) */
-    if (typeof Hub === "object" && Hub && Hub.sub) this.unsub = Hub.sub(src.src, src.s, plan.nat, (b?) => this.onNat(b, plan));
+    if (typeof Hub === "object" && Hub && Hub.sub) this.unsub = Hub.sub(src.src, src.s, plan.nat, (b?) => this.onNat(b));
   }
-  onNat(b?, plan?){
+  onNat(b?){
     if (Date.now() - this.used > 600000){ this.stop(); return; }   /* ninguém usa há 10 min: solta a assinatura */
-    const B = this.base, last = B[B.length - 1];
-    if (last && b.t === last.t) B[B.length - 1] = {...b}; else if (!last || b.t > last.t) B.push({...b}); else return;
-    const bt = bucketOf(b.t, plan), A = this.bars, la = A[A.length - 1];
-    let agg = null;
-    for (let i = B.length - 1; i >= 0 && bucketOf(B[i].t, plan) === bt; i--){ const x = B[i];
-      agg = agg ? {t:bt, o:x.o, h:Math.max(agg.h, x.h), l:Math.min(agg.l, x.l), c:agg.c, v:agg.v + (x.v || 0)} : {t:bt, o:x.o, h:x.h, l:x.l, c:x.c, v:x.v || 0}; }
-    if (!agg) return;
-    if (la && la.t === bt) A[A.length - 1] = agg; else if (!la || bt > la.t) A.push(agg);
+    feedNat(this, b);
   }
   stop(){ this.stopped = true; if (this.unsub){ try { this.unsub(); } catch(e) {} this.unsub = null; } }
   tick(price?){   // atualiza a barra corrente com o preço ao vivo
@@ -156,6 +187,7 @@ class TfData { [k: string]: any;
     if (!this.bars.length) return;
     const t = tfBucket(this.tf, Date.now()), last = this.bars[this.bars.length - 1];
     if (t === last.t){ last.c = price; last.h = Math.max(last.h, price); last.l = Math.min(last.l, price); }
+    else if (t > tfNext(this.tf, last.t) && this.plan && (this.healing || Date.now() - (this.healAt || 0) > 60000)) feedHeal(this);   // pulou velas: busca as que faltam antes de abrir a atual
     else if (t > last.t) this.bars.push({t, o:price, h:price, l:price, c:price, v:0});
   }
   closes(){ return this.bars.map((b?) => b.c); }
