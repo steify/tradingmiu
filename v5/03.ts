@@ -42,6 +42,9 @@ function feedOf(sym?){
   if (sym.startsWith("KALSHI:")) return {src:"ks", s:sym.slice(7)};
   if (sym.startsWith("BCB:") && BCB_SERIES[sym.slice(4)]) return {src:"bc", s:sym.slice(4)};
   const ex = sym.slice(0, i), t = sym.slice(i + 1), perp = /\.P$|PERP$/.test(t), core = t.replace(/\.P$/, "").replace(/PERP$/, "");
+  /* COIN-M: BTCUSD.P, como no TradingView (a margem é na moeda) */
+  if (perp && /USD$/.test(core) && ex === "BINANCE") return {src:"bd", s:core + "_PERP"};
+  if (perp && /USD$/.test(core) && ex === "BYBIT") return {src:"yi", s:core};
   if (ex === "BINANCE") return {src:perp ? "bf" : "bs", s:core};
   if (ex === "BYBIT") return {src:perp ? "yl" : "ys", s:core};
   if (ex === "BINANCEUS" && !perp) return {src:"bu", s:core};
@@ -63,12 +66,13 @@ function savePredMeta(){ try { const ks = Object.keys(predMeta); if (ks.length >
 function predRows(pts?){ pts = pts.filter((p?) => isFinite(p[0]) && isFinite(p[1])).sort((a?, b?) => a[0] - b[0]);
   const out = []; pts.forEach((p?, i?) => { const o = i ? pts[i - 1][1] : p[1]; if (out.length && out[out.length - 1].t === p[0]) out.pop(); out.push({t:p[0], o, h:Math.max(o, p[1]), l:Math.min(o, p[1]), c:p[1], v:0}); }); return out; }
 function yahooFeed(sym?){ const y = yhOf(sym); return y ? (YH_VIA[y] ? {src:"yh", s:y, via:YH_VIA[y]} : {src:"yh", s:y}) : null; }
-const SRC_NAME = {cx:"CCXT", bf:"Binance", bs:"Binance", yl:"Bybit", ys:"Bybit", ok:"OKX", oks:"OKX", bg:"Bitget", bgs:"Bitget", bx:"BingX", hl:"Hyperliquid", cg:"CoinGecko", yh:"Yahoo Finance", cb:"Coinbase", bu:"Binance.US", fg:"Alternative.me", pm:"Polymarket", ks:"Kalshi", bc:"Banco Central"};
+const SRC_NAME = {cx:"CCXT", bf:"Binance", bs:"Binance", bd:"Binance", yi:"Bybit", yl:"Bybit", ys:"Bybit", ok:"OKX", oks:"OKX", bg:"Bitget", bgs:"Bitget", bx:"BingX", hl:"Hyperliquid", cg:"CoinGecko", yh:"Yahoo Finance", cb:"Coinbase", bu:"Binance.US", fg:"Alternative.me", pm:"Polymarket", ks:"Kalshi", bc:"Banco Central"};
 Object.assign(SRC_NAME, TM_EX.names);
 /* fonte usada pelos gráficos; no navegador algumas APIs bloqueiam o histórico (CORS) e há alternativa */
 function chartSource(sym?){
   const f = feedOf(sym); if (!f || f.src === "cg") return null;
   if (!IS_APP && f.src === "bf") return {src:"yl", s:f.s, via:(f.via ? f.via + " · " : "") + t("histórico Bybit")};
+  if (!IS_APP && f.src === "bd") return {src:"yi", s:f.s.replace("_PERP", ""), via:t("histórico Bybit")};
   if (!IS_APP && f.src === "bx"){ const pr = f.s.split("-"); return {src:"ok", s:pr[0] + "-" + pr[1] + "-SWAP", via:t("OKX (BingX só no app)")}; }
   return f;
 }
@@ -105,6 +109,9 @@ const WsApi = (() => {
   return { async call(method?, params?): Promise<any>{ const s = await conn(); const id = "q" + (++n); return new Promise((res?, rej?) => { wait.set(id, {res, rej}); s.send(JSON.stringify({id, method, params})); }); } };
 })();
 const bnRow = (k?) => ({t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5]});
+/* COIN-M da Binance: o volume (k[5]) vem em contratos; o volume na moeda é o k[7] */
+const bdRow = (k?) => ({t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[7]});
+const yiRow = (k?) => ({t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[6]});
 const clean = (rows?) => { const m = new Map(); rows.forEach((r?) => { if (isFinite(r.t) && isFinite(r.c)) m.set(r.t, r); }); return [...m.values()].sort((a?, b?) => a.t - b.t); };
 /* cache curto do histórico: trocar de aba ou recarregar não repete as mesmas consultas */
 const barCache = new Map();
@@ -147,6 +154,15 @@ async function loadBarsRaw(src?, s?, nat?, endMs?){
       if (e.limited && BY_STR[nat]){ warnBn(); return viaAlt(); }
       throw e;
     }
+  }
+  if (src === "bd"){
+    const u = "https://dapi.binance.com/dapi/v1/klines?symbol=" + s + "&interval=" + BN_STR[nat] + "&limit=499" + (endMs ? "&endTime=" + endMs : "");
+    return clean((await httpJSON(u)).map(bdRow));
+  }
+  if (src === "yi"){
+    const j = await httpJSON("https://api.bybit.com/v5/market/kline?category=inverse&symbol=" + s + "&interval=" + BY_STR[nat] + "&limit=1000" + (endMs ? "&end=" + endMs : ""));
+    if (j.retCode !== 0) throw new Error(j.retMsg);
+    return clean(j.result.list.map(yiRow));
   }
   if (src === "bs"){
     if (IS_APP){
@@ -254,6 +270,8 @@ const Hub = (() => {
     bf:{url:"wss://fstream.binance.com/market/stream", key:(s?, n?) => s.toLowerCase() + "@kline_" + BN_STR[n]},
     bs:{url:"wss://stream.binance.com:9443/stream", key:(s?, n?) => s.toLowerCase() + "@kline_" + BN_STR[n]},
     bu:{url:"wss://stream.binance.us:9443/stream", key:(s?, n?) => s.toLowerCase() + "@kline_" + BN_STR[n]},
+    bd:{url:"wss://dstream.binance.com/stream", key:(s?, n?) => s.toLowerCase() + "@kline_" + BN_STR[n]},
+    yi:{url:"wss://stream.bybit.com/v5/public/inverse", key:(s?, n?) => "kline." + BY_STR[n] + "." + s},
     yl:{url:"wss://stream.bybit.com/v5/public/linear", key:(s?, n?) => "kline." + BY_STR[n] + "." + s},
     ys:{url:"wss://stream.bybit.com/v5/public/spot", key:(s?, n?) => "kline." + BY_STR[n] + "." + s},
     ok:{url:"wss://ws.okx.com/ws/v5/business", key:(s?, n?) => "candle" + OK_STR[n] + "|" + s},
@@ -268,8 +286,8 @@ const Hub = (() => {
   function msgs(src?, op?, keys?){   // mensagens de inscrição por fonte
     const add = op === "add", out = [];
     const chunk = (arr?, n?) => { const r = []; for (let i = 0; i < arr.length; i += n) r.push(arr.slice(i, i + n)); return r; };
-    if (src === "bf" || src === "bs" || src === "bu") chunk(keys, 150).forEach((c?) => out.push({method:add ? "SUBSCRIBE" : "UNSUBSCRIBE", params:c, id:++idn}));
-    else if (src === "yl" || src === "ys") chunk(keys, 10).forEach((c?) => out.push({op:add ? "subscribe" : "unsubscribe", args:c}));
+    if (src === "bf" || src === "bs" || src === "bu" || src === "bd") chunk(keys, 150).forEach((c?) => out.push({method:add ? "SUBSCRIBE" : "UNSUBSCRIBE", params:c, id:++idn}));
+    else if (src === "yl" || src === "ys" || src === "yi") chunk(keys, 10).forEach((c?) => out.push({op:add ? "subscribe" : "unsubscribe", args:c}));
     else if (src === "ok" || src === "oks") chunk(keys, 50).forEach((c?) => out.push({op:add ? "subscribe" : "unsubscribe", args:c.map((k?) => { const [channel, instId] = k.split("|"); return {channel, instId}; })}));
     else if (src === "bg" || src === "bgs") chunk(keys, 50).forEach((c?) => out.push({op:add ? "subscribe" : "unsubscribe", args:c.map((k?) => { const [instType, channel, instId] = k.split("|"); return {instType, channel, instId}; })}));
     else if (src === "bx") keys.forEach((k?) => out.push({id:"s" + (++idn), reqType:add ? "sub" : "unsub", dataType:k}));
@@ -277,8 +295,8 @@ const Hub = (() => {
     return out;
   }
   function parse(src?, m?){   // → [[chave, barra]]
-    if (src === "bf" || src === "bs" || src === "bu"){ if (!m.stream || !m.data || !m.data.k) return []; const k = m.data.k; return [[m.stream, {t:k.t, o:+k.o, h:+k.h, l:+k.l, c:+k.c, v:+k.v}]]; }
-    if (src === "yl" || src === "ys"){ if (!m.topic || !m.data) return []; const d = m.data[m.data.length - 1]; return [[m.topic, {t:+d.start, o:+d.open, h:+d.high, l:+d.low, c:+d.close, v:+d.volume}]]; }
+    if (src === "bf" || src === "bs" || src === "bu" || src === "bd"){ if (!m.stream || !m.data || !m.data.k) return []; const k = m.data.k; return [[m.stream, {t:k.t, o:+k.o, h:+k.h, l:+k.l, c:+k.c, v:src === "bd" ? +k.q : +k.v}]]; }
+    if (src === "yl" || src === "ys" || src === "yi"){ if (!m.topic || !m.data) return []; const d = m.data[m.data.length - 1]; return [[m.topic, {t:+d.start, o:+d.open, h:+d.high, l:+d.low, c:+d.close, v:src === "yi" ? +d.turnover : +d.volume}]]; }
     if (src === "ok" || src === "oks"){ if (!m.arg || !m.data) return []; const d = m.data[m.data.length - 1]; return [[m.arg.channel + "|" + m.arg.instId, {t:+d[0], o:+d[1], h:+d[2], l:+d[3], c:+d[4], v:src === "ok" ? +d[6] : +d[5]}]]; }
     if (src === "bg" || src === "bgs"){ if (!m.arg || !m.data || !m.data.length) return []; const d = m.data[m.data.length - 1]; return [[m.arg.instType + "|" + m.arg.channel + "|" + m.arg.instId, {t:+d[0], o:+d[1], h:+d[2], l:+d[3], c:+d[4], v:+d[5]}]]; }
     if (src === "bx"){ if (!m.dataType || !m.data || !m.data.length) return []; const d = m.data[m.data.length - 1]; return [[m.dataType, {t:+d.T, o:+d.o, h:+d.h, l:+d.l, c:+d.c, v:+d.v}]]; }
@@ -315,7 +333,7 @@ const Hub = (() => {
     ws.onclose = () => { if (h.ws !== ws) return; h.ws = null; clearInterval(h.ping); retry(src); };
     /* a Binance não responde a "ping" de texto: pedir a lista de inscrições serve para saber se a conexão está viva */
     const bn = () => JSON.stringify({method:"LIST_SUBSCRIPTIONS", id:++idn});
-    const ping = {bf:bn, bs:bn, bu:bn, yl:'{"op":"ping"}', ys:'{"op":"ping"}', ok:"ping", oks:"ping", bg:"ping", bgs:"ping", hl:'{"method":"ping"}'}[src];
+    const ping = {bf:bn, bs:bn, bu:bn, bd:bn, yi:'{"op":"ping"}', yl:'{"op":"ping"}', ys:'{"op":"ping"}', ok:"ping", oks:"ping", bg:"ping", bgs:"ping", hl:'{"method":"ping"}'}[src];
     if (ping) h.ping = setInterval(() => { if (ws.readyState === 1) ws.send(typeof ping === "function" ? ping() : ping); }, 20000);
   }
   function retry(src?){ const h = H[src]; if (!h.again) h.again = setTimeout(() => connect(src), Math.min(30000, 3000 * 1.6 ** h.tries++)); }
@@ -331,6 +349,13 @@ const Hub = (() => {
       const [s, iv] = k.split("@kline_"), base = {bf:"https://fapi.binance.com/fapi/v1", bs:"https://api.binance.com/api/v3", bu:"https://api.binance.us/api/v3"}[src];
       return clean((await httpJSON(base + "/klines?symbol=" + s.toUpperCase() + "&interval=" + iv + "&limit=1")).map(bnRow));
     }
+    if (src === "bd" && !bnLimited()){
+      const [s, iv] = k.split("@kline_"); return clean((await httpJSON("https://dapi.binance.com/dapi/v1/klines?symbol=" + s.toUpperCase() + "&interval=" + iv + "&limit=1")).map(bdRow));
+    }
+    if (src === "yi"){
+      const [, iv, s] = k.split("."), j = await httpJSON("https://api.bybit.com/v5/market/kline?category=inverse&symbol=" + s + "&interval=" + iv + "&limit=1");
+      return j.retCode === 0 ? clean(j.result.list.map(yiRow)) : [];
+    }
     if (src === "yl" || src === "ys"){
       const [, iv, s] = k.split("."), j = await httpJSON("https://api.bybit.com/v5/market/kline?category=" + (src === "yl" ? "linear" : "spot") + "&symbol=" + s + "&interval=" + iv + "&limit=1");
       return j.retCode === 0 ? clean(j.result.list.map(bnRow)) : [];
@@ -338,7 +363,7 @@ const Hub = (() => {
     return [];
   }
   async function poll(src?){
-    const h = H[src]; if (h.polling || !/^(bf|bs|bu|yl|ys)$/.test(src)) return;
+    const h = H[src]; if (h.polling || !/^(bf|bs|bu|bd|yl|ys|yi)$/.test(src)) return;
     h.polling = true; h.pollAt = Date.now(); const seen = h.data, keys = [...h.subs.keys()];
     const run = async () => { for (let k; (k = keys.shift()) && h.data === seen;){
       try { const rows = await lastBars(src, k); if (h.data !== seen) return;   // o tempo real voltou: vale ele
