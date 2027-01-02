@@ -1369,7 +1369,7 @@ function trRender0(): void {
 /* busca de ativo do painel: abre filtrada pela corretora da conta e pelo tipo (spot, ou perpétuo = ".P") */
 function trSymSearch(acc: TrAcc): void {
   const id = acc.ex.replace(/^(my)?okx(us)?$/, "okx").replace(/(.)(futures|usdm|advanced|exchange|international)$/, "$1"), code = id.toUpperCase(), src = SRC_LBL[code] || code, spot = TR.kind === "spot";
-  const find = () => openSearch("", { src, only: (s: string) => srcOf(s) === src && (TR.kind === "inv" ? /USD\.P$/i.test(s) : /\.P$/i.test(s) !== spot), pick: (s: string) => setSymbol(P.selected, s) });
+  const find = () => openSearch("", { src, only: (s: string) => srcOf(s) === src && /\.P$/i.test(s) !== spot && (spot || !trInvOk(acc) || /USD\.P$/i.test(s) === (TR.kind === "inv")), pick: (s: string) => setSymbol(P.selected, s) });
   find();
   /* corretora que a busca ainda não conhece: pede a lista de ativos dela */
   loadUniverse().then(() => { if (!TM_EX.CX || !TM_EX.CX[id] || TM_EX.CX_SKIP.has(id) || cxLoaded.has(id) || (universe || []).some((s: string) => srcOf(s) === src)) return; cxLoaded.add(id);
