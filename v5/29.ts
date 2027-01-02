@@ -379,13 +379,24 @@ async function fdStart(k: string, acc: TrAcc, kind: any, cs: any, redo: number):
   f.sym = m.symbol;
   const L = window.TmCcxt, id = trProId(acc, kind), C = L && L[id], live = (window.TmCcxtPro || []).includes(id) && typeof WebSocket !== "undefined";
   /* instância própria, sem chave: as consultas do livro não esperam na fila das privadas */
-  if (C) try { const p = new C({ enableRateLimit: true, options: { defaultType: kind, watchOrderBookLimit: 500, tradesLimit: 50 } }); p.fetchImplementation = trFetch; if (acc.demo) trDemo(p); p.setMarkets(f.ex.markets, f.ex.currencies); f.pro = p; } catch (_) { f.pro = null; }
+  if (C) try { const p = new C({ enableRateLimit: true, options: { defaultType: kind, watchOrderBookLimit: 500, tradesLimit: 50 } }); p.fetchImplementation = trFetch; if (acc.demo) trDemo(p); p.setMarkets(f.ex.markets, f.ex.currencies); fdUnzip(p); f.pro = p; } catch (_) { f.pro = null; }
   const has = (f.pro && live && f.pro.has) || {}; f.ws = !!has.watchOrderBook;
   fdRest(f);
   if (has.watchOrderBook) fdWatch(f, () => f.pro.watchOrderBook(f.sym, acc.ex === "bybit" ? 200 : undefined), (ob) => { f.bookAt = Date.now(); f.odd = 0; fdBook(f, trBookCoin(f.ex, f.sym, fdLevels(f.sym, ob))); });
   if (has.watchTrades) fdWatch(f, () => f.pro.watchTrades(f.sym, undefined, undefined, acc.ex === "binance" ? { name: "aggTrade" } : {}), (l) => {
     let last: any = null; (l || []).forEach((x: any) => { if (+x.price > 0 && (!last || (+x.timestamp || 0) >= (+last.timestamp || 0))) last = x; });
     if (!last || (+last.timestamp || 0) < f.pxTs) return; f.pxTs = +last.timestamp || 0; f.pxAt = Date.now(); f.oddPx = 0; trPxSet(acc, f.sym, +last.price); });
+}
+/* BingX, HTX e outras mandam o tempo real compactado, e o CCXT não consegue abrir isso no navegador (fecha a conexão na primeira
+   mensagem): aqui a mensagem é aberta antes, na ordem de chegada, e entregue a ele já em texto */
+function fdUnzip(p: any): void {
+  if (typeof p.client !== "function") return; const make = p.client.bind(p), done = new WeakSet();
+  p.client = (url: string) => { const c = make(url); if (done.has(c)) return c; done.add(c);
+    const on = c.onMessage.bind(c); let line: Promise<any> = Promise.resolve();
+    c.onMessage = (ev: any) => { const d = ev.data; if (!(c.gunzip || c.inflate) || !(d instanceof ArrayBuffer)) return on(ev);
+      const txt = new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream((c.gunzip ? "gzip" : "deflate-raw") as any))).text();
+      line = line.then(() => txt).then((data) => on({ data }), () => c.close()); };
+    return c; };
 }
 /* repete a escuta; se cair, tenta de novo com espera crescente (a consulta cobre enquanto isso) */
 async function fdWatch(f: TrFeed, watch: () => Promise<any>, on: (r: any) => void): Promise<void> {
