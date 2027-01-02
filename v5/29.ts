@@ -143,10 +143,17 @@ function trUiSave(): void { try { localStorage.setItem(TR_ST, JSON.stringify(TR)
 
 /* ---------- CCXT ---------- */
 let trLib: Promise<any> | null = null;
+/* O CCXT (4.5.97) não reconhece as recusas da Kraken: procura o "{" do começo da resposta com uma função que só lê objetos, não acha e segue
+   como se desse certo. Uma chave errada ficava "conectada" e uma ordem recusada parecia aceita. Entregue como objeto String, ele lê. */
+function trFixKraken(L: any): any {
+  const P = L.kraken && L.kraken.prototype, old = P && P.handleErrors;
+  if (old && !P.trFixed){ P.trFixed = true; P.handleErrors = function(code: any, reason: any, url: any, method: any, headers: any, body: any, ...r: any[]){ return old.call(this, code, reason, url, method, headers, typeof body === "string" ? new String(body) : body, ...r); }; }
+  return L;
+}
 function trLoadLib(): Promise<any> {
   if (window.TmCcxt) return Promise.resolve(window.TmCcxt);
   if (!trLib) trLib = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "vendor/ccxt-tm.js";
-    s.onload = () => window.TmCcxt ? ok(window.TmCcxt) : bad(new Error("CCXT")); s.onerror = () => { trLib = null; bad(new Error(t("Não foi possível carregar o CCXT."))); }; document.head.appendChild(s); });
+    s.onload = () => window.TmCcxt ? ok(trFixKraken(window.TmCcxt)) : bad(new Error("CCXT")); s.onerror = () => { trLib = null; bad(new Error(t("Não foi possível carregar o CCXT."))); }; document.head.appendChild(s); });
   return trLib;
 }
 const trInst = new Map<string, any>();
