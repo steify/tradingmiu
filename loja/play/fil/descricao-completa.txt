@@ -1,0 +1,31 @@
+Subaybayan ang merkado sa mabibilis na chart, na may mga drawing tool, alerto at watchlist na magagamit mo sa anumang device.
+
+MGA CHART
+• Candle, bar, linya, area, Heikin Ashi at iba pang istilo
+• Mga handang timeframe o sarili mong gawa
+• Mga linya, channel, Fibonacci, hugis, teksto, ruler at long/short na posisyon
+• Bar replay: bumalik sa nakaraan at panoorin ang pag-usad ng chart kada candle
+• Pag-save ng larawan ng chart
+
+MGA WATCHLIST
+• Crypto, stocks, index, forex at ETF, depende sa pinagmulan ng data
+• Mga seksyon para ayusin ang mga asset
+• Laging kita ang presyo at pagbabago
+
+MGA ALERTO
+• Mga alerto sa presyo na may tunog at abiso sa app
+• Kapag may account, tuloy ang mga ito sa cloud kahit sarado ang app at dumarating sa notification, Telegram o webhook
+
+MGA TABLET AT MALALAKING SCREEN
+• Layout na pang-computer na may hanggang 16 na chart nang sabay-sabay
+• Mahigit 150 indicator, strategy, volume profile at chart pattern
+• Editor ng Pine Script® v6 at strategy tester
+
+ANG IYONG ACCOUNT
+Tingnan ang mga chart kahit walang account. Kapag may account, naka-sync ang mga watchlist, layout, drawing at alerto sa Android, computer at browser.
+
+Available sa 27 wika. Ang limitasyon sa mga alerto at ilang feature ay depende sa plan ng account.
+
+Ang TradingMiu ay hindi broker, hindi nagtatago ng iyong pera at hindi nagbibigay ng payo sa pamumuhunan. May panganib ng pagkalugi ang trading. Maaaring maantala ang ilang data.
+
+Ang Pine Script® ay rehistradong trademark ng TradingView, Inc. Hindi kaugnay ng TradingView ang TradingMiu.

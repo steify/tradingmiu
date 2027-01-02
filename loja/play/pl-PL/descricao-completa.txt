@@ -1,0 +1,31 @@
+Śledź rynek na szybkich wykresach, z narzędziami do rysowania, alertami i listami dostępnymi na każdym urządzeniu.
+
+WYKRESY
+• Świece, słupki, linie, obszar, Heikin Ashi i inne style
+• Gotowe lub własne interwały
+• Linie, kanały, Fibonacci, kształty, teksty, linijka oraz pozycje długie i krótkie
+• Odtwarzanie słupków: cofnij się w czasie i oglądaj wykres świeca po świecy
+• Zapis obrazu wykresu
+
+LISTY OBSERWOWANYCH
+• Krypto, akcje, indeksy, waluty i ETF-y, zależnie od źródła danych
+• Sekcje do porządkowania instrumentów
+• Cena i zmiana zawsze na widoku
+
+ALERTY
+• Alerty cenowe z dźwiękiem i komunikatem w aplikacji
+• Z kontem działają w chmurze także po zamknięciu aplikacji i docierają przez powiadomienie, Telegram lub webhook
+
+TABLETY I DUŻE EKRANY
+• Układ jak na komputerze, do 16 wykresów jednocześnie
+• Ponad 150 wskaźników, strategii, profili wolumenu i formacji
+• Edytor Pine Script® v6 i tester strategii
+
+TWOJE KONTO
+Oglądaj wykresy bez zakładania konta. Z kontem synchronizujesz listy, układy, rysunki i alerty między Androidem, komputerem i przeglądarką.
+
+Dostępne w 27 językach. Limity alertów i niektóre funkcje zależą od planu konta.
+
+TradingMiu nie jest brokerem, nie przechowuje Twoich pieniędzy i nie udziela porad inwestycyjnych. Handel wiąże się z ryzykiem straty. Niektóre dane mogą być opóźnione.
+
+Pine Script® jest zastrzeżonym znakiem towarowym TradingView, Inc. TradingMiu nie jest powiązane z TradingView.

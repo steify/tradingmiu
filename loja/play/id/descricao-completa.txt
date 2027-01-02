@@ -1,0 +1,31 @@
+Ikuti pasar di grafik yang cepat, dengan alat gambar, alert, dan daftar pantau yang bisa dibawa ke perangkat mana pun.
+
+GRAFIK
+• Candle, bar, garis, area, Heikin Ashi, dan gaya lainnya
+• Kerangka waktu siap pakai atau buatan sendiri
+• Garis, kanal, Fibonacci, bentuk, teks, penggaris, serta posisi long dan short
+• Replay bar: mundur ke masa lalu dan lihat grafik bergerak candle demi candle
+• Simpan gambar grafik
+
+DAFTAR PANTAU
+• Kripto, saham, indeks, forex, dan ETF, tergantung sumber data
+• Bagian untuk menata aset
+• Harga dan perubahan selalu terlihat
+
+ALERT
+• Alert harga dengan suara dan pemberitahuan di aplikasi
+• Dengan akun, alert tetap berjalan di cloud saat aplikasi ditutup dan dikirim lewat notifikasi, Telegram, atau webhook
+
+TABLET DAN LAYAR BESAR
+• Tata letak komputer dengan hingga 16 grafik sekaligus
+• Lebih dari 150 indikator, strategi, profil volume, dan pola grafik
+• Editor Pine Script® v6 dan penguji strategi
+
+AKUN ANDA
+Lihat grafik tanpa membuat akun. Dengan akun, daftar pantau, tata letak, gambar, dan alert disinkronkan antara Android, komputer, dan browser.
+
+Tersedia dalam 27 bahasa. Batas alert dan beberapa fitur tergantung paket akun.
+
+TradingMiu bukan broker, tidak menyimpan uang Anda, dan tidak memberikan saran investasi. Trading memiliki risiko kerugian. Sebagian data mungkin tertunda.
+
+Pine Script® adalah merek dagang terdaftar TradingView, Inc. TradingMiu tidak berafiliasi dengan TradingView.

@@ -1,0 +1,31 @@
+Piyasayı hızlı grafiklerde takip edin; çizim araçları, alarmlar ve listeler her cihazda yanınızda olsun.
+
+GRAFİKLER
+• Mum, çubuk, çizgi, alan, Heikin Ashi ve diğer stiller
+• Hazır veya kendi oluşturduğunuz zaman dilimleri
+• Çizgiler, kanallar, Fibonacci, şekiller, metinler, cetvel, alış ve satış pozisyonları
+• Bar tekrarı: zamanda geri gidin ve grafiğin mum mum ilerleyişini izleyin
+• Grafiğin görüntüsünü kaydetme
+
+İZLEME LİSTELERİ
+• Veri kaynağına göre kripto, hisse, endeks, döviz ve ETF
+• Sembolleri düzenlemek için bölümler
+• Fiyat ve değişim her zaman göz önünde
+
+ALARMLAR
+• Sesli ve uygulama içi uyarılı fiyat alarmları
+• Hesabınız varsa uygulama kapalıyken de bulutta çalışır; bildirim, Telegram veya webhook ile haber verir
+
+TABLETLER VE BÜYÜK EKRANLAR
+• Aynı anda 16 grafiğe kadar bilgisayar düzeni
+• 150'den fazla gösterge, strateji, hacim profili ve grafik formasyonu
+• Pine Script® v6 düzenleyicisi ve strateji test aracı
+
+HESABINIZ
+Grafikleri hesap açmadan görüntüleyin. Hesapla listelerinizi, düzenlerinizi, çizimlerinizi ve alarmlarınızı Android, bilgisayar ve tarayıcı arasında eşitleyin.
+
+27 dilde kullanılabilir. Alarm sınırları ve bazı özellikler hesap planına göre değişir.
+
+TradingMiu bir aracı kurum değildir, paranızı tutmaz ve yatırım tavsiyesi vermez. Alım satım, kayıp riski içerir. Bazı veriler gecikmeli olabilir.
+
+Pine Script®, TradingView, Inc. şirketinin tescilli markasıdır. TradingMiu'nun TradingView ile bağlantısı yoktur.

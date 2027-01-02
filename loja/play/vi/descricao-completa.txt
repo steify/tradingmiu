@@ -1,0 +1,31 @@
+Theo dõi thị trường trên biểu đồ nhanh, với công cụ vẽ, cảnh báo và danh sách dùng được trên mọi thiết bị của bạn.
+
+BIỂU ĐỒ
+• Nến, thanh, đường, vùng, Heikin Ashi và các kiểu khác
+• Khung thời gian có sẵn hoặc do bạn tạo
+• Đường, kênh, Fibonacci, hình khối, văn bản, thước đo và vị thế mua bán
+• Phát lại thanh: quay ngược thời gian và xem biểu đồ chạy từng nến
+• Lưu ảnh biểu đồ
+
+DANH SÁCH THEO DÕI
+• Crypto, cổ phiếu, chỉ số, ngoại hối và ETF, tùy nguồn dữ liệu
+• Các mục để sắp xếp tài sản
+• Giá và mức thay đổi luôn hiển thị
+
+CẢNH BÁO
+• Cảnh báo giá có âm thanh và thông báo trong ứng dụng
+• Khi có tài khoản, cảnh báo vẫn chạy trên đám mây lúc ứng dụng đã đóng và gửi qua thông báo, Telegram hoặc webhook
+
+MÁY TÍNH BẢNG VÀ MÀN HÌNH LỚN
+• Bố cục như trên máy tính, tối đa 16 biểu đồ cùng lúc
+• Hơn 150 chỉ báo, chiến lược, hồ sơ khối lượng và mô hình giá
+• Trình soạn thảo Pine Script® v6 và công cụ kiểm thử chiến lược
+
+TÀI KHOẢN CỦA BẠN
+Xem biểu đồ mà không cần tạo tài khoản. Khi có tài khoản, bạn đồng bộ danh sách, bố cục, bản vẽ và cảnh báo giữa Android, máy tính và trình duyệt.
+
+Có 27 ngôn ngữ. Giới hạn cảnh báo và một số tính năng tùy theo gói của tài khoản.
+
+TradingMiu không phải là công ty môi giới, không giữ tiền của bạn và không đưa ra khuyến nghị đầu tư. Giao dịch có rủi ro thua lỗ. Một số dữ liệu có thể bị trễ.
+
+Pine Script® là nhãn hiệu đã đăng ký của TradingView, Inc. TradingMiu không liên kết với TradingView.
