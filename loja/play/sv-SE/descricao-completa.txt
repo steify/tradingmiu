@@ -1,0 +1,31 @@
+Följ marknaden i snabba diagram, med ritverktyg, larm och listor som följer med till alla dina enheter.
+
+DIAGRAM
+• Candlesticks, staplar, linjer, yta, Heikin Ashi och andra stilar
+• Färdiga eller egna tidsramar
+• Linjer, kanaler, Fibonacci, former, text, linjal samt långa och korta positioner
+• Stapelrepris: gå tillbaka i tiden och se diagrammet röra sig framåt candle för candle
+• Spara en bild av diagrammet
+
+BEVAKNINGSLISTOR
+• Krypto, aktier, index, valutor och ETF:er, beroende på datakälla
+• Sektioner för att ordna dina symboler
+• Pris och förändring alltid synliga
+
+LARM
+• Prislarm med ljud och meddelande i appen
+• Med ett konto fortsätter de i molnet när appen är stängd och når dig via avisering, Telegram eller webhook
+
+SURFPLATTOR OCH STORA SKÄRMAR
+• Datorlayout med upp till 16 diagram samtidigt
+• Över 150 indikatorer, strategier, volymprofiler och diagrammönster
+• Redigerare för Pine Script® v6 och strategitestare
+
+DITT KONTO
+Se diagram utan att skapa konto. Med ett konto synkroniserar du listor, layouter, ritningar och larm mellan Android, dator och webbläsare.
+
+Finns på 27 språk. Gränser för larm och vissa funktioner beror på kontots plan.
+
+TradingMiu är inte en mäklare, förvarar inte dina pengar och ger inga investeringsråd. Handel innebär risk för förlust. Vissa data kan vara fördröjda.
+
+Pine Script® är ett registrerat varumärke som tillhör TradingView, Inc. TradingMiu är inte anslutet till TradingView.

@@ -1,0 +1,31 @@
+Follow the market on fast charts, with drawing tools, alerts and watchlists you can take to any device.
+
+CHARTS
+• Candles, bars, lines, area, Heikin Ashi and other styles
+• Ready-made timeframes, or create your own
+• Lines, channels, Fibonacci, shapes, text, ruler and long/short positions
+• Bar replay: go back in time and watch the chart move forward candle by candle
+• Chart snapshots
+
+WATCHLISTS
+• Crypto, stocks, indices, forex and ETFs, depending on the data source
+• Sections to organize your symbols
+• Price and change always in view
+
+ALERTS
+• Price alerts with sound and in-app notices
+• With an account, they keep running in the cloud while the app is closed and reach you by notification, Telegram or webhook
+
+TABLETS AND LARGE SCREENS
+• Desktop layout with up to 16 charts at once
+• More than 150 indicators, strategies, volume profiles and chart patterns
+• Pine Script® v6 editor and strategy tester
+
+YOUR ACCOUNT
+View charts without creating an account. With an account, you sync watchlists, layouts, drawings and alerts across Android, desktop and browser.
+
+Available in 27 languages. Alert limits and some features depend on your account plan.
+
+TradingMiu is not a broker, does not hold your money and does not offer investment advice. Trading involves risk of loss. Some data may be delayed.
+
+Pine Script® is a registered trademark of TradingView, Inc. TradingMiu is not affiliated with TradingView.

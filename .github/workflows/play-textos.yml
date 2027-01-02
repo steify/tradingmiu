@@ -1,0 +1,28 @@
+# Nome e descrição do app no Google Play, em todos os idiomas de loja/play. Só roda à mão.
+# "enviar" desmarcado: o Google valida os textos num rascunho, que é apagado, e a loja não muda.
+name: play-textos
+on:
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: "Publicar na Play Store (desmarcado: só valida)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: play-textos
+jobs:
+  textos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Conferir ou enviar
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node tools/play-listing.js ${{ inputs.enviar && '--enviar' || '--testar' }}
+      # textos que estavam na loja antes, para poder voltar atrás
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: play-antes, path: play-antes.json, if-no-files-found: ignore }

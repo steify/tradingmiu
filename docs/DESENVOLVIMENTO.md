@@ -29,4 +29,7 @@ Rode a Action **android.yml** no ramo da versão com `teste` = `a` (depois `b`, 
 3. Rode a Action **android.yml**. Ela gera o APK, o instalador do Windows, o `.dmg` do macOS, o AppImage e o `.deb` do Linux e, se pedido, o `.ipa`, e publica a release `vX.Y.Z`.
 4. Os apps instalados encontram a versão nova sozinhos. O Android também recebe um push.
 
+## Página na Play Store
+Os textos ficam em `loja/play/<idioma>/`. `node tools/play-listing.js` confere os tamanhos. A Action **play-textos.yml** valida tudo com o Google sem mudar a loja; com `enviar` marcado, publica todos os idiomas de uma vez.
+
 Os segredos (assinatura do Android, Firebase, chaves de deploy) ficam só nos segredos do GitHub Actions e no servidor, nunca no repositório.

@@ -1,0 +1,31 @@
+Segui il mercato su grafici veloci, con strumenti di disegno, avvisi e liste da portare su ogni dispositivo.
+
+GRAFICI
+• Candele, barre, linee, area, Heikin Ashi e altri stili
+• Timeframe pronti o creati da te
+• Linee, canali, Fibonacci, forme, testi, righello e posizioni long e short
+• Replay delle barre: torna indietro nel tempo e guarda il grafico avanzare candela dopo candela
+• Cattura dell'immagine del grafico
+
+LISTE DI OSSERVAZIONE
+• Cripto, azioni, indici, valute ed ETF, in base alla fonte dei dati
+• Sezioni per organizzare gli strumenti
+• Prezzo e variazione sempre in vista
+
+AVVISI
+• Avvisi di prezzo, con suono e messaggio nell'app
+• Con un account restano attivi nel cloud anche ad app chiusa e ti raggiungono con notifica, Telegram o webhook
+
+TABLET E SCHERMI GRANDI
+• Layout da computer, con fino a 16 grafici insieme
+• Oltre 150 indicatori, strategie, profili di volume e pattern grafici
+• Editor Pine Script® v6 e tester delle strategie
+
+IL TUO ACCOUNT
+Guarda i grafici senza creare un account. Con un account sincronizzi liste, layout, disegni e avvisi tra Android, computer e browser.
+
+Disponibile in 27 lingue. I limiti degli avvisi e alcune funzioni dipendono dal piano dell'account.
+
+TradingMiu non è un broker, non custodisce il tuo denaro e non offre consigli di investimento. Fare trading comporta il rischio di perdite. Alcuni dati possono essere in ritardo.
+
+Pine Script® è un marchio registrato di TradingView, Inc. TradingMiu non è affiliato a TradingView.

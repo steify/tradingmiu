@@ -1,0 +1,31 @@
+Ikuti pasaran pada carta yang pantas, dengan alat lukisan, amaran dan senarai pantau yang boleh dibawa ke mana-mana peranti.
+
+CARTA
+• Lilin, bar, garis, kawasan, Heikin Ashi dan gaya lain
+• Jangka masa sedia ada atau ciptaan anda sendiri
+• Garis, saluran, Fibonacci, bentuk, teks, pembaris serta posisi beli dan jual
+• Main semula bar: undur masa dan lihat carta bergerak lilin demi lilin
+• Simpan imej carta
+
+SENARAI PANTAU
+• Kripto, saham, indeks, forex dan ETF, bergantung pada sumber data
+• Bahagian untuk menyusun aset
+• Harga dan perubahan sentiasa kelihatan
+
+AMARAN
+• Amaran harga dengan bunyi dan makluman dalam aplikasi
+• Dengan akaun, amaran terus berjalan di awan walaupun aplikasi ditutup dan dihantar melalui pemberitahuan, Telegram atau webhook
+
+TABLET DAN SKRIN BESAR
+• Susun atur komputer dengan sehingga 16 carta serentak
+• Lebih 150 penunjuk, strategi, profil volum dan corak carta
+• Editor Pine Script® v6 dan penguji strategi
+
+AKAUN ANDA
+Lihat carta tanpa membuat akaun. Dengan akaun, senarai pantau, susun atur, lukisan dan amaran disegerakkan antara Android, komputer dan pelayar.
+
+Tersedia dalam 27 bahasa. Had amaran dan sesetengah ciri bergantung pada pelan akaun.
+
+TradingMiu bukan broker, tidak menyimpan wang anda dan tidak memberikan nasihat pelaburan. Dagangan melibatkan risiko kerugian. Sesetengah data mungkin lewat.
+
+Pine Script® ialah tanda dagangan berdaftar TradingView, Inc. TradingMiu tidak bergabung dengan TradingView.

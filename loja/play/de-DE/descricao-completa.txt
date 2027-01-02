@@ -1,0 +1,31 @@
+Verfolge den Markt in schnellen Charts, mit Zeichenwerkzeugen, Alarmen und Listen, die du auf jedes Gerät mitnimmst.
+
+CHARTS
+• Kerzen, Balken, Linien, Fläche, Heikin Ashi und weitere Darstellungen
+• Fertige oder eigene Zeiteinheiten
+• Linien, Kanäle, Fibonacci, Formen, Texte, Lineal und Long-/Short-Positionen
+• Balken-Replay: Geh in der Zeit zurück und sieh zu, wie der Chart Kerze für Kerze weiterläuft
+• Bild des Charts speichern
+
+WATCHLISTS
+• Krypto, Aktien, Indizes, Devisen und ETFs, je nach Datenquelle
+• Abschnitte zum Ordnen deiner Symbole
+• Preis und Veränderung immer im Blick
+
+ALARME
+• Preisalarme mit Ton und Hinweis in der App
+• Mit einem Konto laufen sie auch bei geschlossener App in der Cloud weiter und melden sich per Benachrichtigung, Telegram oder Webhook
+
+TABLETS UND GROSSE BILDSCHIRME
+• Desktop-Layout mit bis zu 16 Charts gleichzeitig
+• Mehr als 150 Indikatoren, Strategien, Volumenprofile und Chartmuster
+• Editor für Pine Script® v6 und Strategietester
+
+DEIN KONTO
+Charts kannst du ohne Konto ansehen. Mit einem Konto synchronisierst du Listen, Layouts, Zeichnungen und Alarme zwischen Android, Computer und Browser.
+
+In 27 Sprachen verfügbar. Alarmlimits und einige Funktionen hängen vom Tarif des Kontos ab.
+
+TradingMiu ist kein Broker, verwahrt dein Geld nicht und gibt keine Anlageempfehlungen. Der Handel ist mit Verlustrisiken verbunden. Einige Daten können verzögert sein.
+
+Pine Script® ist eine eingetragene Marke von TradingView, Inc. TradingMiu steht in keiner Verbindung zu TradingView.

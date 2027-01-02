@@ -1,0 +1,31 @@
+Volg de markt in snelle grafieken, met tekengereedschap, alerts en lijsten die je op elk apparaat bij je hebt.
+
+GRAFIEKEN
+• Candles, bars, lijnen, vlak, Heikin Ashi en andere stijlen
+• Kant-en-klare of zelfgemaakte tijdframes
+• Lijnen, kanalen, Fibonacci, vormen, tekst, liniaal en long- en shortposities
+• Bar-replay: ga terug in de tijd en zie de grafiek candle voor candle vooruitgaan
+• Afbeelding van de grafiek opslaan
+
+VOLGLIJSTEN
+• Crypto, aandelen, indices, valuta en ETF's, afhankelijk van de gegevensbron
+• Secties om je symbolen te ordenen
+• Prijs en verandering altijd in beeld
+
+ALERTS
+• Prijsalerts met geluid en melding in de app
+• Met een account blijven ze in de cloud actief als de app gesloten is en krijg je bericht via een melding, Telegram of webhook
+
+TABLETS EN GROTE SCHERMEN
+• Computerindeling met tot 16 grafieken tegelijk
+• Meer dan 150 indicatoren, strategieën, volumeprofielen en grafiekpatronen
+• Pine Script® v6-editor en strategietester
+
+JE ACCOUNT
+Bekijk grafieken zonder account. Met een account synchroniseer je lijsten, indelingen, tekeningen en alerts tussen Android, computer en browser.
+
+Beschikbaar in 27 talen. Limieten voor alerts en sommige functies hangen af van het abonnement van je account.
+
+TradingMiu is geen broker, bewaart je geld niet en geeft geen beleggingsadvies. Handelen brengt risico op verlies met zich mee. Sommige gegevens kunnen vertraagd zijn.
+
+Pine Script® is een geregistreerd handelsmerk van TradingView, Inc. TradingMiu is niet verbonden aan TradingView.
