@@ -272,6 +272,8 @@ body.m-list #toolbar,body.m-drag #toolbar,body.m-list .objbar,body.m-drag .objba
 #fxPop .fxnav h5{display:none}
 #fxPop .fxnav button{width:auto;flex:0 0 auto;height:34px;white-space:nowrap}
 #fxPop .fxh{padding:12px 14px 8px}#fxPop .fxs2{margin:0 14px 8px}
+/* no toque não há "passar o mouse": a estrela de favoritar fica sempre à vista */
+#fxPop .fxr i.fstar{visibility:visible}
 #siderail [data-tab="pinePane"]{display:none!important}
 #alCards{width:calc(100vw - 24px)!important}
 /* textos da interface não são selecionáveis com toque longo (só os campos de texto) */
