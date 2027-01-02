@@ -47,7 +47,8 @@ class Pane { [k: string]: any;
     this.base = []; this.raw = []; this.bars = []; this.times = []; this.scale = [];
     this.indSeries = []; this.lines = []; this.unsub = null; this.temp = null; this.loadingMore = false; this.noMore = false;
     this.look = lookOf(i);
-    this.build(); this.bindMouse(); this.load();
+    this.rp = RP.get(this.slot) || null;   /* replay de barras (08r): continua ao trocar de tempo gráfico, estilo ou ativo */
+    this.build(); this.bindMouse(); rpBar(this); this.load();
   }
   build(){
     const lk = this.look, sc = lk.scaleLeft ? "left" : "right";
@@ -147,7 +148,7 @@ class Pane { [k: string]: any;
       e.stopPropagation(); const price = +this.plus.dataset.price, d = this.dec || 2; if (!isFinite(price)) return;
       select(this.i); const r = this.plus.getBoundingClientRect();
       menu(r.left - 230, r.top, [
-        [t("Adicionar alerta em {0}", fmt(price, d)), () => quickAlert(this.slot.symbol, +price.toFixed(d)), {html:ph("alarm") + " " + t("Adicionar alerta em {0}", fmt(price, d))}],
+        ...(this.rp ? [] : [[t("Adicionar alerta em {0}", fmt(price, d)), () => quickAlert(this.slot.symbol, +price.toFixed(d)), {html:ph("alarm") + " " + t("Adicionar alerta em {0}", fmt(price, d))}]]),
         [t("Desenhar linha horizontal em {0}", fmt(price, d)), () => this.commit({id:uid(), type:"hline", p1:{t:0, p:price}, color:"#2962ff"})]]);
     });
     this.body.appendChild(this.plus);
@@ -180,7 +181,7 @@ class Pane { [k: string]: any;
     if (this.dead) return;
     if (kept && kept.length){
       /* mostra o que já estava carregado e só emenda as velas novas */
-      this.base = kept; this.raw = aggregate(kept, this.plan); this.dec = lookOf(this.i).precision !== "auto" ? +lookOf(this.i).precision : decOfBars(kept);
+      this.base = kept; if (this.rp){ await rpFill(this); if (this.dead) return; } this.raw = rpCut(this, aggregate(this.base, this.plan)); this.dec = lookOf(this.i).precision !== "auto" ? +lookOf(this.i).precision : decOfBars(kept);
       const dd = this.dec; this.series.applyOptions({priceFormat:{type:"custom", minMove:1 / 10 ** dd, formatter:(p?) => fmt(p, dd)}});
       this.msg(null); this.setAll(); this.restoreView();
       this.unsub = Hub.sub(src.src, src.s, this.plan.nat, (b?) => this.onBase(b));
@@ -200,7 +201,7 @@ class Pane { [k: string]: any;
         const fresh = older.filter((b?) => b.t < base[0].t); if (!fresh.length) break;
         base = fresh.concat(base);
       }
-      this.base = base; this.raw = aggregate(base, this.plan); this.dec = lookOf(this.i).precision !== "auto" ? +lookOf(this.i).precision : decOfBars(base);
+      this.base = base; if (this.rp){ await rpFill(this); if (this.dead) return; } this.raw = rpCut(this, aggregate(this.base, this.plan)); this.dec = lookOf(this.i).precision !== "auto" ? +lookOf(this.i).precision : decOfBars(base);
       const dd = this.dec; this.series.applyOptions({priceFormat:{type:"custom", minMove:1 / 10 ** dd, formatter:(p?) => fmt(p, dd)}});
       this.msg(null); this.setAll(); this.restoreView();
       this.unsub = Hub.sub(src.src, src.s, this.plan.nat, (b?) => this.onBase(b));
@@ -227,7 +228,7 @@ class Pane { [k: string]: any;
       if (fresh[0].t <= lastT){ this.reconcile(fresh); fresh.filter((b?) => b.t >= lastT).forEach((b?) => this.onBase(b)); setTimeout(() => this.upgradeAlt(), 0); return; }
       const ts = this.chart.timeScale(), pos = ts.scrollPosition();
       this.base = this.base.filter((x?) => x.t < fresh[0].t).concat(fresh);
-      this.raw = aggregate(this.base, this.plan);
+      this.raw = rpCut(this, aggregate(this.base, this.plan));
       this.tfd = {}; [...TFD.keys()].forEach((k?) => { if (k.startsWith(src + "|" + s + "|")) TFD.delete(k); });   // MTF dos indicadores também
       [...barCache.keys()].forEach((k?) => { if (k.startsWith(src + "|" + s + "|")) barCache.delete(k); });
       this.setAll();
@@ -246,7 +247,7 @@ class Pane { [k: string]: any;
       if (!eq(x.o, b.o) || !eq(x.h, b.h) || !eq(x.l, b.l) || !eq(x.c, b.c) || (b.v != null && x.v != null && !eq(x.v, b.v))){ base[k] = b; n++; } });
     if (!n) return 0;
     console.info("[dados] " + this.slot.symbol + ": " + n + " vela(s) corrigida(s) com o histórico oficial");
-    this._rev = (this._rev || 0) + 1; this.raw = aggregate(base, this.plan);
+    this._rev = (this._rev || 0) + 1; this.raw = rpCut(this, aggregate(base, this.plan));
     const ts = this.chart.timeScale(), pos = ts.scrollPosition(); this.setAll(); if (pos >= -2) ts.scrollToPosition(pos, false);
     const lk = liveKey(this.src.src, this.src.s, this.plan.nat); liveFix(lk, this); try { liveBC && liveBC.postMessage({k:"fix", key:lk}); } catch(e) {}
     return n;
@@ -266,7 +267,7 @@ class Pane { [k: string]: any;
       [...barCache.keys()].forEach((k?) => { if (k.startsWith(src + "|" + s + "|")) barCache.delete(k); });
       if (!n) return;
       console.info("[dados] " + this.slot.symbol + ": " + n + " vela(s) da Bybit trocadas pelas da Binance"); paintAltSrc(this.i);
-      this._rev = (this._rev || 0) + 1; this.raw = aggregate(this.base, this.plan); this.tfd = {}; [...TFD.keys()].forEach((k?) => { if (k.startsWith(src + "|" + s + "|")) TFD.delete(k); });
+      this._rev = (this._rev || 0) + 1; this.raw = rpCut(this, aggregate(this.base, this.plan)); this.tfd = {}; [...TFD.keys()].forEach((k?) => { if (k.startsWith(src + "|" + s + "|")) TFD.delete(k); });
       const ts = this.chart.timeScale(), pos = ts.scrollPosition(); this.setAll(); if (pos >= -2) ts.scrollToPosition(pos, false);
     } catch(e) { console.warn("upgradeAlt", e); }
     finally { this._up = false; }
@@ -279,7 +280,7 @@ class Pane { [k: string]: any;
       if (this.dead) return;
       const fresh = older.filter((b?) => b.t < this.base[0].t);
       if (!fresh.length) this.noMore = true;
-      else { this.base = fresh.concat(this.base); this.raw = aggregate(this.base, this.plan); this.setAll(); }
+      else { this.base = fresh.concat(this.base); this.raw = rpCut(this, aggregate(this.base, this.plan)); this.setAll(); }
     } catch(e) { this.noMore = true; }
     this.loadingMore = false;
   }
@@ -287,7 +288,7 @@ class Pane { [k: string]: any;
   restoreView(){
     const ts = this.chart.timeScale(), v = this.slot.view, last = this.raw.length - 1;
     let done = false;
-    if (v && v.t != null){
+    if (v && v.t != null && !this.rp){
       let a = -1; for (let k = last; k >= 0; k--) if (this.raw[k].t <= v.t){ a = k; break; }
       const d = v.d != null ? +v.d : 0;   // v.t = horário exato da borda direita
       if (a >= 0 && a < last){ ts.scrollToPosition(a + (v.ms ? (v.t - this.raw[a].t) / (ivSec(this.slot.interval) * 1000) : d) - last, false); done = true; }
@@ -298,10 +299,10 @@ class Pane { [k: string]: any;
     setTimeout(() => { this.viewReady = true; }, 50);
   }
   saveView(){
-    if (!this.viewReady || this.dead || !this.raw.length || !this.body.clientWidth) return;   // página oculta (Android): não grava
+    if (!this.viewReady || this.dead || this.rp || !this.raw.length || !this.body.clientWidth) return;   // página oculta (Android): não grava
     clearTimeout(this._svT);
     this._svT = setTimeout(() => {
-      if (this.dead) return;
+      if (this.dead || this.rp) return;
       const ts = this.chart.timeScale(), bs = ts.options().barSpacing, pos = ts.scrollPosition(), last = this.raw.length - 1;
       const v: any = {bs:+bs.toFixed(3)};
       if (pos >= 0){ if (pos > (+ts.options().rightOffset || 0) + 0.5) v.pos = +pos.toFixed(2); }   // na vela atual: não guarda posição (abre no padrão)
@@ -371,6 +372,7 @@ class Pane { [k: string]: any;
     this.buildInds();
     this.syncLines();
     this.updLegend();
+    if (this.rp) rpTime(this);
   }
   buildInds(){
     this.capturePsf();
@@ -382,7 +384,7 @@ class Pane { [k: string]: any;
        (objetos novos com o mesmo código: casa pelo código e pela ordem) */
     const keep = new Map(), sigOf = (ind?, k?) => ind.type + "#" + k + "#" + ((ind.params && ind.params.src) || "");
     const pineK = (list?) => { const m = new Map(); let k = 0; (list || []).forEach((ind?) => { if (ind && ind.type === "pine") m.set(ind, sigOf(ind, k++)); }); return m; };
-    (this.custom || []).forEach((c?) => { if (!c.dead && c.rerun && c.ind && c.ind.type === "pine" && c.srcKey === (c.ind.params && c.ind.params.src) && !c.err) keep.set(c.ind, c); });
+    (this.custom || []).forEach((c?) => { if (!this._rpHard && !c.dead && c.rerun && c.ind && c.ind.type === "pine" && c.srcKey === (c.ind.params && c.ind.params.src) && !c.err) keep.set(c.ind, c); });
     const bySig = new Map(), oldK = pineK(this._pineList); keep.forEach((c?, ind?) => { const sg = oldK.get(ind); if (sg) bySig.set(sg, ind); });
     const newK = pineK(this.slot.inds); this._pineList = (this.slot.inds || []).slice();
     newK.forEach((sg?, ind?) => { if (keep.has(ind)) return; const o = bySig.get(sg); if (o && keep.has(o) && !(this.slot.inds || []).includes(o)){ const c = keep.get(o); keep.delete(o); c.ind = ind; keep.set(ind, c); } });
@@ -437,6 +439,7 @@ class Pane { [k: string]: any;
       /* vela anterior fechou: alguns segundos depois confere as últimas com o histórico oficial (reconcile) */
       clearTimeout(this._vt); this._vt = setTimeout(() => { if (!this.dead && !document.hidden) this.resync(); }, 4000 + Math.random() * 6000); }
     else return;
+    if (this.rp) return;   /* replay: a vela ao vivo fica guardada, sem aparecer */
     let agg = b;
     if (this.plan.factor > 1){
       const t = bucketOf(b.t, this.plan); agg = null;
@@ -526,16 +529,16 @@ class Pane { [k: string]: any;
     });
     /* 0.51.0 (aba Alertas): liga/desliga, cor e "só alertas ativos" (os pausados ficam mais apagados) */
     const lkA = lookOf(this.i);
-    if (!posHidden && lkA.alertLines !== false) store.alerts.filter((a?) => a.symbol === this.slot.symbol && (a.active || lkA.alertOnly === false) && isFinite(a.price)).forEach((a?) => {
+    if (!posHidden && !this.rp && lkA.alertLines !== false) store.alerts.filter((a?) => a.symbol === this.slot.symbol && (a.active || lkA.alertOnly === false) && isFinite(a.price)).forEach((a?) => {
       const c = lkA.alertColor || "#ff9800";
       this.lines.push(this.series.createPriceLine({price:a.price, color:a.active ? c : alpha(c, .4), lineWidth:selAlert === a ? 2 : 1, lineStyle:LC.LineStyle.Dashed, axisLabelVisible:false, title:""}));
     });
     /* 0.45.0: posição, liquidação, TP/SL e ordens abertas da corretora conectada */
-    if (window.tmTrade && !posHidden) window.tmTrade.lines(this.slot.symbol, lookOf(this.i)).forEach((l?) => this.lines.push(this.series.createPriceLine({price:l.price, color:l.color, lineWidth:l.width || 1, lineStyle:l.style || 0, axisLabelVisible:true, title:(typeof streamOn === "function" && streamOn()) ? "" : (l.title || "")})));
+    if (window.tmTrade && !posHidden && !this.rp) window.tmTrade.lines(this.slot.symbol, lookOf(this.i)).forEach((l?) => this.lines.push(this.series.createPriceLine({price:l.price, color:l.color, lineWidth:l.width || 1, lineStyle:l.style || 0, axisLabelVisible:true, title:(typeof streamOn === "function" && streamOn()) ? "" : (l.title || "")})));
   }
   /* linha de alerta sob o ponto (para tocar, arrastar e abrir as opções) */
   hitAlert(x?, y?){
-    if (posHidden) return null; const tol = this._touch ? 16 : 6;
+    if (posHidden || this.rp) return null; const tol = this._touch ? 16 : 6;
     for (const a of store.alerts){ if (a.symbol !== this.slot.symbol || !a.active) continue; const yy = this.series.priceToCoordinate(a.price); if (yy != null && Math.abs(yy - y) < tol) return a; }
     return null;
   }
@@ -1077,7 +1080,7 @@ class Pane { [k: string]: any;
       }
     }
   }
-  destroy(){ if (this.src && this.plan && this.base.length) livePut(liveKey(this.src.src, this.src.s, this.plan.nat), this.base); clearInterval(this.cdTimer); this.dead = true; if (this._ac) this._ac.abort(); (this.custom || []).forEach((c?) => { c.dead = true; if (c.cleanup) try { c.cleanup(); } catch(e) {} }); if (this.unsub) this.unsub(); if (this.ro) this.ro.disconnect(); try { if (this.wm) this.wm.detach(); this.wm = null; } catch(e) {} try { this.chart.remove(); } catch(e) {} }
+  destroy(){ if (this.src && this.plan && this.base.length) livePut(liveKey(this.src.src, this.src.s, this.plan.nat), this.base); clearInterval(this.cdTimer); this.dead = true; rpOff(this); if (this._ac) this._ac.abort(); (this.custom || []).forEach((c?) => { c.dead = true; if (c.cleanup) try { c.cleanup(); } catch(e) {} }); if (this.unsub) this.unsub(); if (this.ro) this.ro.disconnect(); try { if (this.wm) this.wm.detach(); this.wm = null; } catch(e) {} try { this.chart.remove(); } catch(e) {} }
 }
 
 

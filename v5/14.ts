@@ -197,12 +197,19 @@ function uniqueName(base?){ let n = base, k = 2; while (store.profiles[n]) n = b
 async function newLayout(copyOf?){
   const n = await ask(copyOf ? t("Nome do novo layout (cópia de \"{0}\"):", copyOf) : t("Nome do novo layout:"), uniqueName(copyOf ? copyOf + " " + t("(cópia)") : t("Novo layout")));
   if (!n) return; if (store.profiles[n]){ toast(t("Layout"), t("Já existe um layout com esse nome.")); return; }
+  addLayout(n, copyOf);
+}
+/* sem perguntar nada (também usados pelos comandos do MCP, 35b.ts) */
+function addLayout(n, copyOf?){
   store.profiles[n] = copyOf ? JSON.parse(JSON.stringify(store.profiles[copyOf])) : fixProfile(newProfile());
   openTab(n, !copyOf);   // layout novo vai para o fim da barra (à direita); a cópia fica ao lado do original
 }
 async function renameLayout(old?){
   const n = await ask(t("Novo nome para o layout \"{0}\":", old), old); if (!n || n === old) return;
   if (store.profiles[n]){ toast(t("Layout"), t("Já existe um layout com esse nome.")); return; }
+  moveLayout(old, n);
+}
+function moveLayout(old, n){
   store.profiles[n] = store.profiles[old]; delete store.profiles[old];
   TABS = TABS.map((x?) => lay(x) === old ? n + String(x).slice(old.length) : x); if (profileName === old){ profileName = n; curTab = n + String(curTab).slice(old.length); }
   if (store.lastProfile === old) store.lastProfile = n;
@@ -211,6 +218,9 @@ async function renameLayout(old?){
 async function deleteLayout(n?){
   if (Object.keys(store.profiles).length < 2){ toast(t("Layout"), t("É preciso manter pelo menos um layout.")); return; }
   const c = await ask(t("Digite o nome do layout para confirmar a exclusão:"), ""); if (c !== n) return;
+  dropLayout(n);
+}
+function dropLayout(n){
   delete store.profiles[n];
   const i = Math.max(0, TABS.findIndex((x?) => lay(x) === n)); TABS = TABS.filter((x?) => lay(x) !== n);
   if (!TABS.length) TABS.push(Object.keys(store.profiles)[0]);
@@ -303,8 +313,8 @@ window.addEventListener("storage", (e?) => {
   /* sem tm-epoch salvo (instalações antigas / deslogado) vale "0": antes, isso fazia QUALQUER gravação de uma janela recarregar a outra, em ping-pong */
   if (window.tmAuth && tmAuth.blocked) return;
   if (window.tmAuth && tmAuth.epoch && (localStorage.getItem("tm-epoch") || "0") !== tmAuth.epoch){ rl(); return; }
-  const pineWas = pnKeep();
-  const fresh = loadStore(); fresh.profiles[profileName] = P; store = fresh; pnRejoin(pineWas);
+  sTell(); sSeen++; const pineWas = pnKeep(), was = sFoto; sRaw = localStorage.getItem(KEY);
+  const fresh = loadStore(); fresh.profiles[profileName] = P; const miss = sJoin(fresh); store = fresh; pnRejoin(pineWas); sShow(was); if (miss) save();
   renderListSel(); applyCols(); renderWatchlist(); renderAlerts(); panes.forEach((p?) => { if (p){ p.syncLines(); p.layer.update(); } });
   TABS = TABS.filter((n?) => store.profiles[lay(n)]); if (!TABS.includes(curTab)) TABS.push(curTab); renderTabs();
 });

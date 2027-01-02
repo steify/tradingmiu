@@ -100,7 +100,7 @@ final class AppUpdate {
                 if (r.status != 200) throw new Exception("HTTP " + r.status);
                 JSONObject b = new JSONObject(r.body);
                 int remote = b.getInt("versionCode");
-                if (remote <= localVersionCode()) { nextVer = null; setState("latest", null, null, null); main.post(this::hideDialog); return; }
+                if (!PushService.newer(remote, localVersionCode(), localVersionName())) { nextVer = null; setState("latest", null, null, null); main.post(this::hideDialog); return; }
                 String ver = b.getString("version");
                 if (!ver.matches("[0-9A-Za-z.-]{1,40}")) throw new Exception(pt ? "versão inválida" : "invalid version");   // vira nome de arquivo
                 if (!ver.equals(nextVer)) apk = null;
@@ -270,6 +270,10 @@ final class AppUpdate {
     }
 
     /* ---------- estado (também vai para o web: barra e Configurações › Atualizações) ---------- */
+    private String localVersionName() {
+        try { return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+    }
+
     private int localVersionCode() {
         try {
             PackageInfo pi = act.getPackageManager().getPackageInfo(act.getPackageName(), 0);

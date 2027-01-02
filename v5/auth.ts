@@ -45,8 +45,12 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
     if (opt.token) h.Authorization = "Bearer " + opt.token;
     /* idioma do app: o servidor responde e manda Telegram/push/comunidade nele (0.55.6) */
     try { var lg = (window as any).TM_LANG || (typeof LANG !== "undefined" ? LANG : ""); if (lg) h["Accept-Language"] = lg; } catch (_) {}
-    return fetch(API + path, {method:opt.method || "GET", headers:h, cache: opt.cache || "default", body:opt.body ? JSON.stringify(opt.body) : undefined, keepalive:!!opt.keepalive})
-      .then(function(r?){ return r.text().then(function(x?){ var j = null; try { j = x ? JSON.parse(x) : null; } catch(e) {} return {status:r.status, ok:r.ok, data:j}; }); });
+    /* resposta que nunca chega (rede do celular muda) não pode prender quem espera: sem limite, a fila de alertas e a renovação da
+       sessão ficavam paradas até fechar o app */
+    var ctl = new AbortController(), lim = setTimeout(function(){ ctl.abort(); }, opt.method && opt.method !== "GET" ? 60000 : 30000);
+    return fetch(API + path, {method:opt.method || "GET", headers:h, cache: opt.cache || "default", body:opt.body ? JSON.stringify(opt.body) : undefined, keepalive:!!opt.keepalive, signal:ctl.signal})
+      .then(function(r?){ return r.text().then(function(x?){ var j = null; try { j = x ? JSON.parse(x) : null; } catch(e) {} return {status:r.status, ok:r.ok, data:j}; }); })
+      .finally(function(){ clearTimeout(lim); });
   }
   var refreshing = null;
   /* várias janelas usam o mesmo refresh token: só uma renova por vez (trava no localStorage);
@@ -123,22 +127,36 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
     return true;
   }
   var pushT = 0, pushWarned = 0;
-  function push(keepalive?){
+  var dirtyN = 0;
+  function push(keepalive?, tries?){
     clearTimeout(pushT);
-    var g = gen, uid = boundUid;
+    var g = gen, uid = boundUid, sent = null, n0 = 0;
     if (!window.tmAcct.maySend(snap(g))) return Promise.resolve();
     var s = getS();
     var tok = s.exp > Date.now() ? Promise.resolve(s.accessToken) : refresh();
     return tok.then(function(t?){
       if (g !== gen || switching || boundUid !== uid || uidOf(getS() && getS().user) !== uid) return {skipped:true};
       if ((LS.get("tm-epoch") || "0") !== epoch) return {skipped:true};
-      return call("/state", {method:"PUT", body:{data:localData()}, token:t, keepalive:!!keepalive});
+      sent = localData(); n0 = dirtyN; var base = tmMerge.getBase(box(), uid), body: any = {data:sent};
+      if (sent.app) delete sent.app.syncOf;
+      if (base){ body.baseVersion = base.v; if (sent.app) sent.app.syncOf = base.v + 1; }   /* o servidor recusa se outro aparelho salvou depois disso */
+      return call("/state", {method:"PUT", body:body, token:t, keepalive:!!keepalive});
     }).then(function(r?){
       if (!r || r.skipped || g !== gen || boundUid !== uid) return;
-      if (r.ok){ LS.set(VK, String(r.data.version)); LS.del(DK); dirtyAfter = false; if (uid) tmAcct.clearDraft(box(), uid); pushWarned = 0;
+      /* outro aparelho salvou antes: junta o que ele mudou com o que mudou aqui e envia de novo */
+      if (r.status === 400 && r.data && typeof r.data.version === "number" && !keepalive && (tries || 0) < 4 && window.tmStateJoin)
+        return authed("/state").then(function(x?){ if (!x || !x.ok || !x.data || g !== gen || boundUid !== uid || switching) return;
+          var app = x.data.data && x.data.data.app, v = x.data.version || 0;
+          if (app && app.lists) window.tmStateJoin(app, v, uid); else if (sent.app) tmMerge.setBase(box(), uid, v, {});
+          LS.set(VK, String(v)); return push(false, (tries || 0) + 1); });
+      if (r.ok){ LS.set(VK, String(r.data.version)); pushWarned = 0;
+        /* mudança feita durante o envio continua na fila */
+        if (n0 === dirtyN){ LS.del(DK); dirtyAfter = false; if (uid) tmAcct.clearDraft(box(), uid); }
         /* a conta tinha uma lista de ativos mais nova (de outro aparelho): o servidor ficou com ela e devolve para valer aqui */
         if (r.data.kept && r.data.kept.lists && window.tmListApply) try { tmListApply(r.data.kept.lists); } catch(e) {}
-        if (r.data.kept && r.data.kept.quiet && window.tmQuietApply) try { tmQuietApply(r.data.kept.quiet); } catch(e) {} }
+        if (r.data.kept && r.data.kept.quiet && window.tmQuietApply) try { tmQuietApply(r.data.kept.quiet); } catch(e) {}
+        /* o que a conta tem agora: a partir daqui se vê o que mudou em cada aparelho */
+        if (sent.app){ var kl = r.data.kept && r.data.kept.lists; if (kl){ sent.app.lists = kl.lists || sent.app.lists; sent.app.flags = kl.flags || {}; } tmMerge.setBase(box(), uid, r.data.version, sent.app); } }
       else if (r.status >= 400 && r.status < 500 && r.status !== 401 && Date.now() - pushWarned > 600000){
         pushWarned = Date.now();
         var big = r.data && /grande/i.test(String(r.data.message || ""));
@@ -149,7 +167,7 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
   /* chamado pelo save() do app. Só depois que esta página ligou a sessão a um GET /state. */
   function dirty(){
     if (!window.tmAcct.maySend(Object.assign(snap(), {dirtyAfterBind:true}))) return;
-    dirtyAfter = true; LS.set(DK, "1");
+    dirtyAfter = true; dirtyN++; LS.set(DK, "1");
     try { var st = JSON.parse(LS.get(APPKEY) || "null"); if (st) tmAcct.writeDraft(box(), boundUid, Number(LS.get(VK) || 0), st); } catch(e) {}
     clearTimeout(pushT); pushT = setTimeout(function(){ push(); }, 2500);
   }
@@ -594,7 +612,10 @@ function tmLogo(sid?: string, anim?: boolean){ const v = TM_LOGO_SVG.replace(/(t
         syncEpoch();
         if (res.bind){ boundUid = uid; dirtyAfter = !!res.restored || LS.get(DK) === "1"; }
         if (res.reload) reload();
-        else { if (window.tmAuth) tmAuth.blocked = false; if (dirtyAfter) push(); }
+        else { if (window.tmAuth) tmAuth.blocked = false;
+          /* outro aparelho salvou na conta desde a última vez: junta com o que está aqui */
+          if (res.bind && q.remoteApp && q.remoteVersion > 0 && window.tmStateJoin) try { if (window.tmStateJoin(q.remoteApp, q.remoteVersion, uid)){ dirtyAfter = true; LS.set(DK, "1"); } } catch(e) { console.warn("[tm] juntar conta", e); }
+          if (dirtyAfter) push(); }
       }, function(){ if (window.tmAuth) tmAuth.blocked = false; });
     }, 800);
   }

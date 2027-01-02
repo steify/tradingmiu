@@ -69,7 +69,8 @@ CUSTOM.multirsi = {
     const K = []; syms.forEach((s?) => tfs.forEach((f?) => K.push({s, f, d:s.sym ? symData(s.sym, f.tf) : null, prev:NaN, cur:NaN, rst:0, ret:0, vis:0, firedBar:-1})));
     ctx.legend = () => [{name:t("carregando {0} séries…", K.filter((k?) => k.d).length), v:NaN, color:"#868993", msg:true}];
     await Promise.allSettled(K.filter((k?) => k.d).map((k?) => k.d.ready)); if (ctx.dead){ K.forEach((k?) => symRelease(k.d)); return; }
-    const rsiNow = (k?) => { const b = k.d && k.d.bars; if (!b || b.length < len + 2) return NaN; const r = rsiArr(b.map((x?) => srcVal(x, p.src)), len); return r[r.length - 1]; };
+    const barsOf = (d?) => d && rpBars(pane, d.sym, d.tf, d.bars);   /* no replay, só até a vela atual */
+    const rsiNow = (k?) => { const b = barsOf(k.d); if (!b || b.length < len + 2) return NaN; const r = rsiArr(b.map((x?) => srcVal(x, p.src)), len); return r[r.length - 1]; };
     const errs = K.filter((k?) => k.d && k.d.err).map((k?) => k.s.sym + " " + k.f.lab);
     /* estado visual da tabela (updateVisualRsiState) a partir do estado confirmado na última vela fechada */
     const visOf = (st?, r?) => { if (!isFinite(r)) return st;
@@ -77,7 +78,7 @@ CUSTOM.multirsi = {
       if (r <= top && r > top - buf) return st === 1 ? 2 : st === 2 ? 2 : 0;
       if (r >= bot && r < bot + buf) return st === -1 ? -2 : st === -2 ? -2 : 0;
       return 0; };
-    const price = (k?) => { const b = k.s && SYMD.get(k.s.sym + "|" + tfs[0].tf); const d = b && b.bars.length ? b : k.d; const x = d && d.bars[d.bars.length - 1]; return x ? srcVal(x, p.src).toFixed(d.dec) : "—"; };   // como o str.tostring do Pine (ponto decimal)
+    const price = (k?) => { const b = k.s && SYMD.get(k.s.sym + "|" + tfs[0].tf); const d = b && b.bars.length ? b : k.d; const B = barsOf(d), x = B && B[B.length - 1]; return x ? srcVal(x, p.src).toFixed(d.dec) : "—"; };   // como o str.tostring do Pine (ponto decimal)
     const table = () => {
       if (!p.showTable){ drawTable(pane, own, null); return; }
       const act = tfs.filter((f?) => f.on); if (!act.length){ drawTable(pane, own, null); return; }

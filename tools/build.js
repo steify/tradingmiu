@@ -13,7 +13,7 @@ const part = p => {
   /* o emissor do TypeScript põe espaço depois dos comentários-marcador (/*@@PMC@@*\/ ""): volta ao formato que o build procura */
   return r.outputText.replace(/^"use strict";\n/, '').replace(/\nexport \{\};\n?$/, '\n').replace(/(\/\*@@[A-Z]+@@\*\/)[ \t]+/g, '$1');
 };
-const parts = 'i18n-es i18n-de i18n-fr i18n-it i18n-pl i18n-tr i18n-ru i18n-id i18n-ms i18n-vi i18n-ja i18n-ko i18n-zh-CN i18n-zh-TW i18n-th i18n-ar i18n-he i18n-nl i18n-sv i18n-uk i18n-fil i18n-hi i18n-ur i18n-fa i18n i18n-ui icons ds 00 01 02 03 04 23 23ex 24 25 05 06 07 22 22b 22c 22d 22e 22f 22g 22h 08 09 10 11 12 admin 13 13b 14 15 16 17 17b 18 19 20 21 21b 23p 23q 23r 23s 23t 23u 26 27 28 29 30 31 32 33 34 35 36 37'.split(' ');
+const parts = 'i18n-es i18n-de i18n-fr i18n-it i18n-pl i18n-tr i18n-ru i18n-id i18n-ms i18n-vi i18n-ja i18n-ko i18n-zh-CN i18n-zh-TW i18n-th i18n-ar i18n-he i18n-nl i18n-sv i18n-uk i18n-fil i18n-hi i18n-ur i18n-fa i18n i18n-ui icons ds 00 01 02 03 04 23 23ex 24 25 05 06 07 22 22b 22c 22d 22e 22f 22g 22h 08 08r 09 10 11 12 admin 13 13b 14 15 16 17 17b 18 19 20 21 21b 23p 23q 23r 23s 23t 23u 26 27 28 29 30 31 32 33 34 35 35b 36 37'.split(' ');
 const { loadMap, phMarkup } = require('./phosphor');
 const phMap = loadMap(path.join(d, 'vendor/phosphor'));
 const toastBundle = require('esbuild').buildSync({
@@ -22,12 +22,15 @@ const toastBundle = require('esbuild').buildSync({
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
 }).outputFiles[0].text;
 const qrBundle = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, 'qr-entry.js')], bundle: true, minify: true, write: false }).outputFiles[0].text;
-const VER = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).version;
+/* versão de teste: a letra (1.0.5a) vem de TM_TESTE, só na Action; nunca fica no repositório, para não chegar à versão final */
+const TESTE = process.env.TM_TESTE || '';
+if (!/^[a-z]?$/.test(TESTE)) throw new Error('build: TM_TESTE precisa ser uma letra de a a z');
+const VER = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).version + TESTE;
 /* peças do Design System no HTML fixo do cabeçalho (mesmo resultado de ui.check e ui.btn em v5/ds.ts):
    {{chk:atributo|title|Texto}} e {{btn:id|ícone|Texto}} */
 let out = v('head.html').replace('/*@@DS@@*/', () => v('ds.css')).replace(/\{\{chk:([^|}]*)\|([^|}]*)\|([^}]*)\}\}/g, (_, at, ti, l) => '<label class="u-chk"' + (ti ? ' ' + ti : '') + '><input type="checkbox" ' + at + '><span>' + l + '</span></label>')
   .replace(/\{\{btn:([^|}]*)\|([^|}]*)\|([^}]*)\}\}/g, (_, id, ic, l) => '<button type="button" class="u-btn k-plain sm" id="' + id + '">' + (ic ? '{{ph:' + ic + '}}' : '') + '<span>' + l + '</span></button>').replace(/\{\{ph:([a-z0-9-]+)\}\}/g, (_, n) => { if (!phMap[n]) throw new Error('ícone ausente: ' + n); return phMarkup(phMap[n]); })
-  .replace(/<body>\r?\n/, () => '<body>\n<script>window.TM_VER = ' + JSON.stringify(VER) + ';' + v('analytics.js') + v('account-guard.js') + '\n' + part('auth') + '</script>\n') + fs.readFileSync(path.join(d, 'shared/exchanges.js'), 'utf8') + parts.map(part).join('') + v('tail.html');
+  .replace(/<body>\r?\n/, () => '<body>\n<script>window.TM_VER = ' + JSON.stringify(VER) + ';' + v('analytics.js') + v('account-guard.js') + v('merge.js') + '\n' + part('auth') + '</script>\n') + fs.readFileSync(path.join(d, 'shared/exchanges.js'), 'utf8') + parts.map(part).join('') + v('tail.html');
 if (!out.includes('window.TM_VER = ')) throw new Error('build: login/versão não entraram no index.html (quebra de linha?)');
 out = out.replace('/*@@TOAST@@*/', () => (toastBundle + ';' + qrBundle).replace(/<\/script/gi, '<\\/script'));
 if (!out.includes('tmAuth') || !out.includes('tmAcct')) throw new Error('script de conta ausente');
