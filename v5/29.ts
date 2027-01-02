@@ -1,6 +1,6 @@
 /* 0.45.0 — painel de trade com o CCXT (versão de teste).
    Regras combinadas com o Miu:
-   - as chaves de API ficam SÓ no aparelho, criptografadas (Windows: cofre do sistema; Android: Keystore). Nada de chave na
+   - as chaves de API ficam SÓ no aparelho, criptografadas (Windows: cofre do sistema; Android: Keystore; iPhone/iPad: Keychain). Nada de chave na
      nuvem; o servidor só recebe os AVISOS das operações (para Telegram, push e o registro de alertas);
    - Binance (spot e Futuros USDT-M) e Bybit (spot e perpétuos USDT); conta de teste (demo/testnet) opcional;
    - Windows: botão abaixo do Pineapple, painel à parte que empurra a lista; Android: aba ao lado de Alertas;
@@ -22,14 +22,15 @@ function trPlat(): "win" | "and" | "" {
   if (window.TmAndroid && window.TmAndroid.vaultPut && window.TmAndroid.xfetch) return "and";
   return "";
 }
+/* no iPhone a ponte do cofre responde com uma Promise; no Android, na hora */
 async function trVaultSet(n: string, v: string): Promise<boolean> {
-  const p = trPlat(); if (p === "win") return !!(await window.mgApi.vaultSet(n, v)); if (p === "and") return !!window.TmAndroid.vaultPut(n, v); return false;
+  const p = trPlat(); if (p === "win") return !!(await window.mgApi.vaultSet(n, v)); if (p === "and") return !!(await window.TmAndroid.vaultPut(n, v)); return false;
 }
 async function trVaultGet(n: string): Promise<string | null> {
-  const p = trPlat(); if (p === "win") return await window.mgApi.vaultGet(n); if (p === "and") return window.TmAndroid.vaultGet(n) || null; return null;
+  const p = trPlat(); if (p === "win") return await window.mgApi.vaultGet(n); if (p === "and") return (await window.TmAndroid.vaultGet(n)) || null; return null;
 }
 async function trVaultDel(n: string): Promise<boolean> {
-  const p = trPlat(); if (p === "win") return (await window.mgApi.vaultDel(n)) !== false; if (p === "and") return window.TmAndroid.vaultDel(n) !== false; return true;
+  const p = trPlat(); if (p === "win") return (await window.mgApi.vaultDel(n)) !== false; if (p === "and") return (await window.TmAndroid.vaultDel(n)) !== false; return true;
 }
 let trXid = 0; const trXwait = new Map<number, (r: any) => void>();
 window.__tmXRes = (id: number, status: number, body: string) => { const f = trXwait.get(id); if (f){ trXwait.delete(id); f({ status, body }); } };
@@ -1025,7 +1026,7 @@ async function trPairIn(): Promise<void> {
   try {
     await trLoadLib();   /* antes do código: diz quais corretoras este aparelho conhece */
     const kp = await trEcdh(), pub = await trPub(kp);
-    const r = await tmAuth.authed("/trade/pair", { method: "POST", body: { pub, label: (trPlat() === "win" ? "Windows" : "Android") + TR_PAIR2 } });
+    const r = await tmAuth.authed("/trade/pair", { method: "POST", body: { pub, label: (trPlat() === "win" ? "Windows" : window.IS_IOS ? "iPhone/iPad" : "Android") + TR_PAIR2 } });
     if (!r.ok) throw new Error((r.data && r.data.message) || t("Não foi possível iniciar."));
     id = r.data.id; const until = Date.now() + (r.data.ttl || 300) * 1000, chk = await trCheck(pub);
     body.innerHTML = '<p class="note">' + escH(t("No outro aparelho, abra Negociar › Contas de corretora › Conectar conta com outros aparelhos › Enviar contas deste aparelho e digite este código:")) + "</p>" +

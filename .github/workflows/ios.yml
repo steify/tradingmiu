@@ -1,0 +1,49 @@
+# Compila o app do iPhone/iPad e roda os testes no simulador (cofre das chaves e chamadas às corretoras). Não publica nada:
+# o .ipa continua saindo do workflow "android", opção "apple".
+name: ios
+on:
+  push:
+    paths: ["ios/**", "mobile/shim.js", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools/build-mobile.js
+      - run: brew install xcodegen
+      - run: rm -rf ios/www && cp -R android/app/src/main/assets/www ios/www && cd ios && xcodegen generate
+      # o Keychain do simulador só funciona com o app assinado (assinatura local, sem conta da Apple)
+      - name: Testes no simulador
+        working-directory: ios
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const l=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(x=>/^iPhone/.test(x.name));if(!l.length)process.exit(1);console.log(l[l.length-1].udid)')
+          xcodebuild test -project TradingMiu.xcodeproj -scheme TradingMiu -destination "id=$ID" -derivedDataPath build -resultBundlePath testes.xcresult \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY=- | grep -vE "^(    |$)"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: testes-ios, path: ios/testes.xcresult, if-no-files-found: ignore }
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools/build-mobile.js
+      - run: brew install xcodegen
+      - run: rm -rf ios/www && cp -R android/app/src/main/assets/www ios/www && cd ios && xcodegen generate
+      - name: Compilar para iPhone (Release)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project TradingMiu.xcodeproj -scheme TradingMiu -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -20
