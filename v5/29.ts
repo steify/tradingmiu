@@ -661,6 +661,9 @@ function trAutoNote(): string {
   const L = planBots().some((b) => b.on) || trPends().length ? [t("Há bot ligado ou ordem esperando TP/SL neste aparelho. Com o app aberto, o stop continua agindo, mas o bot não começa outra operação até você entrar de novo.")] : [];
   if (trAccs().length) L.push(t("As contas de corretora continuam conectadas neste aparelho, e quem usar o app aqui pode operar com elas. Para tirar, remova cada uma em Negociar."));
   return L.join("\n\n"); }
+/* validade e post-only só existem em ordem a limite. A condicional do app também é a limite (o gatilho envia uma ordem no preço escolhido);
+   WEEX e Revolut X recusam validade em ordem com gatilho */
+const trHasTif = (ex: string): boolean => TR.type === "limit" || (TR.type === "cond" && !/^(weex|revolutx)$/.test(ex));
 let trSending = false;   /* um envio por vez: o segundo clique não vira outra ordem */
 function trSendBusy(on: boolean): void { trSending = on; ["trBuy", "trSell", "trGo"].forEach((id) => { const b = $(id) as HTMLButtonElement | null; if (b) b.disabled = on; }); }
 async function trSubmit(dir: "buy" | "sell"): Promise<void> {
@@ -692,7 +695,7 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
     if (fut && (TR.ro || closing)) prm.reduceOnly = true;
     const hedged = !fut ? false : closing ? await trHedge(acc, ex, m.symbol).then((h) => (h == null ? !!trData.hedge : h), () => !!trData.hedge) : (trHedgeBad.delete(trHedgeKey(acc, m.symbol)), await trHedgeOpen(acc, ex, m.symbol));   /* envio manual: pergunta de novo mesmo logo após uma falha */
     if (hedged) prm.hedged = true;   /* Hedge: o CCXT põe positionSide (Binance) / positionIdx (Bybit) */
-    if (TR.type !== "market"){ if (TR.po) prm.postOnly = true; else if (!(TR.type === "cond" && /^(weex|revolutx)$/.test(ex.id))) prm.timeInForce = TR.tif; }   /* estas duas recusam validade em ordem com gatilho */
+    if (trHasTif(ex.id)){ if (TR.po) prm.postOnly = true; else prm.timeInForce = TR.tif; }
     if (TR.type === "cond") prm.triggerPrice = trig;
     const targets = !closing && TR.tpsl ? trTargets() : [];
     if (targets.length && !TR_STOP[kind as "swap" | "spot"].test(ex.id)) throw new Error(trNoStop(ex));
@@ -1135,8 +1138,9 @@ function trRender0(): void {
   if (tSym){ if (f.dataset.last && f.dataset.last !== tSym) Object.keys(keep).forEach((k) => delete keep[k]); f.dataset.last = tSym; }
   const bal = trBal();
   const exNote = cs && m && cs.chartEx && cs.chartEx !== acc.ex.toUpperCase() ? '<span class="tr-warn">' + escH(t("gráfico da {0}", cs.chartEx)) + "</span>" : "";
-  /* validade da ordem e post-only: quase nunca mudam, então ficam num botão só, junto de margem e alavancagem */
-  const tifB = TR.type === "market" ? "" : ui.btn(TR.po ? "Post" : TR.tif, { id: "trTif", kind: "quiet", sm: true, title: t("Validade da ordem") });
+  /* validade e post-only: quase nunca mudam, então ficam num botão pequeno ao lado do tipo de ordem, só quando o tipo aceita */
+  const TYPES: Record<string, [string, string]> = { limit: [t("Limite"), t("Compra ou vende no preço escolhido ou melhor")], market: [t("Mercado"), t("Compra ou vende na hora, pelo melhor preço disponível")], cond: [t("Condicional"), t("Envia uma ordem a limite quando o preço chega ao gatilho")] };
+  const tifB = !trHasTif(acc.ex) ? "" : ui.btn(TR.po ? "Post" : TR.tif, { id: "trTif", kind: "quiet", sm: true, tail: "caret-down", title: t("Validade da ordem") });
   const seg = (id: string, cur: string, items: string[][]) => ui.seg(items as [string, string][], cur, { id });
   top.innerHTML =
     '<div class="tr-head">' + ui.btn(acc.label || trExName(acc), { id: "trAccB", cls: "tr-acc-b", kind: "quiet", tail: "caret-down" }) + (acc.demo ? ui.tag(t("teste"), "warn") : "") +
@@ -1151,9 +1155,9 @@ function trRender0(): void {
     '<div class="tr-kv tr-avbl"><span>' + escH(t("Disponível")) + "</span><b>" + (isFinite(bal.free) ? fmt(bal.free, bal.ccy === "USDT" ? 2 : 6) + " " + escH(bal.ccy) : "—") + "</b></div>" +
     (fut ? seg("trSide", TR.side, [["open", t("Abrir")], ["close", t("Fechar")]]) +
       '<div class="tr-row3">' + ui.btn(TR.margin === "cross" ? t("Cruzada") : t("Isolada"), { id: "trMargin", kind: "quiet", sm: true, title: t("Margem") }) + ui.btn(TR.lev + "x", { id: "trLev", kind: "quiet", sm: true, title: t("Alavancagem (1–125)") }) +
-        ui.btn(trData.hedge ? "Hedge" : "One-way", { id: "trPmode", kind: "quiet", sm: true, title: trData.hedge ? t("Modo de posição: Hedge (Long e Short ao mesmo tempo)") : t("Modo de posição: unidirecional (One-way)") }) + tifB + "</div>"
-      : seg("trSide", TR.side === "close" ? "sell" : TR.side === "open" ? "buy" : TR.side, [["buy", t("Comprar")], ["sell", t("Vender")]]) + (tifB ? '<div class="tr-row3 one">' + tifB + "</div>" : "")) +
-    seg("trType", TR.type, [["limit", t("Limite")], ["market", t("Mercado")], ["cond", t("Condicional")]]) +
+        ui.btn(trData.hedge ? "Hedge" : "One-way", { id: "trPmode", kind: "quiet", sm: true, title: trData.hedge ? t("Modo de posição: Hedge (Long e Short ao mesmo tempo)") : t("Modo de posição: unidirecional (One-way)") }) + "</div>"
+      : seg("trSide", TR.side === "close" ? "sell" : TR.side === "open" ? "buy" : TR.side, [["buy", t("Comprar")], ["sell", t("Vender")]])) +
+    '<div class="tr-type">' + ui.pick((TYPES[TR.type] || TYPES.limit)[0], { id: "trType", sm: true, title: t("Tipo de ordem") }) + tifB + "</div>" +
     (TR.type === "cond" ? ui.input({ id: "trTrig", cls: "tr-form-in", lead: t("Gatilho"), unit: m ? m.quote : "", attrs: { inputmode: "decimal", autocomplete: "off" } }) : "") +
     (TR.type !== "market" ? ui.input({ id: "trPrice", cls: "tr-form-in", lead: t("Preço"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(t("Último"), { id: "trLast", kind: "quiet", sm: true }) }) : '<div class="u-in tr-form-in dis"><span>' + escH(t("Preço")) + "</span><span>" + escH(t("Melhor preço de mercado")) + "</span></div>") +
     ui.input({ id: "trQty", cls: "tr-form-in", lead: t("Quantidade"), attrs: { inputmode: "decimal", autocomplete: "off" }, end: ui.btn(m ? (TR.unit === "quote" ? m.quote : m.base) : "", { id: "trUnit", kind: "quiet", sm: true, tail: "caret-down" }) }) +
@@ -1179,7 +1183,7 @@ function trRender0(): void {
   const set = (k: string, v: any) => { TR[k] = v; trUiSave(); trRender(); };
   [top, f].forEach((x) => x.querySelectorAll(".u-seg").forEach((sg) => sg.addEventListener("click", (e) => { const b = (e.target as Element).closest("button"); if (!b) return; const v = (b as HTMLElement).dataset.v;
     if (sg.id === "trKind"){ TR.kind = v; TR.side = v === "spot" ? "buy" : "open"; trUiSave(); trData.mkt = null; trSwitch(); }
-    else if (sg.id === "trSide") set("side", v); else if (sg.id === "trType") set("type", v); else if (sg.id === "trTsMode") set("tpslMode", v); })));
+    else if (sg.id === "trSide") set("side", v); else if (sg.id === "trTsMode") set("tpslMode", v); })));
   const on = (id: string, fn: (e?: any) => void, ev = "click") => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   on("trAccB", (e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); menu(r.left, r.bottom + 2, trAccs().map((a) => [(a.id === acc.id ? "✓ " : "") + (a.label || trExName(a)) + (a.demo ? " (" + t("teste") + ")" : ""), () => { if (TR.acc === a.id) return; TR.acc = a.id; trUiSave(); trSwitch(); }]).concat(["-", [t("Gerenciar contas…"), trAccounts]] as any)); });
   { const mb = $("trMiniB"); if (mb) mb.onclick = () => { TR.miniOn = !TR.miniOn; trUiSave(); mb.classList.toggle("on", !!TR.miniOn); trMini(); }; }
@@ -1202,6 +1206,8 @@ function trRender0(): void {
   on("trTpsl", (e) => set("tpsl", (e.target as HTMLInputElement).checked), "change");
   on("trRo", (e) => set("ro", (e.target as HTMLInputElement).checked), "change");
   on("trSymB", () => trSymSearch(acc));
+  on("trType", (e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menu(r.left, r.bottom + 2, [{ h: t("Tipo de ordem") }, ...Object.entries(TYPES).map(([k, [n, d]]) => [n, () => set("type", k), { on: TR.type === k, html: '<span class="tr-ot"><span><b>' + escH(n) + "</b><small>" + escH(d) + "</small></span>" + (TR.type === k ? ph("check") : "") + "</span>" }])]); });
   on("trTif", (e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), put = (po: boolean, tif: string) => { TR.po = po; TR.tif = tif; trUiSave(); trRender(); };
     menu(r.left, r.bottom + 2, [{ h: t("Validade da ordem") }, ...["GTC", "IOC", "FOK"].map((x) => [x, () => put(false, x), { on: !TR.po && TR.tif === x }]), ["Post-only", () => put(true, TR.tif), { on: !!TR.po }]]); });
   on("trBuy", () => trSubmit("buy")); on("trSell", () => trSubmit("sell")); on("trGo", () => trSubmit(TR.side === "sell" ? "sell" : "buy"));
