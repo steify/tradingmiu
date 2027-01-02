@@ -11,6 +11,11 @@ const fxSt = {sec:"tech", tab:"ind", q:"", kb:0};
 /* indicadores do app que têm o mesmo indicador padrão em Pine: aparecem uma vez só, com o nome completo (o do app é mais leve) */
 /* indicadores do app trocados pelo código oficial do TradingView (Pine): somem da lista; gráficos que já os usam continuam funcionando */
 const FX_HIDE = new Set(["atr", "ema", "bb", "sma", "vwap", "rsi", "macd", "stochrsi"]);
+/* sem Pine (celular) os trocados não existem: os do app voltam para a lista, com o nome completo usado no computador; a busca também acha pela sigla */
+const FX_FULL: any = {atr:"Average true range", ema:"Exponential moving average", bb:"Bollinger Bands", sma:"Simple moving average", vwap:"Volume-weighted average price",
+  rsi:"Relative strength index", macd:"Moving average convergence divergence", stochrsi:"Stochastic RSI"};
+const FX_KEYS: any = {atr:["ATR", "Amplitude média"], ema:["EMA", "MME", "Média móvel exponencial"], bb:["BB", "Bandas de Bollinger"], sma:["SMA", "MMS", "MA", "Média móvel simples"], vwap:["VWAP", "Preço médio ponderado por volume"],
+  rsi:["RSI", "IFR", "Índice de força relativa"], macd:["MACD"], stochrsi:["Stoch RSI", "Estocástico RSI"]};
 /* busca: além do nome, o shorttitle do script e os nomes em português (TM-ALIAS) — todos levam ao mesmo indicador */
 const fxShort = (src?) => { const m = /(?:indicator|strategy)\s*\(([\s\S]*?)\)\s*\n/.exec(String(src || "").slice(0, 4000)); if (!m) return "";
   const st = /shorttitle\s*=\s*["']([^"']+)["']/.exec(m[1]) || /^\s*(?:title\s*=\s*)?["'][^"']*["']\s*,\s*["']([^"']+)["']/.exec(m[1]); return st ? st[1] : ""; };
@@ -19,12 +24,12 @@ const fxNorm = (s?) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").
 function fxCat(name?, src?){ if (src && /^\s*strategy\s*\(/m.test(src)) return "strat"; if (/perfil|profile|price opportunity|\btpo\b/i.test(name)) return "prof"; if (/padr[õo]es|pattern|candle|wedges|flags|pennants|head and shoulders|triangles and rectangles|tops and bottoms|cup and handle/i.test(name)) return "pat"; return "ind"; }
 function fxItems(){
   const L = [], twins = new Set();
-  Object.keys(IND_TYPES).forEach((k?) => { const T = IND_TYPES[k]; if (k === "pine" || FX_HIDE.has(k)) return;
+  Object.keys(IND_TYPES).forEach((k?) => { const T = IND_TYPES[k]; if (k === "pine" || (!NO_PINE && FX_HIDE.has(k))) return;
     /* indicadores do autor embutidos no app (EMAs MTF, RSI Bands, Multi Alerts RSI): fora da lista — ele usa os próprios códigos Pine,
        que pode editar e excluir. Gráficos que ainda os têm continuam funcionando e podem removê-los pela legenda. */
     if (T.custom) return;
     if (FX_TWIN[k]) twins.add(FX_TWIN[k]);
-    L.push({id:"app:" + k, name:t(FX_TWIN[k] || T.name), grp:T.custom ? "mine" : "tech", cat:"ind", on:(ind?) => ind.type === k,
+    L.push({id:"app:" + k, name:NO_PINE && FX_FULL[k] || t(FX_TWIN[k] || T.name), keys:NO_PINE ? FX_KEYS[k] : undefined, grp:T.custom ? "mine" : "tech", cat:"ind", on:(ind?) => ind.type === k,
       add:() => cur().inds.push({type:k, params:userDefParams(k), hidden:false})}); });
   if (!NO_PINE){
     pnScripts().forEach((s?) => L.push({id:"mine:" + s.id, name:s.name, keys:[fxShort(s.src)], grp:"mine", cat:fxCat(s.name, s.src), on:(ind?) => ind.type === "pine" && ind.params.sid === s.id,
@@ -121,10 +126,12 @@ function fxMain(){
     fxHead(m); L.forEach((it?) => m.appendChild(fxRow(it)));
     if (!NO_PINE){ m.appendChild(ui.node(ui.btn(t("Abrir o editor Pine Script"), {cls:"fxed", icon:"brackets-curly"}), () => { closePops(); fxOpenPine(); })); }
     return; }
-  const tabs = ui.node(ui.seg(FX_TABS().map(([k, nm]) => [k, nm] as [string, string]), fxSt.tab, {cls:"fxtabs"}));
+  /* sem Pine só há indicadores: sem as abas de Estratégias, Perfis e Padrões, que ficariam vazias (a aba salva no computador não vale aqui) */
+  const tab = NO_PINE ? "ind" : fxSt.tab;
+  if (!NO_PINE){ const tabs = ui.node(ui.seg(FX_TABS().map(([k, nm]) => [k, nm] as [string, string]), fxSt.tab, {cls:"fxtabs"}));
   tabs.querySelectorAll("button").forEach((b?) => b.addEventListener("click", () => { fxSt.tab = store.fxTab = b.dataset.v; save(); fxMain(); }));
-  m.appendChild(tabs);
-  const L = all.filter((it?) => it.grp === "tech" && it.cat === fxSt.tab);
+  m.appendChild(tabs); }
+  const L = all.filter((it?) => it.grp === "tech" && it.cat === tab);
   if (!L.length) return fxNote(m, t("Nenhum item nesta categoria ainda."));
   fxHead(m); L.forEach((it?) => m.appendChild(fxRow(it)));
 }
