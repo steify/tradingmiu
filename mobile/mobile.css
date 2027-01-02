@@ -292,9 +292,11 @@ input, textarea, select, [contenteditable="true"], [contenteditable=""], input *
 #trSplit{display:none}
 #tradePane .tr-btns{flex-direction:column}
 #tradePane .tr-scroll{padding-bottom:24px}
-.tr-main{grid-template-columns:minmax(0,1fr) 40%!important}.tr-book{order:0!important;font-size:var(--u-t1)}.tb-mid{font-size:var(--u-t2)}
+.tr-main{grid-template-columns:minmax(0,1fr) 40%!important}.tr-bcol{order:0!important}.tr-book{font-size:var(--u-t1)}
+/* menos espaço entre os botões de cima e a área de negociação: esta faixa não precisa da altura cheia dos botões */
+#trModeTabs,#trTop{--u-h2:36px}#tradePane .tr-scroll{padding-top:6px}#tradePane .tr-sym{margin-bottom:4px}#trMini{height:min(32vh,280px)}
 #tradePane .tr-fld label{min-width:0}
 
 /* 0.46.7: avisos no topo, por cima das janelas que sobem de baixo */
 #toasts{top:calc(env(safe-area-inset-top,0px) + 8px)!important;bottom:auto!important;left:8px!important;right:8px!important;z-index:2147483000!important}
-#trType>button.u-tab.u-tab.u-tab.u-tab{padding:0 5px;font-size:var(--u-t1)}
+#trSide{--u-h2:36px}

@@ -100,8 +100,15 @@ button.u-in.u-in.u-in{cursor:pointer;font-family:inherit;text-align:start;margin
 button.u-btn.u-btn.u-btn.u-side{justify-content:flex-start;padding:0 var(--u-s3);flex:none;position:relative}button.u-btn.u-side>span{white-space:nowrap}
 button.u-btn.u-gap{margin-top:14px!important}.f>.u-in{min-width:0}.withsel>.u-in{flex:none}label.u-chk>span:empty{display:none}
 /* Negociar e Bots: só o lugar das peças */
-.tr-row3 button.u-btn{flex:1}.tr-form-in{margin-bottom:var(--u-s2)}.tr-form-in.dis{color:var(--u-mute);justify-content:space-between}.tr-opts .u-in{width:auto;margin-inline-start:auto}.tr-btns button.u-btn{width:100%}.tgt .u-in.p{flex:1;min-width:0}.tgt .u-in.q{width:84px;flex:none}
-#trBook .u-in{margin-top:var(--u-s1)}.tr-hide .u-in{width:auto}.tr-hide label.u-chk{padding:0;font-size:var(--u-t1)}.tr-chips{display:flex;gap:var(--u-s1);flex-wrap:wrap;margin:0 0 var(--u-s2)}
+/* ajustes que quase nunca mudam (margem, alavancagem, modo, validade): letra pequena e sem moldura */
+.tr-row3.tr-row3{gap:2px;margin:-4px 0 var(--u-s2);flex-wrap:wrap}.tr-row3 button.u-btn.u-btn.u-btn.u-btn{flex:1 0 auto;height:28px;padding:0 5px;color:var(--u-mute);background:var(--u-field)}.tr-row3 button.u-btn.u-btn.u-btn.u-btn:hover{color:var(--u-ink)}
+.tr-type{--u-h1:32px;display:flex;gap:var(--u-s1);margin-bottom:var(--u-s2)}.tr-type>button.u-in.u-in.u-in{flex:1;min-width:0;width:auto;padding:0 10px}.tr-type>button.u-in svg{width:12px;height:12px}
+.tr-type>button.u-btn.u-btn.u-btn.u-btn{flex:none;padding:0 8px;gap:4px;color:var(--u-mute);background:var(--u-field)}.tr-type>button.u-btn.u-btn.u-btn.u-btn svg{width:10px;height:10px}
+.tr-ot{display:flex;align-items:center;gap:var(--u-s3);white-space:normal}.tr-ot>span{flex:1;min-width:0}.tr-ot b{display:block;font-weight:600}.tr-ot small{display:block;margin-top:2px;font-size:var(--u-t1);line-height:1.35;color:var(--u-mute)}.tr-ot svg{flex:none}
+button#trSymB.u-btn.u-btn.u-btn{padding:0 6px;margin-inline-start:-6px;font-size:var(--u-t3);font-weight:600;min-width:0}#trSymB>span{overflow:hidden;text-overflow:ellipsis}#trSymB svg{width:14px;height:14px}
+.tr-opts label.u-chk.u-chk{gap:6px;font-size:var(--u-t1)}.tr-opts label.u-chk.u-chk.u-chk>input{width:18px!important;height:18px!important}
+.tr-form-in{margin-bottom:var(--u-s2)}.tr-form-in.dis{color:var(--u-mute);justify-content:space-between;font-size:var(--u-t1)}.tr-form-in.dis>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr-btns button.u-btn{width:100%}.tgt .u-in.p{flex:1;min-width:0}.tgt .u-in.q{width:84px;flex:none}
+#trBook .u-in{margin-top:var(--u-s1)}.tr-hide>button.u-btn.u-btn.u-btn.u-btn{margin-inline-start:auto}.tr-hide label.u-chk{padding:0;font-size:var(--u-t1)}.tr-chips{display:flex;gap:var(--u-s1);flex-wrap:wrap;margin:0 0 var(--u-s2)}
 .tr-item .l3{flex-wrap:wrap}.bot-card .l3 button.u-btn{flex:1}.bot-card .l3 button.u-btn.ico{flex:none}
 .bot-form .u-f{margin-bottom:var(--u-s3)}.bot-form .u-seg{margin:0}.bot-pair{display:flex;gap:var(--u-s2)}.bot-pair>.u-in{flex:1;min-width:0}.bot-pair>.u-in.fix{flex:0 1 150px}
 .bot-chips{display:flex;flex-wrap:wrap;gap:var(--u-s1);margin-bottom:var(--u-s2)}.bot-chips:empty{display:none}.bot-ind>.u-in{flex:1;width:auto}.bot-mini .u-in{width:100%}
