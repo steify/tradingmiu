@@ -177,8 +177,16 @@ function trCoin(ex: any): any {
   /* por fora do CCXT, e não dentro dele: as contas internas dele continuam em contratos */
   return new Proxy(ex, { get: (o, k: any) => { const v = o[k]; return typeof v !== "function" ? v : over[k] || v.bind(o); } });
 }
-async function trEx(acc: TrAcc, kind: "swap" | "spot", creds?: { apiKey: string; secret: string }): Promise<any> {
-  const k = acc.id + ":" + kind; if (!creds && trInst.has(k)) return trInst.get(k);
+/* o livro ao vivo e a leitura periódica pedem a mesma conta juntos: carrega uma vez só */
+const trExWait = new Map<string, Promise<any>>();
+function trEx(acc: TrAcc, kind: "swap" | "spot", creds?: { apiKey: string; secret: string }): Promise<any> {
+  if (creds) return trExNew(acc, kind, creds);
+  const k = acc.id + ":" + kind; if (trInst.has(k)) return Promise.resolve(trInst.get(k));
+  let p = trExWait.get(k); if (!p){ p = trExNew(acc, kind).finally(() => { if (trExWait.get(k) === p) trExWait.delete(k); }); trExWait.set(k, p); }
+  return p;
+}
+async function trExNew(acc: TrAcc, kind: "swap" | "spot", creds?: { apiKey: string; secret: string }): Promise<any> {
+  const k = acc.id + ":" + kind;
   const L = await trLoadLib();
   const c = creds || JSON.parse((await trVaultGet("ex:" + acc.id)) || "null");
   if (!c || !(c.apiKey || c.privateKey || c.walletAddress)) throw new Error(t("Chave da corretora não encontrada neste aparelho. Conecte a conta de novo."));
@@ -246,7 +254,7 @@ async function trPoll(): Promise<void> {
   try {
     const kind = TR.kind, ex = await trEx(acc, kind), cs = trChartSym();
     const mkt = cs ? trMarket(ex, cs.id, kind) : null;
-    trData.mkt = mkt; trData.sym = mkt ? mkt.symbol : "";
+    if (trSameCtx(acc, kind) && trChartKey(cs) === trChartKey(trChartSym())){ trData.mkt = mkt; trData.sym = mkt ? mkt.symbol : ""; }
     /* algumas corretoras só listam as ordens de um ativo por vez: aí lista as do ativo do gráfico */
     const openOrd0 = async () => { try { return await ex.fetchOpenOrders(undefined, undefined, undefined, acc.ex === "bybit" ? { settleCoin: kind === "swap" ? "USDT" : undefined } : {}); }
       catch (e) { if (mkt && /ArgumentsRequired|requires a `?symbol|symbol argument/i.test(String(e && (e.name + " " + e.message)))) return ex.fetchOpenOrders(mkt.symbol); throw e; } };
@@ -264,17 +272,12 @@ async function trPoll(): Promise<void> {
     /* 0.46.2: todas as posições da conta (na 0.46.0 a Binance passou a pedir só as do ativo do gráfico) */
     jobs.push(kind === "swap" && ex.has.fetchPositions ? ex.fetchPositions(undefined, acc.ex === "bybit" ? { settleCoin: "USDT" } : {}).catch((e: any) => { if (mkt && acc.ex !== "binance" && acc.ex !== "bybit") return ex.fetchPositions([mkt.symbol]); throw e; }) : Promise.resolve([]));
     jobs.push(mkt ? ex.fetchTicker(mkt.symbol) : Promise.resolve(null));
-    /* livro de ofertas (20 níveis) e funding (a cada 30 s) — Miu, 08/12/2026 */
-    const wsOn = mkt && trVisible() ? trBookWs(acc, ex, kind, mkt.symbol) : (trBookWsStop(), false);
-    const bookFresh = wsOn && trData.book && trData.book.symbol === (mkt && mkt.symbol) && Date.now() - (trData.bookAt || 0) < 5000;
-    jobs.push(mkt && trVisible() && !bookFresh ? ex.fetchOrderBook(mkt.symbol, 50) : Promise.resolve(trData.book));
+    /* funding a cada 30 s — Miu, 08/12/2026. O livro de ofertas e o preço ao vivo ficam em trFeed */
     const fundDue = kind === "swap" && mkt && (Date.now() - trData.fundAt > 30000 || !trData.fund || trData.fund.symbol !== mkt.symbol);
     jobs.push(fundDue && ex.has.fetchFundingRate ? ex.fetchFundingRate(mkt.symbol).catch(() => null) : Promise.resolve(kind === "swap" ? trData.fund : null));
     /* cada consulta por si: se uma falhar (ex.: ordens), as outras (posições, saldo) continuam aparecendo, com o erro de cada uma */
     const got = await Promise.allSettled(jobs), errs: string[] = [], val = (i: number, lab: string, dflt: any) => { const g = got[i]; if (g.status === "fulfilled") return g.value; errs.push(lab + ": " + trErr(g.reason)); return dflt; };
-    const bal = val(0, t("Saldo"), trData.bal), ord = val(1, t("Ordens"), trData.ord), pos = val(2, t("Posições"), trData.pos), tk = val(3, t("Preço"), null), book = got[4].status === "fulfilled" ? (trData.bookErr = "", (got[4] as any).value) : (trData.bookErr = trErr((got[4] as any).reason), null), fund = val(5, "Funding", trData.fund);
-    if (book && mkt && book.symbol === mkt.symbol){ if (book !== trData.book){ trData.book = book; trData.bookAt = Date.now(); } }
-    else if (!mkt || !trData.book || trData.book.symbol !== mkt.symbol) trData.book = null;   /* falha passageira: mantém o último livro */
+    const bal = val(0, t("Saldo"), trData.bal), ord = val(1, t("Ordens"), trData.ord), pos = val(2, t("Posições"), trData.pos), tk = val(3, t("Preço"), null), fund = val(4, "Funding", trData.fund);
     if (ordDue && got[1].status === "fulfilled"){ trData.ordAt = Date.now(); trData.ordKey = acc.id + kind; }
     if (fundDue){ trData.fund = fund; trData.fundAt = Date.now(); }
     /* modo de posição (Unidirecional × Hedge) desta conta */
@@ -285,7 +288,9 @@ async function trPoll(): Promise<void> {
     trData.hedge = hedge;
     /* posição com lado próprio (LONG/SHORT) = conta em modo hedge, mesmo se a consulta do modo falhou */
     if (kind === "swap" && trData.pos.some((p: any) => p.hedged === true || /^(LONG|SHORT)$/i.test(String(p.info && p.info.positionSide || "")))) trData.hedge = true;
-    trData.price = tk ? +(tk.last || tk.close) : NaN; trData.pxSym = acc.ex + ":" + (mkt ? mkt.symbol : ""); trData.err = errs.join(" · "); trData.at = Date.now(); trData.ctx = acc.id + ":" + kind;
+    /* o ativo mudou no meio desta leitura: o preço dela é do ativo anterior */
+    if ((trData.mkt ? trData.mkt.symbol : "") === (mkt ? mkt.symbol : "")) trPxPoll(acc, mkt ? mkt.symbol : "", tk ? +(tk.last || tk.close) : NaN);
+    trData.err = errs.join(" · "); trData.at = Date.now(); trData.ctx = acc.id + ":" + kind;
     await trDiff(acc, ex, kind, { ord: ordDue && got[1].status === "fulfilled" && !(ord && ord.tmPartial), pos: got[2].status === "fulfilled" && kind === "swap" });
     /* 0.51.1 (Negociação › Marcas de execução): execuções do ativo do gráfico (últimos 30 dias), só se a opção estiver ligada, a cada 60 s */
     const wantFills = typeof panes !== "undefined" && panes.some((p: any) => p && !p.dead && lookOf(p.i).trExec);
@@ -326,34 +331,111 @@ function trSameCtx(acc: TrAcc, kind: string): boolean { const a = trAcc(); retur
 let trPollAgain = false;
 function trSwitch(): void {
   trData.pos = []; trData.ord = []; trData.bal = null; trData.book = null; trData.fund = null; trData.err = ""; trData.at = 0; trData.ordKey = ""; trData.ctx = ""; trData.hedge = false;
-  trBookWsStop(); trRender(); trLinesSync();
-  trPoll();
+  trPxClear(); trFeedStop(); trRender(); trLinesSync();
+  trFeed(); trPoll();
 }
-/* 0.46.3: livro de ofertas pelo WebSocket público da corretora (CCXT Pro), sem
-   chave; a consulta REST a cada 3 s fica só de reserva (corretora sem WebSocket ou conexão caindo). */
-let trWs: any = null; const trWsFail: Record<string, number> = {}; let trBookT: any = 0;
-function trBookWsStop(): void { const w = trWs; trWs = null; if (w){ w.stop = true; try { w.pro.close(); } catch (_) {} } }
-function trBookWs(acc: TrAcc, ex: any, kind: string, sym: string): boolean {
-  const k = acc.id + ":" + kind + ":" + sym; if (trWs && trWs.k === k) return true;
-  trBookWsStop(); if (trWsFail[k] && Date.now() - trWsFail[k] < 120000) return false;
-  const LP = window.TmCcxtPro, id = acc.ex === "binance" ? (kind === "spot" ? "binance" : "binanceusdm") : acc.ex, C = LP && LP[id];
-  if (!C || typeof WebSocket === "undefined") return false;
-  let pro: any; try { pro = new C({ enableRateLimit: true, options: { defaultType: kind, watchOrderBookLimit: 100 } }); pro.fetchImplementation = trFetch; if (acc.demo) trDemo(pro); pro.setMarkets(ex.markets, ex.currencies); }
-  catch (_) { trWsFail[k] = Date.now(); return false; }
-  if (!pro.has || !pro.has.watchOrderBook){ trWsFail[k] = Date.now(); return false; }
-  const w: any = { k, pro, stop: false, t0: Date.now(), got: 0 }; trWs = w;
-  /* sem nenhum livro em 8 s (conexão bloqueada/lenta): desiste do WebSocket e fica na consulta normal */
-  setTimeout(() => { if (!w.got && !w.stop){ trWsFail[k] = Date.now(); trBookWsStop(); } }, 8000);
-  (async () => { let fails = 0;
-    while (!w.stop){
-      try { const ob = await pro.watchOrderBook(sym); if (w.stop) break; fails = 0; w.got++;
-        trData.book = trBookCoin(ex, sym, { symbol: sym, asks: (ob.asks || []).slice(0, 60), bids: (ob.bids || []).slice(0, 60) }); trData.bookAt = Date.now();
-        if (!trBookT) trBookT = setTimeout(() => { trBookT = 0; if (trVisible()) trBookRender(); }, 350); }
-      catch (e) { if (w.stop) break; if (++fails >= 3){ trWsFail[k] = Date.now(); if (trWs === w) trWs = null; break; } await new Promise((r) => setTimeout(r, 1500)); }
+/* ---------- livro de ofertas e preço ao vivo ----------
+   Separados da leitura periódica (saldo, ordens, posições), que é lenta e fazia o livro esperar por ela. Dois caminhos juntos:
+   - WebSocket público da corretora (CCXT Pro, sem chave): cada mudança do livro e cada negócio;
+   - consulta direta: sai na hora em que o ativo muda, para o livro aparecer sem esperar a conexão, e cobre o WebSocket
+     enquanto ele não entrega (corretora sem WebSocket, conexão caída ou muda).
+   trFeed() só confere se o que está ligado é o que a tela mostra; pode ser chamada à vontade. */
+const FD_QUIET = 3000, FD_OPEN = 15000;   /* sem livro novo por 3 s: confere pela consulta; conectado sem entregar nada: refaz em 15 s */
+type TrFeed = { k: string; stop: boolean; acc: TrAcc; kind: string; ex: any; pro: any; sym: string; t0: number; bookAt: number; pxAt: number; pxTs: number; odd: number; oddPx: number; redo: number; useEx: boolean; ws: boolean };
+let trFd: TrFeed | null = null, trPaintT: any = 0, trPaintAt = 0;
+const trChartKey = (cs: any) => (cs ? cs.id + (cs.perp ? ".P" : "") : "");
+/* classe do CCXT que atende o mercado público desta conta */
+function trProId(acc: TrAcc, kind: string): string { return acc.ex === "binance" ? (kind === "spot" ? "binance" : "binanceusdm") : acc.ex; }
+function trPxClear(): void { trData.price = NaN; trData.pxSym = ""; trData.pxAt = 0; trData.book = null; trData.bookErr = ""; }
+function trPxSet(acc: TrAcc, sym: string, px: number): void { trData.price = px; trData.pxSym = acc.ex + ":" + sym; trData.pxAt = Date.now(); trPaint(); }
+/* preço da leitura periódica: só vale se o ao vivo não trouxe negócio há pouco. Diferente do último negócio ao vivo em várias
+   leituras seguidas = a conexão dos negócios ficou muda */
+function trPxPoll(acc: TrAcc, sym: string, px: number): void {
+  const f = trFd, live = f && f.sym === sym && f.pxAt;
+  if (live && Date.now() - f.pxAt < FD_QUIET) return;
+  if (!(px > 0) && sym && trData.pxSym === acc.ex + ":" + sym) return;   /* a consulta falhou: fica o último preço, e pxAt diz a idade dele */
+  const odd = px !== trData.price; trPxSet(acc, sym, px);
+  if (live){ f.oddPx = odd ? f.oddPx + 1 : 0; if (f.oddPx >= 3) trFeedRedo(f); }
+}
+function trFeedStop(): void { const f = trFd; trFd = null; if (f) fdEnd(f); }
+function fdEnd(f: TrFeed): void { f.stop = true; if (f.pro) try { Promise.resolve(f.pro.close()).catch(() => {}); } catch (_) {} }
+function trFeed(): void {
+  const acc = trPlat() && !document.hidden && trVisible() ? trAcc() : null, cs = acc ? trChartSym() : null;
+  if (!acc || !cs){ if (trFd) trFeedStop(); return; }
+  const k = acc.id + ":" + TR.kind + ":" + trChartKey(cs); if (trFd && trFd.k === k) return;
+  trFeedStop(); fdStart(k, acc, TR.kind, cs, 0);
+}
+function trFeedRedo(f: TrFeed): void { if (trFd !== f || Date.now() - f.t0 < Math.min(120000, FD_OPEN * 2 ** f.redo)) return;
+  trFeedStop(); const cs = trChartSym(); if (cs) fdStart(f.k, f.acc, f.kind, cs, f.redo + 1); }
+async function fdStart(k: string, acc: TrAcc, kind: any, cs: any, redo: number): Promise<void> {
+  const f: TrFeed = trFd = { k, stop: false, acc, kind, ex: null, pro: null, sym: "", t0: Date.now(), bookAt: 0, pxAt: 0, pxTs: 0, odd: 0, oddPx: 0, redo, useEx: false, ws: false };
+  try { f.ex = await trEx(acc, kind); }
+  catch (_) { setTimeout(() => { if (trFd === f) trFd = null; }, 3000); return; }   /* o erro aparece pela leitura periódica; tenta de novo em 3 s */
+  if (f.stop) return;
+  const m = trMarket(f.ex, cs.id, kind), was = trData.mkt ? trData.mkt.symbol : ""; trData.mkt = m; trData.sym = m ? m.symbol : "";
+  if (trData.book && trData.book.symbol !== trData.sym) trData.book = null;
+  if (was !== trData.sym) trRender();
+  if (!m) return;
+  f.sym = m.symbol;
+  const L = window.TmCcxt, id = trProId(acc, kind), C = L && L[id], live = (window.TmCcxtPro || []).includes(id) && typeof WebSocket !== "undefined";
+  /* instância própria, sem chave: as consultas do livro não esperam na fila das privadas */
+  if (C) try { const p = new C({ enableRateLimit: true, options: { defaultType: kind, watchOrderBookLimit: 500, tradesLimit: 50 } }); p.fetchImplementation = trFetch; if (acc.demo) trDemo(p); p.setMarkets(f.ex.markets, f.ex.currencies); fdUnzip(p); f.pro = p; } catch (_) { f.pro = null; }
+  const has = (f.pro && live && f.pro.has) || {}; f.ws = !!has.watchOrderBook;
+  fdRest(f);
+  if (has.watchOrderBook) fdWatch(f, () => f.pro.watchOrderBook(f.sym, acc.ex === "bybit" ? 200 : undefined), (ob) => { f.bookAt = Date.now(); f.odd = 0; fdBook(f, trBookCoin(f.ex, f.sym, fdLevels(f.sym, ob))); });
+  if (has.watchTrades) fdWatch(f, () => f.pro.watchTrades(f.sym, undefined, undefined, acc.ex === "binance" ? { name: "aggTrade" } : {}), (l) => {
+    let last: any = null; (l || []).forEach((x: any) => { if (+x.price > 0 && (!last || (+x.timestamp || 0) >= (+last.timestamp || 0))) last = x; });
+    if (!last || (+last.timestamp || 0) < f.pxTs) return; f.pxTs = +last.timestamp || 0; f.pxAt = Date.now(); f.oddPx = 0; trPxSet(acc, f.sym, +last.price); });
+}
+/* BingX, HTX e outras mandam o tempo real compactado, e o CCXT não consegue abrir isso no navegador (fecha a conexão na primeira
+   mensagem): aqui a mensagem é aberta antes, na ordem de chegada, e entregue a ele já em texto */
+function fdUnzip(p: any): void {
+  if (typeof p.client !== "function") return; const make = p.client.bind(p), done = new WeakSet();
+  p.client = (url: string) => { const c = make(url); if (done.has(c)) return c; done.add(c);
+    const on = c.onMessage.bind(c); let line: Promise<any> = Promise.resolve();
+    c.onMessage = (ev: any) => { const d = ev.data; if (!(c.gunzip || c.inflate) || !(d instanceof ArrayBuffer)) return on(ev);
+      const txt = new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream((c.gunzip ? "gzip" : "deflate-raw") as any))).text();
+      line = line.then(() => txt).then((data) => on({ data }), () => c.close()); };
+    return c; };
+}
+/* repete a escuta; se cair, tenta de novo com espera crescente (a consulta cobre enquanto isso) */
+async function fdWatch(f: TrFeed, watch: () => Promise<any>, on: (r: any) => void): Promise<void> {
+  for (let bad = 0; !f.stop;){
+    try { const r = await watch(); if (f.stop) return; bad = 0; on(r); }
+    catch (e) { if (f.stop || (e && (e as any).name === "NotSupported")) return; await trWait(Math.min(30000, 1500 * 2 ** bad++)); }
+  }
+}
+const fdLevels = (sym: string, ob: any) => ({ symbol: sym, asks: Array.from(ob.asks || []).slice(0, 500), bids: Array.from(ob.bids || []).slice(0, 500) });
+function fdBook(f: TrFeed, b: any): void { if (f.stop || trFd !== f) return; trData.book = b; trData.bookErr = ""; trPaint(); }
+async function fdRest(f: TrFeed): Promise<void> {
+  for (let bad = 0; !f.stop;){
+    const now = Date.now(), quiet = now - f.bookAt > FD_QUIET, seen = f.bookAt;
+    if (quiet || !f.pxAt){
+      const pub = f.pro && !f.useEx ? f.pro : f.ex, conv = pub === f.pro;
+      const [b, p] = await Promise.allSettled([quiet ? pub.fetchOrderBook(f.sym, 50) : Promise.resolve(null), f.pxAt ? Promise.resolve(null) : pub.fetchTicker(f.sym)]);
+      if (f.stop) return;
+      if (p.status === "fulfilled" && p.value && !f.pxAt && +(p.value.last || p.value.close) > 0) trPxSet(f.acc, f.sym, +(p.value.last || p.value.close));
+      if (b.status === "fulfilled"){ bad = 0;
+        if (b.value && f.bookAt === seen){   /* chegou livro ao vivo enquanto a consulta ia: vale ele */
+          const n = conv ? trBookCoin(f.ex, f.sym, fdLevels(f.sym, b.value)) : fdLevels(f.sym, b.value);
+          /* livro parado no WebSocket e outro na consulta, três vezes seguidas: a conexão está muda */
+          if (seen){ f.odd = fdSame(trData.book, n) ? 0 : f.odd + 1; if (f.odd >= 3) trFeedRedo(f); } else if (f.ws && now - f.t0 > FD_OPEN) trFeedRedo(f);
+          fdBook(f, n); } }
+      else { bad++; if (conv) f.useEx = true; else f.useEx = !f.pro;   /* há corretoras em que só a conta conectada pode consultar */
+        if (!trData.book){ trData.bookErr = trErr(b.reason); trPaint(); } }
     }
-    try { await pro.close(); } catch (_) {} })();
-  return true;
+    await trWait(bad ? Math.min(30000, 1000 * 2 ** bad) : 1000);
+  }
 }
+function fdSame(a: any, b: any): boolean { const top = (x: any) => JSON.stringify([x.asks.slice(0, 5), x.bids.slice(0, 5)]); return !!a && !!b && top(a) === top(b); }
+/* desenha no máximo 10 vezes por segundo, só o livro e o preço */
+function trPaint(): void {
+  if (trPaintT) return;
+  trPaintT = setTimeout(() => { trPaintT = 0; trPaintAt = Date.now(); if (document.hidden) return;
+    const px = document.querySelector("#trForm .tr-px"), m = trData.mkt; if (px && m) px.textContent = isFinite(trData.price) ? fmt(trData.price, trDec(m)) : "";
+    if (trVisible()) trBookRender(); }, Math.max(0, 100 - (Date.now() - trPaintAt)));
+}
+const trDec = (m: any): number => Math.max(0, -Math.floor(Math.log10(+(m && m.precision && m.precision.price) || 0.01) + 1e-9));
 function trLoop(): void {
   clearTimeout(trTimer);
   const ms = !trAccs().length || !trPlat() ? 0 : document.hidden && !trPends().length ? 20000 : trVisible() ? 3000 : 10000;
@@ -681,7 +763,7 @@ async function trSubmit0(dir: "buy" | "sell"): Promise<void> {
     if (TR.type !== "market" && !(price > 0)) throw new Error(t("Informe o preço."));
     if (TR.type === "cond" && !(trig > 0)) throw new Error(t("Informe o preço de gatilho."));
     /* valor em USDT vira quantidade pela cotação: sem uma cotação recente a ordem não sai */
-    if (TR.type === "market" && TR.unit === "quote" && (!(px > 0) || Date.now() - trData.at > 10000 || trData.pxSym !== acc.ex + ":" + m.symbol)){
+    if (TR.type === "market" && TR.unit === "quote" && (!(px > 0) || Date.now() - (trData.pxAt || 0) > 10000 || trData.pxSym !== acc.ex + ":" + m.symbol)){
       let tk: any = null; try { tk = await ex.fetchTicker(m.symbol); } catch (_) {}
       px = tk ? +(tk.last || tk.close) : NaN; if (!(px > 0)) throw new Error(t("Sem cotação agora para converter {0} em quantidade. Tente de novo em instantes ou informe a quantidade em {1}.", m.quote, m.base)); }
     let amount = TR.unit === "quote" ? q / px : q;
@@ -1234,22 +1316,39 @@ function trBookRender(): void {
   /* 0.46.5: sem livro, diz o motivo (carregando / erro da corretora) em vez de ficar em branco */
   if (!bk || !m){ box.innerHTML = '<div class="tb-empty">' + escH(!m ? t("Livro de ofertas") : trData.bookErr ? t("Livro indisponível: {0}", trData.bookErr) : t("Carregando livro…")) + "</div>"; return; }
   const tick = +(m.precision && m.precision.price) || 0.01, step = tick * (TR.group || 1), dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  const agg = (lv: number[][], up: boolean) => { const mp = new Map<number, number>(); lv.forEach(([p, a]) => { const k = up ? Math.ceil(p / step - 1e-9) * step : Math.floor(p / step + 1e-9) * step; mp.set(k, (mp.get(k) || 0) + a); });
-    return Array.from(mp.entries()).sort((x, y) => up ? x[0] - y[0] : y[0] - x[0]); };
-  /* 0.46.2: livro ao lado do formulário ocupa a mesma altura dele (como na Binance); em cima do formulário, 8 níveis */
-  const fc = document.querySelector("#trForm .tr-fcol") as HTMLElement | null, side = !!fc && Math.abs(fc.getBoundingClientRect().top - box.getBoundingClientRect().top) < 8;
-  const n = side ? Math.max(5, Math.min(25, Math.floor((fc.offsetHeight - 92) / 19 / 2))) : 8;
-  const asks = agg(bk.asks || [], true).slice(0, n).reverse(), bids = agg(bk.bids || [], false).slice(0, n);
+  /* o livro muda várias vezes por segundo: a estrutura é montada uma vez (a cada redesenho do formulário) e depois só os números mudam.
+     Assim o toque e o seletor de agrupamento não se perdem no meio de uma atualização */
+  const key = m.symbol + "|" + step; if (box.dataset.k !== key || !box.querySelector(".tb-mid")) trBookFrame(box, m, tick, key);
+  const rows = box.querySelectorAll<HTMLElement>(".tb-r"), n = rows.length / 2;
+  const agg = (lv: number[][], up: boolean) => { const mp = new Map<number, number>();
+    for (const [p, a] of lv){ const k = up ? Math.ceil(p / step - 1e-9) : Math.floor(p / step + 1e-9); if (!mp.has(k) && mp.size >= n) break; mp.set(k, (mp.get(k) || 0) + a); }   /* os níveis vêm do melhor para o pior preço */
+    return Array.from(mp.entries()).map(([k, a]) => [k * step, a]); };
+  const asks = agg(bk.asks || [], true), bids = agg(bk.bids || [], false);
   const mx = Math.max(1e-12, ...asks.map((x) => x[1]), ...bids.map((x) => x[1]));
-  const sv = (bk.bids || []).reduce((a: number, x: number[]) => a + x[1], 0), sa = (bk.asks || []).reduce((a: number, x: number[]) => a + x[1], 0), pb = sv + sa ? Math.round(sv / (sv + sa) * 100) : 50;
-  const row = (x: number[], c: string) => '<div class="tb-r ' + c + '" data-p="' + x[0].toFixed(dec) + '"><i style="width:' + Math.round(x[1] / mx * 100) + '%"></i><span>' + fmt(x[0], dec) + "</span><span>" + fmt(x[1], x[1] >= 100 ? 1 : x[1] >= 1 ? 3 : 4) + "</span></div>";
-  const last = trData.price, d0 = m ? Math.max(0, -Math.floor(Math.log10(tick) + 1e-9)) : 2;
+  const sum = (L: number[][]) => (L || []).slice(0, 50).reduce((a, x) => a + x[1], 0), sv = sum(bk.bids), sa = sum(bk.asks), pb = sv + sa ? Math.round(sv / (sv + sa) * 100) : 50;
+  const put = (r: HTMLElement, x: number[] | undefined) => { r.style.display = x ? "" : "none"; if (!x) return; const c = r.children as any;
+    r.dataset.p = x[0].toFixed(dec); c[0].style.width = Math.round(x[1] / mx * 100) + "%"; tbTxt(c[1], fmt(x[0], dec)); tbTxt(c[2], fmt(x[1], x[1] >= 100 ? 1 : x[1] >= 1 ? 3 : 4)); };
+  for (let i = 0; i < n; i++){ put(rows[i], asks[n - 1 - i]); put(rows[n + i], bids[i]); }
+  const last = trData.price, mid = box.querySelector(".tb-mid") as HTMLElement; mid.dataset.p = isFinite(last) ? String(last) : ""; tbTxt(mid, isFinite(last) ? fmt(last, trDec(m)) : "—");
+  const ra = box.querySelector(".tb-ratio") as HTMLElement; tbTxt(ra.children[0], pb + "%"); (ra.querySelector("i b") as HTMLElement).style.width = pb + "%"; tbTxt(ra.children[2], 100 - pb + "%");
+}
+const tbTxt = (el: Element, s: string): void => { if (el.textContent !== s) el.textContent = s; };
+function trBookFrame(box: HTMLElement, m: any, tick: number, key: string): void {
+  /* 0.46.2: livro ao lado do formulário ocupa a mesma altura dele (como na Binance); em cima do formulário, 8 níveis.
+     100 = cabeçalho, preço do meio, proporção e seletor; conta a partir de onde o livro começa (pode haver algo acima dele na coluna) */
+  box.innerHTML = "";   /* mede a coluna sem o livro, que também a estica */
+  const fc = document.querySelector("#trForm .tr-fcol") as HTMLElement | null, a = fc && fc.getBoundingClientRect(), b = box.getBoundingClientRect(), side = !!a && b.left >= a.right - 1;
+  const n = side ? Math.max(5, Math.min(25, Math.floor((a!.bottom - b.top - 100) / 19 / 2))) : 8;
+  const rows = (c: string) => ('<div class="tb-r ' + c + '"><i></i><span></span><span></span></div>').repeat(n);
   box.innerHTML = '<div class="tb-h"><span>' + escH(t("Preço")) + " (" + escH(m.quote) + ")</span><span>" + escH(t("Qtd.")) + " (" + escH(m.base) + ")</span></div>" +
-    asks.map((x) => row(x, "a")).join("") + '<div class="tb-mid" data-p="' + (isFinite(last) ? last : "") + '">' + (isFinite(last) ? fmt(last, d0) : "—") + "</div>" + bids.map((x) => row(x, "b")).join("") +
-    '<div class="tb-ratio"><span class="b">' + pb + '%</span><i><b style="width:' + pb + '%"></b></i><span class="a">' + (100 - pb) + "%</span></div>" +
+    rows("a") + '<div class="tb-mid"></div>' + rows("b") + '<div class="tb-ratio"><span class="b"></span><i><b></b></i><span class="a"></span></div>' +
     ui.select([1, 10, 100, 1000].map((g) => [g, fmt(tick * g, Math.max(0, -Math.floor(Math.log10(tick * g) + 1e-9)))] as [number, string]), { id: "trGroup", value: TR.group || 1, sm: true });
-  box.querySelectorAll("[data-p]").forEach((r) => (r as HTMLElement).addEventListener("click", () => { const pv = (r as HTMLElement).dataset.p; if (!pv) return;
-    if (TR.type === "market"){ TR.type = "limit"; trUiSave(); trRender(); } const el = $("trPrice") as HTMLInputElement; if (el){ el.value = pv; el.dispatchEvent(new Event("input")); } }));
+  box.dataset.k = key;
+  /* vale o preço que estava na linha quando o dedo (ou o mouse) encostou, mesmo que ela mude antes de soltar */
+  let down = ""; const at = (ev: Event) => { const r = (ev.target as HTMLElement).closest<HTMLElement>("[data-p]"); return r && box.contains(r) ? r.dataset.p || "" : ""; };
+  box.onpointerdown = (ev) => { down = at(ev); };
+  box.onclick = (ev) => { const pv = at(ev) && (down || at(ev)); down = ""; if (!pv) return;
+    if (TR.type === "market"){ TR.type = "limit"; trUiSave(); trRender(); } const el = $("trPrice") as HTMLInputElement; if (el){ el.value = pv; el.dispatchEvent(new Event("input")); } };
   const g = $("trGroup") as HTMLSelectElement; if (g) g.onchange = () => { TR.group = +g.value; trUiSave(); trBookRender(); };
 }
 setInterval(() => { const el = $("trFund"); if (el) el.textContent = trFundTxt(); }, 1000);
@@ -1400,14 +1499,14 @@ function trMini(): void {
 /* ---------- abrir/fechar ---------- */
 function trToggle(on?: boolean): void {
   trPane(); store.tradeOpen = on == null ? !store.tradeOpen : on; syncSide(); save();
-  if (store.tradeOpen){ trRender(); trPoll(); } trLoop();
+  trFeed(); if (store.tradeOpen){ trRender(); trPoll(); } trLoop();
 }
-window.tmTrade = { switch: trSwitch, toggle: trToggle, render: trRender, poll: () => { trData.ordForce = true; return trPoll(); }, lines: trLinesFor, fills: trFillsFor, accounts: trAccounts, mini: trMini, state: () => ({ TR, trData }) };
+window.tmTrade = { switch: trSwitch, toggle: trToggle, render: trRender, poll: () => { trData.ordForce = true; trFeed(); return trPoll(); }, lines: trLinesFor, fills: trFillsFor, accounts: trAccounts, mini: trMini, state: () => ({ TR, trData }) };
 /* 0.46.0: gráficos e alertas de todas as corretoras do CCXT usam a mesma biblioteca e o mesmo transporte do app */
 if (trPlat() && typeof TM_EX !== "undefined" && TM_EX.useCcxt) TM_EX.useCcxt(trLoadLib, trFetch);
 if (store.tradeWidth === 360 && !store.trW2){ store.tradeWidth = 560; store.trW2 = 1; }   /* 0.46.2: largura padrão maior (livro ao lado) */
 trPane(); trRender(); trLoop();
 /* troca de ativo/gráfico selecionado: o painel acompanha */
-let trLastSym = ""; setInterval(() => { const s = cur() && cur().symbol; if (s && s !== trLastSym){ trLastSym = s; if (trAccs().length && trPlat()){ trRender(); if (trVisible()) trPoll(); } } }, 700);
+let trLastSym = ""; setInterval(() => { const s = cur() && cur().symbol; if (s && s !== trLastSym){ trLastSym = s; if (trAccs().length && trPlat()){ trPxClear(); trRender(); if (trVisible()){ trPollAgain = !!trBusy; trPoll(); } } } trFeed(); }, 250);
 setTimeout(() => { if (trAccs().length && trPlat()) trPoll(); }, 2500);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) trLoop(); });
+document.addEventListener("visibilitychange", () => { trFeed(); if (!document.hidden) trLoop(); });

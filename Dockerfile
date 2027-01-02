@@ -16,6 +16,8 @@ COPY assets/sounds ./assets/sounds
 COPY assets/fonts ./assets/fonts
 COPY vendor/lightweight-charts.standalone.production.js ./vendor/lightweight-charts.standalone.production.js
 COPY vendor/phosphor ./vendor/phosphor
+# servidores de tempo real permitidos na política da página (tools/csp.js)
+COPY vendor/ccxt-ws-hosts.json ./vendor/ccxt-ws-hosts.json
 COPY downloads-page.html ./downloads-page.html
 COPY legal ./legal
 RUN npm ci --ignore-scripts --no-audit --no-fund \
