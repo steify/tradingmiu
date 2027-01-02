@@ -432,15 +432,8 @@ jobs:
           PSA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$PSA" ]; then echo "sem PLAY_SERVICE_ACCOUNT_JSON: AAB só nos Artifacts"; echo "go=0" >> $GITHUB_OUTPUT; exit 0; fi
-          mkdir -p whatsnew
-          node -e '
-            const fs=require("fs"); const c=fs.readFileSync("CHANGELOG.md","utf8"); const v=require("./package.json").version;
-            const i=c.indexOf("## "+v); let sec=i<0?"":c.slice(i).split(/\n## /)[0].split("\n").slice(1).join("\n");
-            sec=sec.replace(/\*\*/g,"").replace(/`/g,"").replace(/\n\s+/g," ").replace(/\n- /g,"\n• ").replace(/^- /,"• ").trim();
-            if (sec.length>480) sec=sec.slice(0,477).replace(/\s+\S*$/,"")+"…";
-            fs.writeFileSync("whatsnew/whatsnew-pt-BR", sec || ("Versão "+v));
-            fs.writeFileSync("whatsnew/whatsnew-en-US", "Version "+v+": improvements and fixes. Full notes: github.com/steify/tradingmiu/releases");'
-          cat whatsnew/whatsnew-pt-BR; echo "go=1" >> $GITHUB_OUTPUT
+          node tools/play-notes.js whatsnew
+          head -50 whatsnew/*; echo "go=1" >> $GITHUB_OUTPUT
       - name: Publicar no Google Play
         if: steps.notes.outputs.go == '1' && inputs.publicar && inputs.servidor
         uses: r0adkll/upload-google-play@v1
